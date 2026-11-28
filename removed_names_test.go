@@ -33,7 +33,7 @@ var removedNamesSkipDocs = map[string]bool{
 // io.<Name> entry also as pio.<Name>), matched as a
 // whole word. Served text is docs/src/** (the generated guide included,
 // the coverage page skipped), the repo-root README / CONTRIBUTING /
-// SECURITY, and what a default instance serves: every skill body and the
+// SECURITY / STABILITY, and what a default instance serves: every skill body and the
 // skill metadata, every MCP tool description, the manifest's string values
 // (descriptions and guidance), every error code's message and fixup
 // hints, and every example. docs/roadmap/**, CLAUDE.md, .claude/reference/
@@ -76,7 +76,7 @@ func removedNameSources(t *testing.T, osFS afero.Fs) map[string]string {
 	t.Helper()
 	out := map[string]string{}
 
-	for _, f := range []string{"README.md", "CONTRIBUTING.md", "SECURITY.md"} {
+	for _, f := range []string{"README.md", "CONTRIBUTING.md", "SECURITY.md", "STABILITY.md"} {
 		b, err := afero.ReadFile(osFS, f)
 		if err != nil {
 			t.Fatal(err)

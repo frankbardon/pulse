@@ -446,12 +446,12 @@ func contains(xs []string, x string) bool {
 
 // ServedText returns the served text of the working tree, keyed by path:
 // markdown under docs/src (roadmap excluded by construction), the root
-// README / CONTRIBUTING / SECURITY, the skill pack, the docgen prose,
+// README / CONTRIBUTING / SECURITY / STABILITY, the skill pack, the docgen prose,
 // example JSON, and the string literals of the Go files that build
 // toolmeta, manifest / guidance and error-fixup text. Tests are excluded.
 func ServedText(fsys afero.Fs) (map[string]string, error) {
 	out := map[string]string{}
-	for _, f := range []string{"README.md", "CONTRIBUTING.md", "SECURITY.md"} {
+	for _, f := range []string{"README.md", "CONTRIBUTING.md", "SECURITY.md", "STABILITY.md"} {
 		if b, err := afero.ReadFile(fsys, f); err == nil {
 			out[f] = string(b)
 		}

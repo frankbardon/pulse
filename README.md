@@ -471,6 +471,13 @@ pulse/
 Only the packages above `internal/` are importable; the full tree is in
 `.claude/reference/architecture.md`.
 
+## Stability
+
+From v1.0.0 Pulse follows Semantic Versioning. [STABILITY.md](STABILITY.md)
+lists exactly what the promise covers: the public packages, the `.pulse`
+format, the `--json` envelope, operator names, error codes, CLI leaves,
+MCP tools and the supported Go versions.
+
 Documentation: <https://frankbardon.github.io/pulse/>.
 
 ## License
