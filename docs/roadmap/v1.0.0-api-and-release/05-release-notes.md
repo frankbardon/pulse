@@ -367,8 +367,9 @@ TODO numbers are roadmap items, not GitHub issues.
   `AGG_CI_*` method or confidence, an `ATTR_SET_HAS` label, the
   `FILTER_*` value modes and bounds, and `FILTER_SET_*` labels. A wrong
   field type is reported before the params.
-- **A negative `GROUP_RANGE` or `GROUP_ROUNDED` `interval`** is refused
-  `PROCESSING_CONFIG` (TODO-506). `0` still takes the default.
+- **A negative or non-finite `GROUP_RANGE` or `GROUP_ROUNDED`
+  `interval`** is refused `PROCESSING_CONFIG` (TODO-506). `0` still
+  takes the default.
 - **A crosstab cell, `cells` entry or margin aggregation with no
   `field`** is refused `SERVICE_VALIDATION` (TODO-793).
 - **A wrong argument count on a reserved built-in** is reported once

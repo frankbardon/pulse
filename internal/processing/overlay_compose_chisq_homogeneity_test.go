@@ -173,3 +173,60 @@ func TestChiSqHomogeneity_WeightedSlots(t *testing.T) {
 	assertParams(t, "probability", prob, map[string]float64{"df": 5, "sum_weights": sw, "n_eff": sw * sw / sww})
 	assertParams(t, "frequency", freq, map[string]float64{"df": 5, "sum_weights": sw})
 }
+
+// TestChiSqHomogeneity_OneSidedCellsJoinC: C is built over the union of
+// both slots' (row, col) keys (E4-S4 decision) — a cell that is not
+// Present on one side, or whose key that side's grid lacks entirely,
+// reads 0 there and stays in C; only a cell empty on both sides drops.
+//
+// Hand computation. For a 2 x k table χ² = Σ_j (t_j·R − r_j·T)² /
+// (T·R·col_j). Case "absent": target [[4,2,2],[·,3,·]], reference
+// [[·,3,1],[2,4,·]] (· = not Present): C = (4,0) (2,3) (2,1) (0,2)
+// (3,4), (r1,c2) drops; T = 11, R = 10 → (1600/4 + 169/5 + 81/3 +
+// 484/2 + 196/7) / 110 = 1827/275 = 6.643636…, df 4. Case "key
+// absent": the reference also carries a row r2 = [·,·,5] the target's
+// grid lacks: C gains (0,5); T = 11, R = 15 → (3600/4 + 9/5 + 361/3 +
+// 484/2 + 1/7 + 3025/5) / 165 = 196274/17325 = 11.328946…, df 5. The
+// pre-fix kernel (both sides Present) read only 3 cells, df 2.
+func TestChiSqHomogeneity_OneSidedCellsJoinC(t *testing.T) {
+	t.Parallel()
+
+	nan := math.NaN()
+	target := [][]float64{{4, 2, 2}, {nan, 3, nan}}
+	cases := []struct {
+		name     string
+		ref      [][]float64
+		chisq    float64
+		df       float64
+		swapRole bool
+	}{
+		{"absent", [][]float64{{nan, 3, 1}, {2, 4, nan}}, 1827.0 / 275, 4, false},
+		{"key_absent", [][]float64{{nan, 3, 1}, {2, 4, nan}, {nan, nan, 5}}, 196274.0 / 17325, 5, false},
+		// The homogeneity χ² is symmetric in its two rows: swapping the
+		// slots puts the extra key on the target side.
+		{"key_absent_swapped", [][]float64{{nan, 3, 1}, {2, 4, nan}, {nan, nan, 5}}, 196274.0 / 17325, 5, true},
+	}
+	for _, k := range cases {
+		ref, tgt := makeMatrixFromRows(k.ref), makeMatrixFromRows(target)
+		if k.swapRole {
+			ref, tgt = tgt, ref
+		}
+		layer, warnings, err := applyChiSqVsRef(chiSqSampleSpec(), ref, []*types.Response{tgt}, 0, []int{1})
+		if err != nil {
+			t.Fatalf("%s: %v", k.name, err)
+		}
+		s := layer.Summary
+		if s == nil || s.Statistic == nil {
+			t.Fatalf("%s: summary %+v", k.name, s)
+		}
+		relClose(t, k.name+" χ²", *s.Statistic, k.chisq, 1e-12)
+		if s.Parameters["df"] != k.df {
+			t.Errorf("%s: df = %v, want %v", k.name, s.Parameters["df"], k.df)
+		}
+		for _, w := range warnings {
+			if w.Code == string(errors.PULSE_OVERLAY_REF_ZERO) {
+				t.Errorf("%s: PULSE_OVERLAY_REF_ZERO on a one-sided cell", k.name)
+			}
+		}
+	}
+}

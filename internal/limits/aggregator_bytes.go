@@ -22,7 +22,10 @@ import "github.com/frankbardon/pulse/types"
 // least 9% (AGG_FREQUENCY weighted: 392 B against 432), and the widest
 // bucket — every streaming built-in in one, weighted — holds 86% of its
 // entries' sum. AGG_DISTINCT_COUNT's inline value set (#723) measured
-// 161 B at up to eight values a key (its per-bucket map took 320).
+// at most 161 B at up to eight values a key with components on, the
+// floor tally included (75–130 B with them off: one to eight values,
+// TestGroupMemory_DistinctCountBytesPerGroup); its per-bucket map took
+// 320.
 
 // aggregatorBytes is one built-in aggregator's measured charges.
 type aggregatorBytes struct {

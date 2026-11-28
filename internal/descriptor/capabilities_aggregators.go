@@ -639,7 +639,7 @@ func aggregatorCapabilityTable() []descriptor.Operator {
 					NamesColumn: true,
 					Required:    true,
 					FieldFilter: "numeric",
-					Description: "Field or derived label summed as the numerator, read numerically (a date as epoch days); a categorical, set or vector field is refused (PULSE_FIELD_TYPE_UNSUPPORTED).",
+					Description: "Numeric field or derived label summed as the numerator; a categorical, set or vector field is refused (PULSE_FIELD_TYPE_UNSUPPORTED).",
 				},
 				{
 					Name:        "denominator_field",

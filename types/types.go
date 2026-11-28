@@ -1306,7 +1306,13 @@ type Group struct {
 	// Vector.
 	Fields []string `json:"fields,omitempty"`
 
-	// Interval is used by GROUP_ROUNDED and GROUP_RANGE to define the bucket width.
+	// Interval is GROUP_RANGE's bucket width, GROUP_ROUNDED's rounding
+	// increment and GROUP_QUANTILE's bucket count. 0 means unset and takes
+	// the default (1 for GROUP_RANGE / GROUP_ROUNDED — 10 for a
+	// smart-defaulted GROUP_RANGE — and 4 for GROUP_QUANTILE). A negative,
+	// NaN or ±Inf interval is refused PROCESSING_CONFIG at predict and at
+	// run time; GROUP_QUANTILE also refuses a fractional count or one above
+	// 2147483647.
 	Interval float64 `json:"interval,omitempty"`
 
 	// Params holds type-specific configuration as raw JSON.

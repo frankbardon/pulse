@@ -294,25 +294,26 @@ func RangeBounds(values []string) (lo, hi float64, cerr *errors.CodedError) {
 
 // GroupInterval returns a GROUP_RANGE / GROUP_ROUNDED (op) slot's
 // interval — the bucket width or rounding increment — or the
-// PROCESSING_CONFIG refusal of a negative (or NaN) one (#506; it was
-// silently read as 1). Group.Interval is a plain number, so 0 is the
+// PROCESSING_CONFIG refusal of a negative, NaN or infinite one (#506;
+// a negative one was silently read as 1, an infinite one keyed every
+// record NaN — GROUP_QUANTILE's rule, QuantileBuckets). Group.Interval is a plain number, so 0 is the
 // unset slot (`interval` omitted, or written as 0) and takes the
 // default 1; a type-less slot over a numeric field gets GROUP_RANGE with
 // interval 10 from the smart defaults before this rule runs.
 func GroupInterval(op types.GroupType, interval float64) (float64, *errors.CodedError) {
 	switch {
-	case interval > 0:
+	case interval > 0 && !math.IsInf(interval, 1):
 		return interval, nil
 	case interval == 0:
 		return 1, nil
 	}
 	shown := strconv.FormatFloat(interval, 'g', -1, 64)
 	var value any = interval
-	if math.IsNaN(interval) {
+	if math.IsNaN(interval) || math.IsInf(interval, 0) {
 		value = shown
 	}
 	return 0, errors.NewCodedErrorWithDetails(errors.PROCESSING_CONFIG,
-		string(op)+" interval must be positive (omit it for the default 1); got "+shown,
+		string(op)+" interval must be a positive finite number (omit it for the default 1); got "+shown,
 		map[string]any{"group": string(op), "param": "interval", "value": value})
 }
 

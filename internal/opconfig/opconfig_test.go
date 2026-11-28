@@ -114,3 +114,31 @@ func TestQuantileBuckets(t *testing.T) {
 		}
 	}
 }
+
+// TestGroupInterval pins GROUP_RANGE / GROUP_ROUNDED's interval rule: 0
+// is the unset slot (default 1), a positive finite width stands, and a
+// negative, NaN or infinite one is PROCESSING_CONFIG (+Inf keyed every
+// record NaN before), with the non-finite value shown as a string.
+func TestGroupInterval(t *testing.T) {
+	t.Parallel()
+	ok := map[float64]float64{0: 1, 0.25: 0.25, 5: 5, math.MaxFloat64: math.MaxFloat64}
+	for _, op := range []types.GroupType{types.GROUP_RANGE, types.GROUP_ROUNDED} {
+		for in, want := range ok {
+			got, cerr := opconfig.GroupInterval(op, in)
+			if cerr != nil || got != want {
+				t.Errorf("%s GroupInterval(%v) = %v, %v; want %v", op, in, got, cerr, want)
+			}
+		}
+		for _, in := range []float64{-1, -0.5, math.NaN(), math.Inf(1), math.Inf(-1)} {
+			_, cerr := opconfig.GroupInterval(op, in)
+			if cerr == nil || cerr.Code != errors.PROCESSING_CONFIG || cerr.Details["param"] != "interval" {
+				t.Fatalf("%s GroupInterval(%v) = %v, want a PROCESSING_CONFIG interval refusal", op, in, cerr)
+			}
+			if math.IsNaN(in) || math.IsInf(in, 0) {
+				if _, isStr := cerr.Details["value"].(string); !isStr {
+					t.Errorf("%s GroupInterval(%v): details.value %v is not a string (JSON cannot carry it)", op, in, cerr.Details["value"])
+				}
+			}
+		}
+	}
+}

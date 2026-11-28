@@ -1,6 +1,7 @@
 package pulse
 
 import (
+	"math"
 	"testing"
 
 	"github.com/frankbardon/pulse/types"
@@ -11,8 +12,9 @@ import (
 // compile already refuses is reported once, as the compile error the
 // run raises (#780); a crosstab cell or margin aggregation naming no
 // field is refused as the aggregations list refuses one, never counted
-// to zeros (#793); a negative GROUP_RANGE / GROUP_ROUNDED interval is
-// PROCESSING_CONFIG on both sides, never silently 1 (#506).
+// to zeros (#793); a negative or non-finite GROUP_RANGE / GROUP_ROUNDED interval
+// is PROCESSING_CONFIG on both sides, never silently 1 or NaN keys
+// (#506).
 
 func TestPredictParity_ArityCellInterval(t *testing.T) {
 	t.Parallel()
@@ -70,6 +72,13 @@ func TestPredictParity_ArityCellInterval(t *testing.T) {
 		// #506: a negative interval; 0 is the unset slot.
 		{"interval/range_negative", true, base(group(types.GROUP_RANGE, -5))},
 		{"interval/rounded_negative", true, base(group(types.GROUP_ROUNDED, -0.5))},
+		// A non-finite interval (an embedder's Go value; JSON cannot
+		// spell one) is refused too, never NaN keys.
+		{"interval/range_pos_inf", true, base(group(types.GROUP_RANGE, math.Inf(1)))},
+		{"interval/rounded_pos_inf", true, base(group(types.GROUP_ROUNDED, math.Inf(1)))},
+		{"interval/range_neg_inf", true, base(group(types.GROUP_RANGE, math.Inf(-1)))},
+		{"interval/range_nan", true, base(group(types.GROUP_RANGE, math.NaN()))},
+		{"interval/rounded_nan", true, base(group(types.GROUP_ROUNDED, math.NaN()))},
 		{"interval/range_unset", false, base(group(types.GROUP_RANGE, 0))},
 		{"interval/rounded_ok", false, base(group(types.GROUP_ROUNDED, 5))},
 		{"interval/crosstab_row", true, base(func(r *Request) {

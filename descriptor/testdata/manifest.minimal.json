@@ -308,7 +308,7 @@
               "type": "float",
               "required": false,
               "default": 1,
-              "description": "Bucket width on the value axis; set as the group slot's top-level interval, not in params. Default 1 (0 is the unset slot); a negative interval is refused PROCESSING_CONFIG. A slot that names a numeric field without a type gets GROUP_RANGE with interval 10 (smart default).",
+              "description": "Bucket width on the value axis; set as the group slot's top-level interval, not in params. Default 1 (0 is the unset slot); a negative interval is refused PROCESSING_CONFIG, as is NaN or an infinite one. A slot that names a numeric field without a type gets GROUP_RANGE with interval 10 (smart default).",
               "slot": true
             }
           ],
@@ -1494,4 +1494,4 @@
   "errors": [],
   "warnings": []
 }
-// golden-hash: b00bef35d38f7e8afadc057efd0e09e5bc54f34ed193d2dca51f448350a1d47b
+// golden-hash: 6563b5124d0087fb1d8e7cc42ef97252602d9fd5d75fbf72d1665405b01af053

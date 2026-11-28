@@ -16,7 +16,8 @@ import (
 //
 // Math:
 //
-//	C         = cells present on both sides with target + ref > 0
+//	C         = cells of the union of both grids' (row, col) keys with
+//	            target + ref > 0; an absent / non-Present side reads 0
 //	T, R      = Σ_C target, Σ_C ref;  N = T + R;  col_j = t_j + r_j
 //	E_t,j     = T · col_j / N;  E_r,j = R · col_j / N
 //	chisq     = Σ_C (t_j − E_t,j)² / E_t,j + (r_j − E_r,j)² / E_r,j
@@ -36,23 +37,25 @@ import (
 // floors are read, so the components-disabled refusal and the Compose
 // veto cover the reference too (overlayhost.ChiSqVsRefReadsReference).
 func applyChiSqHomogeneity(spec *types.ComposeOverlaySpec, reference *types.Response, refMx *types.MatrixPayload, target *types.Response, targetMx *types.MatrixPayload) (types.OverlayLayer, []types.OverlayWarning, error) {
-	type refCell struct {
+	// A side's cell reads as its scalar when Present, else 0 (ok false:
+	// no floor to tally). C is built over the UNION of both grids'
+	// (row, col) keys: the target's grid first in row-major order, then
+	// the reference-only keys in the reference's row-major order — a
+	// fixed order, so the sums below are bit-identical across workers.
+	type sideCell struct {
 		v    float64
+		ok   bool
 		i, j int
 	}
-	refAt := make(map[matrixCellLookupKey]refCell, len(refMx.RowKeys)*len(refMx.ColumnKeys))
+	read := func(mx *types.MatrixPayload, i, j int) sideCell {
+		v, ok := scalarFromCell(mx.Cells[i][j])
+		return sideCell{v: v, ok: ok, i: i, j: j}
+	}
+	refAt := make(map[matrixCellLookupKey]sideCell, len(refMx.RowKeys)*len(refMx.ColumnKeys))
 	for i := 0; i < len(refMx.RowKeys) && i < len(refMx.Cells); i++ {
 		rk := axisKeyToString(refMx.RowKeys[i])
 		for j := 0; j < len(refMx.ColumnKeys) && j < len(refMx.Cells[i]); j++ {
-			cell := refMx.Cells[i][j]
-			if !cell.Present {
-				continue
-			}
-			v, ok := scalarFromCell(cell)
-			if !ok {
-				continue
-			}
-			refAt[matrixCellLookupKey{row: rk, col: axisKeyToString(refMx.ColumnKeys[j])}] = refCell{v: v, i: i, j: j}
+			refAt[matrixCellLookupKey{row: rk, col: axisKeyToString(refMx.ColumnKeys[j])}] = read(refMx, i, j)
 		}
 	}
 
@@ -62,33 +65,41 @@ func applyChiSqHomogeneity(spec *types.ComposeOverlaySpec, reference *types.Resp
 
 	type cellPair struct{ t, r float64 }
 	pairs := make([]cellPair, 0, len(refAt))
-	for i := 0; i < len(targetMx.RowKeys) && i < len(targetMx.Cells); i++ {
-		rk := axisKeyToString(targetMx.RowKeys[i])
-		for j := 0; j < len(targetMx.ColumnKeys) && j < len(targetMx.Cells[i]); j++ {
-			cell := targetMx.Cells[i][j]
-			if !cell.Present {
-				continue
-			}
-			tv, ok := scalarFromCell(cell)
-			if !ok {
-				continue
-			}
-			rc, ok := refAt[matrixCellLookupKey{row: rk, col: axisKeyToString(targetMx.ColumnKeys[j])}]
-			if !ok {
-				continue
-			}
-			if tv+rc.v <= 0 {
-				continue // empty on both sides: no evidence, outside C
-			}
-			pairs = append(pairs, cellPair{t: tv, r: rc.v})
-			if l, ok := tHost.CellFloor(i, j, tBasis); ok {
+	admit := func(tc, rc sideCell) {
+		if tc.v+rc.v <= 0 {
+			return // empty on both sides: no evidence, outside C
+		}
+		pairs = append(pairs, cellPair{t: tc.v, r: rc.v})
+		if tc.ok {
+			if l, ok := tHost.CellFloor(tc.i, tc.j, tBasis); ok {
 				tTally.add(l)
 				union.add(l)
 			}
+		}
+		if rc.ok {
 			if l, ok := rHost.CellFloor(rc.i, rc.j, rBasis); ok {
 				rTally.add(l)
 				union.add(l)
 			}
+		}
+	}
+	inTarget := make(map[matrixCellLookupKey]struct{}, len(targetMx.RowKeys)*len(targetMx.ColumnKeys))
+	for i := 0; i < len(targetMx.RowKeys) && i < len(targetMx.Cells); i++ {
+		rk := axisKeyToString(targetMx.RowKeys[i])
+		for j := 0; j < len(targetMx.ColumnKeys) && j < len(targetMx.Cells[i]); j++ {
+			key := matrixCellLookupKey{row: rk, col: axisKeyToString(targetMx.ColumnKeys[j])}
+			inTarget[key] = struct{}{}
+			admit(read(targetMx, i, j), refAt[key])
+		}
+	}
+	for i := 0; i < len(refMx.RowKeys) && i < len(refMx.Cells); i++ {
+		rk := axisKeyToString(refMx.RowKeys[i])
+		for j := 0; j < len(refMx.ColumnKeys) && j < len(refMx.Cells[i]); j++ {
+			key := matrixCellLookupKey{row: rk, col: axisKeyToString(refMx.ColumnKeys[j])}
+			if _, seen := inTarget[key]; seen {
+				continue
+			}
+			admit(sideCell{}, refAt[key])
 		}
 	}
 	// Under kind probability each slot's Σw table is scaled to its own

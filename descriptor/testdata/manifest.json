@@ -2103,7 +2103,7 @@
               "name": "numerator_field",
               "type": "field",
               "required": true,
-              "description": "Field or derived label summed as the numerator, read numerically (a date as epoch days); a categorical, set or vector field is refused (PULSE_FIELD_TYPE_UNSUPPORTED).",
+              "description": "Numeric field or derived label summed as the numerator; a categorical, set or vector field is refused (PULSE_FIELD_TYPE_UNSUPPORTED).",
               "field_filter": "numeric",
               "names_column": true
             },
@@ -6415,7 +6415,7 @@
               "type": "float",
               "required": false,
               "default": 1,
-              "description": "Bucket width on the value axis; set as the group slot's top-level interval, not in params. Default 1 (0 is the unset slot); a negative interval is refused PROCESSING_CONFIG. A slot that names a numeric field without a type gets GROUP_RANGE with interval 10 (smart default).",
+              "description": "Bucket width on the value axis; set as the group slot's top-level interval, not in params. Default 1 (0 is the unset slot); a negative interval is refused PROCESSING_CONFIG, as is NaN or an infinite one. A slot that names a numeric field without a type gets GROUP_RANGE with interval 10 (smart default).",
               "slot": true
             }
           ],
@@ -6504,7 +6504,7 @@
               "type": "float",
               "required": false,
               "default": 1,
-              "description": "Rounding increment; set as the group slot's top-level interval, not in params. Default 1 (0 is the unset slot); a negative interval is refused PROCESSING_CONFIG.",
+              "description": "Rounding increment; set as the group slot's top-level interval, not in params. Default 1 (0 is the unset slot); a negative interval is refused PROCESSING_CONFIG, as is NaN or an infinite one.",
               "slot": true
             }
           ],
@@ -17073,7 +17073,7 @@
         ],
         "ref_kinds": [],
         "buffered": true,
-        "description": "Compose overlay: whole-matrix χ² test of each target slot's crosstab against the reference slot's, as two independent tables. Over C, the cells the reference shows (ref_cell \u003e 0): expected = ref_cell · target_N / ref_N (both totals over C), χ² = Σ_C (target_cell − expected)² / expected, df = |C| − 1 — R's chisq.test(target[C], p = ref[C], rescale.p = TRUE), the same p-values as TEST_CHISQ. A target count outside C warns PULSE_OVERLAY_REF_ZERO once per cell. payload.scalar is the p-value; the layer summary carries statistic, parameters.df and p_value. target_N 0, ref_N 0 or every expected 0 leaves both null with one PULSE_OVERLAY_REF_ZERO; any expected count below 5 warns PULSE_OVERLAY_EXPECTED_LOW once. params.reference_kind sample treats the reference as a second sample: the 2 x |C| homogeneity test, R's chisq.test(rbind(target[C], ref[C])), over C, the cells with target + ref \u003e 0, df = |C| − 1; a probability-weighted slot is scaled to its own Kish n_eff. Several targets fan out: one layer per target in targets order, each the single-target layer for its (reference, target) pair, named `\u003cname\u003e__\u003ctarget\u003e` (one target keeps the spec's name), capped by options.max_panel_targets (default 16; PULSE_OVERLAY_PANEL_TARGETS_OVER_CAP); a multiplicity block maps onto every layer.",
+        "description": "Compose overlay: whole-matrix χ² test of each target slot's crosstab against the reference slot's, as two independent tables. Over C, the cells the reference shows (ref_cell \u003e 0): expected = ref_cell · target_N / ref_N (both totals over C), χ² = Σ_C (target_cell − expected)² / expected, df = |C| − 1 — R's chisq.test(target[C], p = ref[C], rescale.p = TRUE), the same p-values as TEST_CHISQ. A target count outside C warns PULSE_OVERLAY_REF_ZERO once per cell. payload.scalar is the p-value; the layer summary carries statistic, parameters.df and p_value. target_N 0, ref_N 0 or every expected 0 leaves both null with one PULSE_OVERLAY_REF_ZERO; any expected count below 5 warns PULSE_OVERLAY_EXPECTED_LOW once. params.reference_kind sample treats the reference as a second sample: the 2 x |C| homogeneity test, R's chisq.test(rbind(target[C], ref[C])), over C, the cells with target + ref \u003e 0 (a cell absent on one side reads 0 there), df = |C| − 1; a probability-weighted slot is scaled to its own Kish n_eff. Several targets fan out: one layer per target in targets order, each the single-target layer for its (reference, target) pair, named `\u003cname\u003e__\u003ctarget\u003e` (one target keeps the spec's name), capped by options.max_panel_targets (default 16; PULSE_OVERLAY_PANEL_TARGETS_OVER_CAP); a multiplicity block maps onto every layer.",
         "intents": [
           "compare_groups"
         ],
@@ -22227,4 +22227,4 @@
   "errors": [],
   "warnings": []
 }
-// golden-hash: ddd81aa405d7a413ccdd621fd182e4eb7f5f62a59348c258b398bd36e00c731e
+// golden-hash: 3f78c7e809c5df14a13d3e25cda3bc9ee7d9ea1f9cdec09a10cef83b9571a801
