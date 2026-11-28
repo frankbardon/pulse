@@ -501,12 +501,28 @@ func completeValues(ctx context.Context, cmd *cli.Command) {
 		return
 	}
 	if srcs, ok := positionalValues[cmd.FullName()]; ok {
+		srcs = unboundPositionals(cmd, srcs)
 		if i := len(args); i < len(srcs) {
 			writeCandidates(cmd, listValues(ctx, cmd, srcs[i], args))
 		}
 		return
 	}
 	cli.DefaultCompleteWithFlags(ctx, cmd)
+}
+
+// unboundPositionals drops the positional slots a flag already binds,
+// mirroring how the leaves parse them: --input supplies a leading
+// cohort slot (`cohort zone set --input C FIELD`, `widen --input C`),
+// so the next positional is the one after it; --field supplies a
+// field slot (`cohort zone set C --field F` takes no FIELD positional).
+func unboundPositionals(cmd *cli.Command, srcs []valueSource) []valueSource {
+	if len(srcs) > 0 && srcs[0].class == classCohort && flagString(cmd, "input") != "" {
+		srcs = srcs[1:]
+	}
+	if flagString(cmd, "field") != "" {
+		srcs = slices.DeleteFunc(slices.Clone(srcs), func(s valueSource) bool { return s.class == classField })
+	}
+	return srcs
 }
 
 // listValues runs src's provider; any failure yields no candidate.

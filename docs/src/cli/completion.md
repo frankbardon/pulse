@@ -129,6 +129,9 @@ cp completions/pulse.fish ~/.config/fish/completions/pulse.fish
   `PULSE_DATA_DIR` holds cohorts, a cohort slot offers only those cohorts
   and not local files (the zsh script falls back to file completion only
   on empty output): unset `PULSE_DATA_DIR` or type the path by hand.
+  `--input` fills a leaf's cohort positional, so after it the leaf
+  completes its next positional (`cohort zone set --input C <TAB>` offers
+  C's zone fields) or, on a single-cohort leaf, nothing.
 - **Field names.** A field-taking flag completes the schema fields of the
   cohort the leaf names, read from `--input`, else the leaf's positional
   cohort, else `--cohort`. A `--request` file is never read. The flags:
@@ -145,7 +148,8 @@ cp completions/pulse.fish ~/.config/fish/completions/pulse.fish
   with none named nothing is offered.
 - **Zone fields.** The FIELD of `cohort zone set COHORT FIELD` (the
   positional or `--field`) completes only the named cohort's categorical
-  fields, the ones `zone set` accepts as a default zone field. Whether
+  fields, the ones `zone set` accepts as a default zone field; once
+  `--field` names it, no positional FIELD is offered. Whether
   every value of the field is a time zone is checked when the command
   runs, not during completion.
 

@@ -306,7 +306,7 @@ func completeLeaf(t *testing.T, words ...string) []string {
 		Name:      "pulse",
 		Writer:    &out,
 		ErrWriter: &errOut,
-		Commands:  []*cli.Command{APICommand(), WidenCommand(), CohortCommand(), RecommendCommand()},
+		Commands:  []*cli.Command{APICommand(), WidenCommand(), CohortCommand(), RecommendCommand(), DedupCommand(), RakeCommand(), IndexCommand()},
 	})
 	args := append([]string{"pulse"}, append(words, completionFlag)...)
 	ctx, _ := CompletionRequest(context.Background(), args)
@@ -485,6 +485,57 @@ func TestCompletion_CohortZoneSetField(t *testing.T) {
 	// Past FIELD nothing completes.
 	if got := completeLeaf(t, "cohort", "zone", "set", zoned, "tz"); len(got) != 0 {
 		t.Errorf("cohort zone set COHORT FIELD <TAB> = %v, want nothing", got)
+	}
+}
+
+// TestCompletion_InputBindsCohortPositional: --input supplies a leaf's
+// leading COHORT positional, so the next positional is completed as the
+// one after it (cohort zone set's FIELD), and a single-cohort leaf
+// offers nothing more; --field likewise binds zone set's FIELD.
+func TestCompletion_InputBindsCohortPositional(t *testing.T) {
+	// serial: swaps the package-level cli.completionBaseFs test hook; t.Setenv mutates the process environment
+
+	fx := newCompletionFixture(t)
+	zoned := "/data/zoned.pulse"
+	writeZoneCompletionCohort(t, fx.fs, zoned)
+	want := []string{"region", "tz"}
+	for _, words := range [][]string{
+		{"cohort", "zone", "set", "--input", zoned},
+		{"cohort", "zone", "set", "-i", zoned},
+	} {
+		if got := completeLeaf(t, words...); !slices.Equal(got, want) {
+			t.Errorf("%v <TAB> = %v, want the categorical fields %v", words, got, want)
+		}
+	}
+	// Premise: without --input each single-cohort leaf offers cohorts.
+	cohorts := completeLeaf(t, "cohort", "inspect")
+	if len(cohorts) == 0 {
+		t.Fatal("cohort inspect completes nothing (test premise)")
+	}
+	single := [][]string{
+		{"cohort", "inspect"}, {"cohort", "zone", "clear"}, {"widen"}, {"dedup"}, {"rake"},
+		{"index", "build"}, {"index", "list"}, {"index", "verify"}, {"index", "drop"},
+	}
+	for _, words := range single {
+		if got := completeLeaf(t, words...); !slices.Equal(got, cohorts) {
+			t.Errorf("%v <TAB> = %v, want the cohorts (test premise)", words, got)
+		}
+		if got := completeLeaf(t, append(slices.Clone(words), "--input", zoned)...); len(got) != 0 {
+			t.Errorf("%v --input %s <TAB> = %v, want nothing (COHORT is bound)", words, zoned, got)
+		}
+	}
+	for _, words := range [][]string{
+		{"cohort", "zone", "set", "--input", zoned, "--field", "tz"},
+		{"cohort", "zone", "set", zoned, "--field", "tz"},
+		{"cohort", "zone", "set", "--input", zoned, "tz"},
+	} {
+		if got := completeLeaf(t, words...); len(got) != 0 {
+			t.Errorf("%v <TAB> = %v, want nothing (every positional is bound)", words, got)
+		}
+	}
+	// --field alone binds FIELD, not COHORT: the cohort still completes.
+	if got := completeLeaf(t, "cohort", "zone", "set", "--field", "tz"); len(cohorts) == 0 || !slices.Equal(got, cohorts) {
+		t.Errorf("cohort zone set --field tz <TAB> = %v, want the cohorts %v", got, cohorts)
 	}
 }
 
