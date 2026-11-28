@@ -1993,7 +1993,7 @@
         ],
         "ref_kinds": [],
         "buffered": true,
-        "description": "Pairwise Welch–Satterthwaite t-test on AGG_WELFORD cells (Welch SE + Satterthwaite df, Student-t tail; reads each cell's {mean, variance, n} from the crosstab components). A cell whose component schema lacks mean and variance is PULSE_OVERLAY_REF_INCOMPATIBLE_WITH_SHAPE (predict and runtime). The payload matrix has one pair-axis entry per tested (i, j) pair, keyed by the two legs' labels, against the host's other axis; each cell holds the pair's two-sided p-value (absent when a leg is unreadable or the test degenerate). No ref. Reads the crosstab components: a host with components disabled is PULSE_OVERLAY_COMPONENTS_REQUIRED (predict and runtime). p-values are raw; params.letters adds a letters part (per host cell: its letter, comparison group, and the letters it is higher than and significantly above). Detail: skill pairwise-n-sources.",
+        "description": "Pairwise Welch–Satterthwaite t-test on AGG_WELFORD cells (Welch SE + Satterthwaite df, Student-t tail; reads each cell's {mean, variance, n} from the crosstab components). A cell whose component schema lacks mean and variance is PULSE_OVERLAY_REF_INCOMPATIBLE_WITH_SHAPE (predict and runtime). n_source and p_source are refused at predict, PULSE_OVERLAY_PARAM_MISSING: n, mean and variance all come from the triple. The payload matrix has one pair-axis entry per tested (i, j) pair, keyed by the two legs' labels, against the host's other axis; each cell holds the pair's two-sided p-value (absent when a leg is unreadable or the test degenerate). No ref. Reads the crosstab components: a host with components disabled is PULSE_OVERLAY_COMPONENTS_REQUIRED (predict and runtime). p-values are raw; params.letters adds a letters part (per host cell: its letter, comparison group, and the letters it is higher than and significantly above). Detail: skill pairwise-n-sources.",
         "intents": [
           "compare_groups"
         ],
@@ -2515,4 +2515,4 @@
   "errors": [],
   "warnings": []
 }
-// golden-hash: b4c46a4e037322661b78ddd999fe4907a2490dd5ba2c54a9f7892b45812f4b82
+// golden-hash: 8cec61638186b003a0127ece671cf6e0598b3624e34b701386ab17fcd4f406fe

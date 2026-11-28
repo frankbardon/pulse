@@ -166,6 +166,18 @@ payload schema, and predict omits `p_values`. See
 
 ## Not corrected
 
-A p-value no block claims stays raw. An extension `TEST_*`
+A p-value no block claims stays raw. These p-values never join a
+family, whatever block is in force:
+
+- **Matrix fit diagnostics.** `MAT_PCA`'s `bartlett_p`, and
+  `MAT_FACTOR`'s `bartlett_p`, `empirical_p` and `likelihood_p`. They
+  check the model (sphericity, fit), not effects in the data. Predict's
+  `p_values` does not count them.
+- **Regression term and assumption tests.** `REG_MULTINOMIAL`'s
+  `term_tests` Wald and likelihood-ratio p-values, and `REG_ORDINAL`'s
+  `params.brant` and `params.nominal_test` p-values. Predict counts them
+  in `p_values.uncorrected`, so they feed `PULSE_ADVISORY_MANY_TESTS`.
+
+An extension `TEST_*`
 joins families like a built-in
 ([Extension Points](../internals/extension-points.md)).

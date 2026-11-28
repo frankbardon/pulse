@@ -2744,7 +2744,7 @@ Legend: `yes` documented; **gap** required and missing; blank optional and missi
 | `types.OverlayPayload.MarshalJSON` |  |  | yes |
 | `types.OverlayPopulationRef` |  |  | yes |
 | `types.OverlayPriorRef` |  |  | yes |
-| `types.OverlayRef` |  |  | yes |
+| `types.OverlayRef` | yes |  | yes |
 | `types.OverlayRollingMeanRef` |  |  | yes |
 | `types.OverlayScope` | yes |  | yes |
 | `types.OverlayScopeCell` | yes |  | yes |
@@ -4170,7 +4170,7 @@ Legend: `yes` documented; **gap** required and missing; blank optional and missi
 | `PULSE_DATA_DIR` | yes | yes | yes |
 | `PULSE_FEATURE_PROFILE` | yes |  | yes |
 | `PULSE_IMPORTS_DIR` | yes | yes |  |
-| `PULSE_IMPORT_TTL` | yes |  |  |
+| `PULSE_IMPORT_TTL` | yes | yes |  |
 | `PULSE_LABEL_TABLES_DIR` | yes | yes | yes |
 | `PULSE_LOOKUP_TABLES_DIR` | yes | yes |  |
 | `PULSE_MCP_NO_COHORT_SCAN` | yes | yes | yes |
