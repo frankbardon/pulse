@@ -697,6 +697,16 @@ neither keying sibling (`PULSE_EXTENSION_STREAMABLE_MISMATCH`). A
 `Streamable=false` grouper runs buffered through `Group` even when it
 can key per row.
 
+**Extension grouper keys emit in string order.** `extend` has no
+key-order hook: the built-in `keyRank` / `keyOrderGate` that makes
+`GROUP_CATEGORY` over a numeric or date-part field emit `"2"` before
+`"10"` is unexported, so an extension grouper's buckets always sort
+byte-wise as strings (`"10"` before `"2"`, `"-1"` before `"-10"`) on
+every arm. To control the order, mint keys that sort as strings
+(zero-padded, `"02"` before `"10"`), pass an explicit `include` list on
+a crosstab axis, or set `Request.Sort`. A public hook would be
+additive, so it may come after v1.
+
 **Mergeable groupers.** `Mergeable: true` (with `Streamable: true`)
 admits the grouper — single-key or fan-out — to the parallel reducers
 (`ShardWorkers`, `DecodeWorkers`) and to ProcessChain stages. Each

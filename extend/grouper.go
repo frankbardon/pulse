@@ -23,6 +23,12 @@ var ErrGrouperKeyNull = stderrors.New("extend: grouper key null")
 // more than one bucket only when the registration declares FansOut. An
 // out-of-range index is refused with a PROCESSING_INTERNAL coded error;
 // it never panics.
+//
+// Bucket keys emit in string (byte-wise) order on every arm: "10"
+// sorts before "2". Unlike the built-in GROUP_CATEGORY over a numeric
+// field, an extension grouper cannot declare a numeric key order, so
+// mint keys that sort as strings (zero-padded) or let the caller order
+// them with a crosstab axis include list or Request.Sort.
 type Grouper interface {
 	Group(rows Rows, field string) (map[string][]int, error)
 }
