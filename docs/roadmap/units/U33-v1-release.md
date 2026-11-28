@@ -207,7 +207,7 @@ U24 shipped the multivariate matrix operators without a human reviewer: an exter
 
 ## Inherited from U19
 
-- **`FailFast=false` discards successful slots** (#224). `ComposeParallel` with `FailFast=false` returns `(nil, SERVICE_INTERNAL)` with `failed_indices` / `first_error` details, dropping every slot that succeeded. U19 corrected `docs/src/library/parallel-compose.md`, which claimed the successful slots populate the response. Decide before the freeze whether to return the partial `ComposedResponse` (a behaviour change for `STABILITY.md` and the migration doc) or keep the all-or-nothing contract and say so in `STABILITY.md`. *Resolved by pre-v1 E1-S1:* kept all-or-nothing (`(nil, err)` in both modes, no partial slots), stated in the `ComposeOptions` / `ComposeParallel` GoDoc, `docs/src/library/parallel-compose.md`, `docs/src/cli/api-compose.md` and the migration guide.
+- **`FailFast=false` discards successful slots** (#224). `ComposeParallel` with `FailFast=false` returns `(nil, SERVICE_INTERNAL)` with `failed_indices` / `first_error` details, dropping every slot that succeeded. U19 corrected `docs/src/library/parallel-compose.md`, which claimed the successful slots populate the response. Decide before the freeze whether to return the partial `ComposedResponse` (a behaviour change for `STABILITY.md` and the migration doc) or keep the all-or-nothing contract and say so in `STABILITY.md`. *Decided in pre-v1 E1-S1 (TODO #224 ticked, with #772): `FailFast` is replaced by `ComposeOptions.CollectErrors` (the zero value fails fast); kept all-or-nothing — `(nil, err)` in both modes, no partial slots — stated in the `ComposeOptions` / `ComposeParallel` GoDoc, `docs/src/library/parallel-compose.md`, `docs/src/cli/api-compose.md` and the migration guide.*
 - **`RequestTimeout` and the RowIter drain** (#228). U19 bounds `ProcessStreamResult` across run and drain (a stalled consumer trips it), but `Pulse.ProcessStream` returns a `RowIter` whose `Next(ctx)` drain runs under the caller's ctx only. Decide the frozen contract: keep (document it in `STABILITY.md` and the Tuning limits page) or carry the inner deadline into the iterator. *Decided in pre-v1 E1-S6 (TODO #228 ticked).*
 
 ## Inherited from U20
@@ -228,6 +228,18 @@ Filed from [U37 handed on](U37-shell-completion.md#handed-on); tick in [`TODO.md
 
 - [x] **#507** — **Lookup multiplicity and label mode have no schema enum.** `LookupRequest.multiplicity` and `LabelBinding.mode` are bare strings in the payload schema; add the enums from `types.AllLookupMultiplicities()` / `types.AllLabelModes()` (additive, golden regenerated) before the freeze. *Done in pre-v1 E2-S1: `LookupMultiplicity` / `LabelMode` enums; the CLI-only `assert-unique` alias is not offered.*
 - [x] **#508** — **Completion candidates containing `:` are split by the shell scripts.** Escape per shell in `writeCandidates` or document it in `completion.md`. *Done in U77 (E1-S2): escaped candidates, bash / fish scripts patched, documented in `completion.md`.*
+
+## Inherited from U51
+
+Filed from [U51 handed on](U51-archive-scale.md#handed-on); tick in [`TODO.md`](../TODO.md) when delivered.
+
+- [x] **#497** — **`FilterToFileResult` has no warnings field**, so a failure to enumerate `InvalidatedSidecars` is dropped silently; adding the field is a public-API call that must precede the freeze. *Done in pre-v1 E1-S2: `FilterToFileResult.Warnings` carries the enumeration failure; `DedupResult.SidecarWarnings` is renamed `Warnings` (its aggregate method is now `AllWarnings`).*
+
+## Inherited from U58
+
+Filed from [U58 handed on](U58-expr-math-lags-params.md#handed-on-to-later-work); tick in [`TODO.md`](../TODO.md) when delivered.
+
+- [x] **#526** — **A wrapped template load fault loses its body `details.path`.** The template store overwrites `details.path` with the OS file path when it wraps a load-time fault at `pulse.New`; keep both. *Done in pre-v1 E1-S4: a wrapped load fault keeps its body `details.path` and carries the file in `details.file`.*
 
 ## Inherited from U77
 
