@@ -386,6 +386,12 @@ TODO numbers are roadmap items, not GitHub issues.
   2147483647 (TODO-805). `0` still takes the default of 4.
 - **`w.Mean`, `w.Variance` and `w.N` are refused** in a `WIN_FORMULA`
   (TODO-782). Write `w.mean`, `w.variance` and `w.n`.
+- **An unknown operator type names the closest registered one.** The
+  refusal keeps its code and adds `details.did_you_mean` and a
+  ` (did you mean X?)` message suffix on a confident match (`AGG_MEAN` →
+  `AGG_AVERAGE`, `TEST_PEARSON` → `TEST_PEARSON_R`). Only types the
+  instance registers are suggested. Predict and the run return the same
+  refusal, located by `details.slot`.
 
 ### Values, order and figures
 
