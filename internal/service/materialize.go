@@ -90,6 +90,11 @@ func (s *Service) materialize(ctx context.Context, req *types.Request, sink Mate
 	if err := descx.MaterializeSlotRefusal(req); err != nil {
 		return err
 	}
+	// An operator type the instance does not register, as Process
+	// refuses it (descx.UnregisteredOperatorRefusal).
+	if cerr := descx.UnregisteredOperatorRefusal(req, s.extensions); cerr != nil {
+		return markLocated(cerr)
+	}
 	// The request's `models`, loaded before any record is read (a
 	// regression `save` never reaches here: regressions are refused
 	// above, so a materialize run writes no model file).

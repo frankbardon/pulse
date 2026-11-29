@@ -612,7 +612,7 @@ func applyOverlaysSeriesPerSpec(specs []types.OverlaySpec, hostFor func(int, *ty
 		handler, ok := seriesOverlayHandlers[route]
 		if !ok {
 			// predict's catalog-probe refusal (validateOverlaySpec).
-			return nil, nil, overlayhost.KindUnknownRefusal(spec.Kind, i, "series")
+			return nil, nil, overlayhost.KindUnknownRefusal(spec.Kind, i, "series", exts.overlayCandidates)
 		}
 		if route == types.OverlayKindFormula {
 			// The shared Request-host gate predict raises first, before

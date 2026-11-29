@@ -29,6 +29,7 @@ The most common issues:
 | Symptom | Likely code |
 |---|---|
 | Field-name typo | `SERVICE_VALIDATION` |
+| Operator-type typo or synonym (`AGG_MEAN`, `TEST_PEARSON`) | `PROCESSING_CONFIG` or the tier's code, with `details.did_you_mean` when a registered type is close |
 | Numeric aggregation or feature on a categorical field | `PULSE_FIELD_TYPE_UNSUPPORTED` (error, both sides) |
 | Facet numeric statistic on a non-numeric field | `PULSE_AGG_NOT_MEANINGFUL_FOR_CATEGORICAL` (warning) |
 | Description below the quality threshold | `PULSE_FIELD_DESCRIPTION_LOW_QUALITY` |

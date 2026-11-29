@@ -35,13 +35,10 @@ func validateFeatures(env *descriptor.Envelope, req *types.Request, schema *enco
 
 	for idx, feat := range req.Features {
 		// A type the instance hides is unknown here, exactly as a
-		// never-registered one — the runtime's PROCESSING_CONFIG refusal.
+		// never-registered one: validateRegisteredOperators reported it
+		// (UnregisteredOperatorRefusals, the runtime's PROCESSING_CONFIG
+		// refusal).
 		if !isKnownFeatureType(opRoute(opts.instance(), feat.Type)) && !isExtensionFeatureType(opts, feat.Type) {
-			env.AddError(
-				string(errors.PROCESSING_CONFIG),
-				"unknown feature type: "+string(feat.Type),
-				map[string]any{"feature": string(feat.Type)},
-			)
 			continue
 		}
 

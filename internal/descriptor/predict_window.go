@@ -103,11 +103,9 @@ func validateWindows(env *descriptor.Envelope, req *types.Request, schema *encod
 
 		// Unknown type — a type the instance hides included, exactly
 		// as a never-registered one.
+		// validateRegisteredOperators reported it
+		// (UnregisteredOperatorRefusals: windowparams.UnknownType).
 		if !validTypes[opRoute(opts.instance(), w.Type)] && !isExtensionWindowType(opts, w.Type) {
-			msg, details := windowparams.UnknownType(i, w.Type, func(t types.WindowType) bool {
-				return validTypes[opRoute(opts.instance(), t)] || isExtensionWindowType(opts, t)
-			})
-			env.AddError(string(errors.PULSE_WINDOW_INVALID), msg, details)
 			continue
 		}
 

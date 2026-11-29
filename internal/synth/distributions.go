@@ -9,6 +9,7 @@ import (
 	"strings"
 
 	"github.com/frankbardon/pulse/errors"
+	"github.com/frankbardon/pulse/internal/didyoumean"
 	"github.com/frankbardon/pulse/linalg/detmath"
 )
 
@@ -121,9 +122,11 @@ func buildBaseSampler(f FieldSpec) (sampler, error) {
 	case DistConstant:
 		return newConstantSampler(f)
 	default:
-		return nil, errors.NewCodedErrorWithDetails(errors.PULSE_SYNTH_DISTRIBUTION_UNKNOWN,
-			fmt.Sprintf("unknown distribution %q for field %q", f.Distribution, f.Name),
-			map[string]any{"distribution": f.Distribution, "field": f.Name})
+		// The closest registered distribution is suggested
+		// (details.did_you_mean), as an unknown operator type's is.
+		msg, details := didyoumean.Annotate(fmt.Sprintf("unknown distribution %q for field %q", f.Distribution, f.Name),
+			map[string]any{"distribution": f.Distribution, "field": f.Name}, f.Distribution, AllDistributions())
+		return nil, errors.NewCodedErrorWithDetails(errors.PULSE_SYNTH_DISTRIBUTION_UNKNOWN, msg, details)
 	}
 }
 

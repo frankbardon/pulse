@@ -186,7 +186,7 @@ func ApplyOverlaysFacetWithExtensions(specs []types.OverlaySpec, host *types.Fac
 		handler, ok := facetOverlayHandlers[exts.overlayRoute(spec.Kind)]
 		if !ok {
 			// predict-facet's catalog-probe refusal.
-			return nil, nil, overlayhost.KindUnknownRefusal(spec.Kind, i, "facet")
+			return nil, nil, overlayhost.KindUnknownRefusal(spec.Kind, i, "facet", exts.overlayCandidates)
 		}
 		layer, ws, err := handler(spec, host, pop)
 		if err != nil {

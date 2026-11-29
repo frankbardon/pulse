@@ -10,6 +10,7 @@ import (
 
 	"github.com/frankbardon/pulse/encoding"
 	"github.com/frankbardon/pulse/errors"
+	"github.com/frankbardon/pulse/internal/didyoumean"
 	"github.com/frankbardon/pulse/internal/paramread"
 	"github.com/frankbardon/pulse/linalg/metric"
 	"github.com/frankbardon/pulse/types"
@@ -217,13 +218,17 @@ type MatrixExtension struct {
 // set: the runtime's ExtensionRegistry and predict's InstanceSnapshot
 // read the same one): the model syntax a hidden MAT_SEM params surface
 // owns is refused (its params keys already left the instance's params
-// allowlist). Nil hides nothing.
+// allowlist). Nil hides nothing. Candidates lists the instance's
+// registered names of an operator family (didyoumean.FamilyMatrix):
+// an unknown_type refusal suggests the closest (details.did_you_mean);
+// nil suggests nothing.
 type MatrixResolve struct {
 	Known      func(types.MatrixType) bool
 	Route      func(types.GroupType) types.GroupType
 	BetweenExt func(string) bool
 	Extension  func(types.MatrixType) (MatrixExtension, bool)
 	Hidden     func(feature string) bool
+	Candidates func(family string) []string
 }
 
 // AuxiliaryKeys lists the matrices[*].auxiliary keys m's finalizer
@@ -881,9 +886,11 @@ func ResolveMatricesWith(req *types.Request, schema *encoding.Schema, cls Classi
 			extOp, isExt = o.Extension(spec.Type)
 		}
 		if !isExt && !known(spec.Type) {
-			return nil, matrixInvalid(at, "unknown_type",
-				at+" references unknown matrix type: "+strconv.Quote(string(spec.Type)),
-				map[string]any{"type": string(spec.Type)})
+			msg, details := at+" references unknown matrix type: "+strconv.Quote(string(spec.Type)), map[string]any{"type": string(spec.Type)}
+			if o.Candidates != nil {
+				msg, details = didyoumean.Annotate(msg, details, string(spec.Type), o.Candidates(didyoumean.FamilyMatrix))
+			}
+			return nil, matrixInvalid(at, "unknown_type", msg, details)
 		}
 		switch {
 		case spec.Vector != "" && len(spec.Fields) > 0:

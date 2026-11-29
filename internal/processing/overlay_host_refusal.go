@@ -55,7 +55,7 @@ func refuseWrongHostOverlays(req *types.Request, exts *ExtensionRegistry, keep f
 		// hidden by the feature set) — predict's refusal. Raised here on
 		// every shape, so an ungrouped or matrix-only request, where no
 		// dispatcher runs, refuses it as a grouped one does.
-		if cerr := overlayhost.RequestKindUnknownRefusal(req, req.Overlays[i].Kind, route, false, i); cerr != nil {
+		if cerr := overlayhost.RequestKindUnknownRefusal(req, req.Overlays[i].Kind, route, false, i, exts.overlayCandidates); cerr != nil {
 			return cerr
 		}
 		if cerr := overlayhost.ShapeRefusal(judged, req.Overlays[i].Kind, route, i); cerr != nil {

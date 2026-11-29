@@ -22,7 +22,7 @@ No envelope: `data`, `metadata` (`total_rows`, `filtered_rows`, `cohort_file`, p
 ## Gotchas
 
 - **The MCP default `return` preset is `standard`** (the server's `--return` or feature profile may change it): `components` and some per-slot detail are absent. Ask for them with `"return": {"preset": "full"}` or an `include` list (`response-shaping`).
-- Slot keys differ from manifest catalog names: groupings go under `"groups"` (NOT `"groupers"`); aggregations under `"aggregations"` (NOT `"aggregators"`). An unknown key at any depth → `PULSE_REQUEST_UNKNOWN_FIELD` with `details.path` (`sort[0].direction`) and a "did you mean" suggestion.
+- Slot keys differ from manifest catalog names: groupings go under `"groups"` (NOT `"groupers"`); aggregations under `"aggregations"` (NOT `"aggregators"`). An unknown key at any depth → `PULSE_REQUEST_UNKNOWN_FIELD` with `details.path` (`sort[0].direction`) and a "did you mean" suggestion. An unregistered operator `type` suggests one too: `details.did_you_mean`.
 - Seed bodies from `pulse_examples_search` + `pulse_examples_get` or `pulse_manifest`, never external docs or source code.
 - Smart defaults: a slot naming a `field` without `type` gets one from the field type (`defaults_applied` in predict says which); the library's `Options.DisableDefaults` / CLI `--no-defaults` turn them off.
 <!-- feature: capability:models -->

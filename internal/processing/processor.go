@@ -6,6 +6,7 @@ import (
 
 	"github.com/frankbardon/pulse/encoding"
 	"github.com/frankbardon/pulse/errors"
+	"github.com/frankbardon/pulse/internal/didyoumean"
 	"github.com/frankbardon/pulse/internal/limits"
 	"github.com/frankbardon/pulse/internal/mergegate"
 	"github.com/frankbardon/pulse/internal/model"
@@ -1761,8 +1762,7 @@ func buildFilterFuncsWith(filterers []*types.Filterer, schema *encoding.Schema, 
 	for _, f := range filterers {
 		factory, ok := exts.LookupFilterer(f.Type)
 		if !ok {
-			return nil, errors.NewCodedError(errors.PROCESSING_CONFIG,
-				fmt.Sprintf("unknown filter type: %s", f.Type))
+			return nil, exts.unknownTypeRefusal(didyoumean.FamilyFilter, "unknown filter type: ", string(f.Type))
 		}
 		fn, err := buildFilterFunc(factory, f, schema, exts, models, vecs, keys)
 		if err != nil {

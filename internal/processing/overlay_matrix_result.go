@@ -114,7 +114,7 @@ func ApplyMatrixResultOverlays(req *types.Request, resp *types.Response, exts *E
 		}
 		handler, ok := matrixResultOverlayHandlers[route]
 		if !ok {
-			return overlayhost.KindUnknownRefusal(spec.Kind, i, "")
+			return overlayhost.KindUnknownRefusal(spec.Kind, i, "", exts.overlayCandidates)
 		}
 		layer, ws, err := handler(spec, newMatrixResultHostView(spec.Ref.Matrix.Name, resp.Matrices))
 		if err != nil {

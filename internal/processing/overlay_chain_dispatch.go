@@ -235,7 +235,7 @@ func ApplyChainOverlaysWithSchemas(specs []*types.ChainOverlaySpec, stages []*ty
 		handler, ok := chainOverlayHandlers[exts.overlayRoute(spec.Kind)]
 		if !ok {
 			// predict-chain's unknown-kind refusal (validateChainOverlays).
-			return nil, nil, overlayhost.KindUnknownRefusal(spec.Kind, i, "chain")
+			return nil, nil, overlayhost.KindUnknownRefusal(spec.Kind, i, "chain", exts.overlayCandidates)
 		}
 		// Target defaults to latest stage when both slots are unset
 		// per the research doc convention; Ref has no default. Both

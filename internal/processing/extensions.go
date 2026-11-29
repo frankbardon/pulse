@@ -5,8 +5,8 @@ import (
 	"strings"
 
 	"github.com/frankbardon/pulse/encoding"
-	"github.com/frankbardon/pulse/errors"
 	"github.com/frankbardon/pulse/internal/daterange"
+	"github.com/frankbardon/pulse/internal/didyoumean"
 	"github.com/frankbardon/pulse/internal/exprenv"
 	"github.com/frankbardon/pulse/internal/extscalar"
 	"github.com/frankbardon/pulse/internal/model"
@@ -499,8 +499,7 @@ func BuildFiltersWithVectors(filterers []*types.Filterer, schema *encoding.Schem
 	for _, f := range filterers {
 		factory, ok := exts.LookupFilterer(f.Type)
 		if !ok {
-			return nil, errors.NewCodedError(errors.PROCESSING_CONFIG,
-				"unknown filter type: "+string(f.Type))
+			return nil, exts.unknownTypeRefusal(didyoumean.FamilyFilter, "unknown filter type: ", string(f.Type))
 		}
 		builder := factory()
 		if aware, ok := builder.(ExtensionAware); ok {

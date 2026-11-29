@@ -817,6 +817,14 @@ func (s *Service) process(ctx context.Context, req *types.Request) (*types.Respo
 		return nil, err
 	}
 
+	// Every slot naming an operator type the run's registry does not
+	// resolve (hidden included) is refused before anything builds one —
+	// the refusal predict reports (descx.UnregisteredOperatorRefusals):
+	// one code, sentence (with its "did you mean" suggestion) and
+	// details.
+	if cerr := descx.UnregisteredOperatorRefusal(req, s.extensions); cerr != nil {
+		return nil, markLocated(cerr)
+	}
 	// The multiplicity blocks resolve before any dispatch (every arm —
 	// crosstab, join, shard, parallel decode, serial — shares it); a
 	// Compose slot was resolved with the whole ComposedRequest.

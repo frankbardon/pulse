@@ -3991,7 +3991,7 @@ Legend: `yes` documented; **gap** required and missing; blank optional and missi
 | `PULSE_RANGE_TABLE_KIND_MISMATCH` | yes | yes |
 | `PULSE_RANGE_TABLE_UNKNOWN` | yes | yes |
 | `PULSE_RECOMMEND_INTENT_UNKNOWN` | yes | yes |
-| `PULSE_REGRESSION_INVALID` | yes |  |
+| `PULSE_REGRESSION_INVALID` | yes | yes |
 | `PULSE_REGRESSION_WINDOW_UNAVAILABLE` | yes | yes |
 | `PULSE_REQUEST_PARAM_INVALID` | yes | yes |
 | `PULSE_REQUEST_UNKNOWN_FIELD` | yes | yes |
@@ -4126,7 +4126,7 @@ Legend: `yes` documented; **gap** required and missing; blank optional and missi
 | `PULSE_TEST_SUBJECT_MISSING` | yes | yes |
 | `PULSE_TEST_SUCCESS_VALUE_MISSING` | yes | yes |
 | `PULSE_TEST_TIES_DOMINATE` | yes | yes |
-| `PULSE_TEST_UNKNOWN_TYPE` | yes |  |
+| `PULSE_TEST_UNKNOWN_TYPE` | yes | yes |
 | `PULSE_TEST_VARIANCE_ZERO` | yes | yes |
 | `PULSE_TIMEZONE_UNKNOWN` | yes | yes |
 | `PULSE_TRANSFER_INVALID` | yes |  |

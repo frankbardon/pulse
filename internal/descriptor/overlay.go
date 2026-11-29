@@ -1493,7 +1493,7 @@ func validateOverlaySpec(env *descriptor.Envelope, req *types.Request, spec *typ
 	if _, known := types.OverlayStreamable(opts.overlayRoute(spec.Kind)); !known {
 		// The runtime host pre-pass's refusal (refuseWrongHostOverlays):
 		// a grouped request's SERIES host named, any other none.
-		if cerr := overlayhost.RequestKindUnknownRefusal(req, spec.Kind, opts.overlayRoute(spec.Kind), false, index); cerr != nil {
+		if cerr := overlayhost.RequestKindUnknownRefusal(req, spec.Kind, opts.overlayRoute(spec.Kind), false, index, opts.overlayCandidates); cerr != nil {
 			addCodedError(env, cerr)
 		}
 		return

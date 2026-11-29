@@ -1243,6 +1243,9 @@ func resolveMatricesFor(req *types.Request, schema *encoding.Schema, snap *Exten
 		// A MAT_SEM params surface the instance hides resolves as never
 		// existing, as the runtime resolves it.
 		Hidden: inst.Hidden,
+		// An unknown type's suggestion, over the runtime's list
+		// (ExtensionRegistry.Candidates).
+		Candidates: newPredictRegistry(inst, snap).Candidates,
 	})
 }
 

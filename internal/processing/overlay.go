@@ -527,7 +527,7 @@ func applyOverlaysPlanned(specs []types.OverlaySpec, host *CrosstabHostView, ext
 		handler, ok := overlayHandlers[route]
 		if !ok {
 			// predict's catalog-probe refusal (validateOverlaySpec).
-			return nil, nil, overlayhost.KindUnknownRefusal(spec.Kind, i, "")
+			return nil, nil, overlayhost.KindUnknownRefusal(spec.Kind, i, "", exts.overlayCandidates)
 		}
 		var (
 			layer types.OverlayLayer

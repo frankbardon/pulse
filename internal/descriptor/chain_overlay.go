@@ -139,7 +139,7 @@ func validateChainOverlays(env *descriptor.Envelope, result *ChainValidationResu
 			continue
 		}
 		if !chainOverlayKindAllowed(opts.overlayRoute(spec.Kind)) {
-			addCodedError(env, overlayhost.KindUnknownRefusal(spec.Kind, i, "chain"))
+			addCodedError(env, overlayhost.KindUnknownRefusal(spec.Kind, i, "chain", opts.overlayCandidates))
 			continue
 		}
 		// Resolve Target (defaults to latest stage) and Ref (no default).

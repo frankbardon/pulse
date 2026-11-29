@@ -9,6 +9,7 @@ import (
 
 	"github.com/frankbardon/pulse/descriptor"
 	"github.com/frankbardon/pulse/encoding"
+	"github.com/frankbardon/pulse/internal/testutil/didyoumeantest"
 	"github.com/frankbardon/pulse/types"
 )
 
@@ -58,7 +59,9 @@ func hideOnly(hidden ...string) *InstanceSnapshot {
 func hiddenNameParity(t *testing.T, hidden, never string, run func(name string, opts *PredictOptions) string) {
 	t.Helper()
 	opts := hiddenPredictOpts(hidden)
-	got, want, control := run(hidden, opts), run(never, opts), run(hidden, nil)
+	// The "did you mean" suggestion follows the spelling
+	// (didyoumeantest): stripped from every outcome.
+	got, want, control := didyoumeantest.Strip(run(hidden, opts)), didyoumeantest.Strip(run(never, opts)), didyoumeantest.Strip(run(hidden, nil))
 	if sub := strings.ReplaceAll(got, hidden, never); sub != want {
 		t.Errorf("hidden %s diverges from never-registered %s\nhidden: %s\nnever:  %s", hidden, never, got, want)
 	}

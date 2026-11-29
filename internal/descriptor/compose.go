@@ -714,7 +714,7 @@ func validateComposeOverlaySpec(env *descriptor.Envelope, result *ComposeValidat
 			appendComposeSlotPair(result, spec.Reference, "", "host-incompatible")
 			return
 		}
-	} else if cerr := overlayhost.ComposeKindUnknownRefusal(spec.Kind, opts.overlayRoute(spec.Kind), false, specIdx); cerr != nil {
+	} else if cerr := overlayhost.ComposeKindUnknownRefusal(spec.Kind, opts.overlayRoute(spec.Kind), false, specIdx, opts.overlayCandidates); cerr != nil {
 		// Gate 0: unknown kind — a never-registered or hidden one. The
 		// catalog lookup runs against types.AllOverlayKinds() so a new
 		// kind shows up here automatically once it's appended to the

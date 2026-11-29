@@ -26,6 +26,7 @@ import (
 	"testing"
 
 	perr "github.com/frankbardon/pulse/errors"
+	"github.com/frankbardon/pulse/internal/testutil/didyoumeantest"
 	"github.com/frankbardon/pulse/types"
 	"github.com/spf13/afero"
 )
@@ -628,11 +629,13 @@ func runHiddenParityWith(t *testing.T, fsys afero.Fs, cfg parityHostConfig, fixt
 					if !parityIsError(want) && c.neverOK == "" && ep.neverOK == "" {
 						t.Fatalf("never-registered %s succeeded: %s", c.never, want)
 					}
-					if subst := strings.ReplaceAll(string(got), hidden, c.never); subst != string(want) {
+					// The "did you mean" suggestion follows the spelling
+					// (didyoumeantest): stripped from both sides.
+					if subst := didyoumeantest.Strip(strings.ReplaceAll(string(got), hidden, c.never)); subst != didyoumeantest.Strip(string(want)) {
 						t.Errorf("hidden %s diverges from never-registered %s\nhidden: %s\nnever:  %s", hidden, c.never, got, want)
 					}
 					open, _ := ep.run(t, &control, c, hidden)
-					if strings.ReplaceAll(string(open), hidden, c.never) == string(want) {
+					if didyoumeantest.Strip(strings.ReplaceAll(string(open), hidden, c.never)) == didyoumeantest.Strip(string(want)) {
 						reason, ok := ep.vacuousOK[c.name]
 						if !ok {
 							reason, ok = ep.vacuousOK[hidden]

@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	"github.com/frankbardon/pulse/descriptor"
+	"github.com/frankbardon/pulse/internal/testutil/didyoumeantest"
 	"github.com/frankbardon/pulse/types"
 )
 
@@ -30,7 +31,9 @@ func hiddenOverlayOpts(kind types.OverlayKind) *PredictOptions {
 func hiddenOverlayParity(t *testing.T, hidden types.OverlayKind, run func(kind types.OverlayKind, opts *PredictOptions) string) {
 	t.Helper()
 	opts := hiddenOverlayOpts(hidden)
-	got, want, control := run(hidden, opts), run(hiddenNeverOverlay, opts), run(hidden, nil)
+	// The "did you mean" suggestion follows the spelling
+	// (didyoumeantest): stripped from every outcome.
+	got, want, control := didyoumeantest.Strip(run(hidden, opts)), didyoumeantest.Strip(run(hiddenNeverOverlay, opts)), didyoumeantest.Strip(run(hidden, nil))
 	if sub := strings.ReplaceAll(got, string(hidden), hiddenNeverOverlay); sub != want {
 		t.Errorf("hidden %s diverges from never-registered\nhidden: %s\nnever:  %s", hidden, got, want)
 	}

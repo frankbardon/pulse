@@ -63,6 +63,10 @@ var codeMetadata = map[Code]Metadata{
 				Action: FixupSetDefault,
 				Hint:   "Run predict on the request first (pulse_predict, or pulse api predict --json): its envelope names the offending operator and parameter.",
 			},
+			{
+				Action: FixupReplaceOperator,
+				Hint:   "An unknown operator type (details.type, at details.slot) names no operator this instance registers for that slot: use details.did_you_mean when present (the closest registered type), else pick one from the manifest's list for the slot.",
+			},
 		},
 	},
 	PROCESSING_RUNTIME: {
@@ -267,7 +271,7 @@ var codeMetadata = map[Code]Metadata{
 		Fixups: []Fixup{
 			{
 				Action: FixupSetDefault,
-				Hint:   "Run predict on the request (pulse_predict, or pulse api predict --json): it names the missing or malformed key.",
+				Hint:   "Run predict on the request (pulse_predict, or pulse api predict --json): it names the missing or malformed key; an unknown matrix type (details.reason unknown_type) carries details.did_you_mean when a registered MAT_* type is close.",
 			},
 		},
 	},
@@ -1010,7 +1014,7 @@ var codeMetadata = map[Code]Metadata{
 			{
 				Action: FixupReplaceOperator,
 				Path:   []string{"regressions", "*", "type"},
-				Hint:   "The type (details.type, at details.regression_index) names no registered REG_* model on this instance: pick one from the manifest's regression list.",
+				Hint:   "The type (details.type, at details.regression_index) names no registered REG_* model on this instance: use details.did_you_mean when present (the closest registered model), else pick one from the manifest's regression list.",
 			},
 			{
 				Action: FixupRequiresReschema,
@@ -1040,7 +1044,7 @@ var codeMetadata = map[Code]Metadata{
 			{
 				Action: FixupReplaceOperator,
 				Path:   []string{"windows", "*", "type"},
-				Hint:   "An unknown window type (details.type, at details.window_index) names no registered WIN_* operator on this instance: pick one from the manifest's window list.",
+				Hint:   "An unknown window type (details.type, at details.window_index) names no registered WIN_* operator on this instance: use details.did_you_mean (or details.renamed_to) when present, else pick one from the manifest's window list.",
 			},
 			{
 				Action: FixupReplaceOperator,
@@ -1395,7 +1399,7 @@ var codeMetadata = map[Code]Metadata{
 		Fixups: []Fixup{
 			{
 				Action: FixupReplaceOperator,
-				Hint:   "Check the name against the manifest's synth_distributions (synth.AllDistributions() in Go); common typos: gaussian -> normal, power_law -> pareto.",
+				Hint:   "Use details.did_you_mean when present (the closest registered distribution); else check the name against the manifest's synth_distributions (synth.AllDistributions() in Go).",
 			},
 		},
 	},
@@ -1653,7 +1657,7 @@ var codeMetadata = map[Code]Metadata{
 			{
 				Action: FixupReplaceOperator,
 				Path:   []string{"tests", "*", "type"},
-				Hint:   "Check the name against the manifest's tests and post_tests lists, and put it in the slot of its tier (tests or post_tests).",
+				Hint:   "Use details.did_you_mean when present (the closest registered test type); else check the name against the manifest's tests and post_tests lists, and put it in the slot of its tier (tests or post_tests).",
 			},
 		},
 	},
@@ -3727,7 +3731,7 @@ var codeMetadata = map[Code]Metadata{
 			{
 				Action:   FixupReplaceField,
 				Path:     []string{"overlays", "*", "kind"},
-				Hint:     "Pick a registered kind from the manifest's overlays list (pulse --json, or pulse_manifest); spelling and casing must match exactly.",
+				Hint:     "Use details.did_you_mean when present (the closest registered kind); else pick a registered kind from the manifest's overlays list (pulse --json, or pulse_manifest); spelling and casing must match exactly.",
 				Examples: []any{"OVERLAY_INDEX_VS_MARGIN"},
 			},
 		},

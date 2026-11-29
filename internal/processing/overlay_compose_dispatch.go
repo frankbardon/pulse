@@ -314,7 +314,7 @@ func ApplyComposeOverlaysRouted(specs []types.ComposeOverlaySpec, responses []*t
 		// predict-compose raises at its Gate 0. It once fell through to
 		// the stub and answered an empty layer.
 		ext := exts.extensionOverlay(route)
-		if cerr := overlayhost.ComposeKindUnknownRefusal(spec.Kind, route, ext != nil || composeTableKind(route), i); cerr != nil {
+		if cerr := overlayhost.ComposeKindUnknownRefusal(spec.Kind, route, ext != nil || composeTableKind(route), i, exts.overlayCandidates); cerr != nil {
 			return nil, nil, nil, cerr
 		}
 		// A catalog kind that does not run on ComposedRequest.Overlays

@@ -11,6 +11,7 @@ import (
 	"github.com/frankbardon/pulse/encoding"
 	"github.com/frankbardon/pulse/errors"
 	descx "github.com/frankbardon/pulse/internal/descriptor"
+	"github.com/frankbardon/pulse/internal/testutil/didyoumeantest"
 	"github.com/frankbardon/pulse/types"
 )
 
@@ -67,6 +68,9 @@ func TestShardParallel_HiddenSeriesOverlayRoutesAsUnknown(t *testing.T) {
 	scoped.SetInstanceSnapshot(descx.NewInstanceSnapshot(nil, descx.FeatureSet{Hidden: []string{hidden}}))
 
 	gotHidden, gotNever, open := run(scoped, hidden), run(scoped, never), run(control, hidden)
+	// The "did you mean" suggestion follows the spelling
+	// (didyoumeantest): stripped from both outcomes.
+	gotHidden, gotNever = didyoumeantest.Strip(gotHidden), didyoumeantest.Strip(gotNever)
 	if sub := strings.ReplaceAll(gotHidden, hidden, never); sub != gotNever {
 		t.Errorf("hidden %s diverges from never-registered\nhidden: %s\nnever:  %s", hidden, gotHidden, gotNever)
 	}

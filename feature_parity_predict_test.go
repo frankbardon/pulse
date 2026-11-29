@@ -16,6 +16,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/frankbardon/pulse/internal/testutil/didyoumeantest"
 	"github.com/frankbardon/pulse/types"
 	"github.com/spf13/afero"
 )
@@ -184,7 +185,7 @@ func TestHiddenOperatorSharedRuleParity(t *testing.T) {
 			zoneList := regexp.MustCompile(`only zone-capable operators \([^)]*\)`)
 			run := func(p *Pulse, op string) string {
 				resp, err := p.Process(context.Background(), tc.req(op))
-				return zoneList.ReplaceAllString(string(parityOutcome(resp, err)), "only zone-capable operators (…)")
+				return didyoumeantest.Strip(zoneList.ReplaceAllString(string(parityOutcome(resp, err)), "only zone-capable operators (…)"))
 			}
 			got, want, control := run(scoped, tc.hidden), run(scoped, tc.never), run(open, tc.hidden)
 			if sub := strings.ReplaceAll(got, tc.hidden, tc.never); sub != want {

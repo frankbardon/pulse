@@ -7,6 +7,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/frankbardon/pulse/internal/testutil/didyoumeantest"
 	"github.com/frankbardon/pulse/types"
 )
 
@@ -66,7 +67,7 @@ func TestHiddenVectorTest_PredictRuntimeParity(t *testing.T) {
 	if !strings.Contains(string(want), "PULSE_TEST_UNKNOWN_TYPE") {
 		t.Fatalf("never-registered %s: %s, want PULSE_TEST_UNKNOWN_TYPE", never, want)
 	}
-	if subst := strings.ReplaceAll(string(got), hidden, never); subst != string(want) {
+	if subst := didyoumeantest.Strip(strings.ReplaceAll(string(got), hidden, never)); subst != didyoumeantest.Strip(string(want)) {
 		t.Errorf("hidden %s diverges from never-registered\nhidden: %s\nnever:  %s", hidden, got, want)
 	}
 
