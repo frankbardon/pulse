@@ -337,7 +337,11 @@ Each shard also uploads its `go test -json` stream as the
   to an OS path), a file still open when `t.TempDir` cleanup or a
   rename runs (Windows refuses to delete an open or mapped file), and
   timer resolution, where a 1 ms deadline fires before the code it was
-  meant to interrupt has started.
+  meant to interrupt has started. Also `filepath.IsAbs` on an
+  instance-filesystem (afero) path: that filesystem is slash-rooted on
+  every OS, so `/x.pulse` is absolute there, but Windows'
+  `filepath.IsAbs` accepts only a volume path. Treat a leading `/` as
+  absolute too.
 - **Line endings.** `.gitattributes` checks out every text file with LF
   (`* text=auto eol=lf`) and marks `.pulse` cohorts and archives
   `binary`. So a golden, fixture or embedded skill reads the same bytes
