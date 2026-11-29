@@ -461,7 +461,15 @@ embedder's behalf and `pulse.Options` has no field for it:
 
 - **Embedders** call `debug.SetMemoryLimit` themselves (or set
   `GOMEMLIMIT`), once for the process, leaving room for everything else
-  the process holds.
+  the process holds. A host that offers its own memory-limit option
+  parses it with `pulse.ParseMemoryLimit(s)`, the function the CLI flag
+  below calls: the same grammar, the same ceiling and the same
+  `CLI_INPUT` refusal (`details {flag: "memory-limit", value}`), in
+  bytes ready for `debug.SetMemoryLimit`. Pulse never applies it.
+  `pulse.MemoryCeiling()` returns the base the `N%` form takes its share
+  of, so the host can print the effective limit; off darwin and linux
+  it is an error and the `N%` form is refused (a byte size still
+  parses).
 - **The CLI** takes the global `--memory-limit` flag on every leaf,
   `pulse mcp` included, and applies it before the leaf runs: a byte size
   as `GOMEMLIMIT` spells it (`14GiB`, `14000MiB`) or a share of the

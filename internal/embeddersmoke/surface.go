@@ -33,6 +33,8 @@ import (
 var (
 	_ func(pulse.Options) (*pulse.Pulse, error)                                                                          = pulse.New
 	_ func() string                                                                                                      = pulse.Version
+	_ func(string) (int64, error)                                                                                        = pulse.ParseMemoryLimit
+	_ func() (int64, error)                                                                                              = pulse.MemoryCeiling
 	_ func(*pulse.Pulse, context.Context, *pulse.Request) (*pulse.Response, error)                                       = (*pulse.Pulse).Process
 	_ func(*pulse.Pulse, context.Context, *pulse.ComposedRequest) (*pulse.ComposedResponse, error)                       = (*pulse.Pulse).Compose
 	_ func(*pulse.Pulse, context.Context, *pulse.ComposedRequest, pulse.ComposeOptions) (*pulse.ComposedResponse, error) = (*pulse.Pulse).ComposeParallel

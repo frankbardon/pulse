@@ -1,13 +1,14 @@
 package pulse_test
 
 // Runnable GoDoc examples for extending and operating an engine: a
-// custom operator, request templates and instance limits / return
-// shaping. TestFacadeExamplesPresent pins the set.
+// custom operator, request templates, instance limits / return
+// shaping and the process memory limit. TestFacadeExamplesPresent pins the set.
 
 import (
 	"context"
 	stderrors "errors"
 	"fmt"
+	"runtime/debug"
 
 	"github.com/frankbardon/pulse"
 	"github.com/frankbardon/pulse/encoding"
@@ -138,4 +139,28 @@ func ExampleOptions() {
 	// max groups: 2
 	// by region: PULSE_LIMIT_EXCEEDED
 	// by channel: 2 groups, shaped by standard
+}
+
+// Parse a soft memory limit with the CLI's --memory-limit grammar and
+// apply it once for the process. A host would also accept "85%" (a
+// share of MemoryCeiling, darwin and linux only); a bad value is the
+// CLI's CLI_INPUT refusal.
+func ExampleParseMemoryLimit() {
+	n, err := pulse.ParseMemoryLimit("14GiB")
+	if err != nil {
+		fmt.Println("error:", err)
+		return
+	}
+	fmt.Println("limit:", n)
+	prev := debug.SetMemoryLimit(n)
+	defer debug.SetMemoryLimit(prev) // an example restores the process limit
+
+	_, err = pulse.ParseMemoryLimit("14GB")
+	var ce *perrors.CodedError
+	if stderrors.As(err, &ce) {
+		fmt.Println("14GB:", ce.Code, ce.Details["flag"])
+	}
+	// Output:
+	// limit: 15032385536
+	// 14GB: CLI_INPUT memory-limit
 }

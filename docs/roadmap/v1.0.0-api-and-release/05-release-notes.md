@@ -333,6 +333,11 @@ TODO numbers are roadmap items, not GitHub issues.
   validated at `pulse.New`.
 - **Extension filterer `FieldInputs`** (TODO-778) receives the slot's
   params on both sides, including `params.fit_on`.
+- **`pulse.ParseMemoryLimit` and `pulse.MemoryCeiling`** (GH #453)
+  export the CLI's `--memory-limit` grammar, which the flag now calls:
+  a byte size or `N%` of the memory ceiling (RAM lowered to the cgroup
+  v2 `memory.max`). A refusal is `CLI_INPUT`. The host still applies
+  the result with `debug.SetMemoryLimit`.
 
 ### Wire and manifest
 

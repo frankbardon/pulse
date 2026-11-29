@@ -810,6 +810,7 @@ pulse: type MatrixOpRegistration field WeightAware bool
 pulse: type MemberSet interface
 pulse: type MemberSet imethod Kind() string
 pulse: type MemberSet imethod Len() int
+pulse: func MemoryCeiling() (int64, error)
 pulse: func New(opts pulse.Options) (*pulse.Pulse, error)
 pulse: type NumericRangeSpec struct
 pulse: type NumericRangeSpec field End *float64 "json:\"end,omitempty\""
@@ -882,6 +883,7 @@ pulse: type ParamMeta field Name string "json:\"name\""
 pulse: type ParamMeta field Required bool "json:\"required,omitempty\""
 pulse: func ParseFeatureProfile(data []byte) (*pulse.FeatureProfile, error)
 pulse: func ParseLookupTableFile(name string, data []byte) (pulse.LookupTable, error)
+pulse: func ParseMemoryLimit(s string) (int64, error)
 pulse: func ParseRangeTableFile(name string, data []byte) (pulse.RangeTable, error)
 pulse: type Population struct
 pulse: type Population field File []byte
@@ -7232,4 +7234,4 @@ pulse/types: type Window field Type pulse/types.WindowType "json:\"type\""
 pulse/types: type WindowType string
 pulse/types: type WindowType method (WindowType) Streamable() bool
 
-// golden-hash: 201ae141dd63bee7fad58ae112861b31ee68abe4513d1fcc597249841eca37a3
+// golden-hash: 0fd0275377cdcc45b71eb17bec25dc824b81c03798a7ccd37ab5ec513b028949
