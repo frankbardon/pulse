@@ -43,7 +43,9 @@ func TestBuildAdditiveAccumulators_ScopeFiltersUseInstanceRegistry(t *testing.T)
 	if !stderrors.As(err, &ce) || !stderrors.As(never, &cn) {
 		t.Fatalf("errors = %v / %v, want coded errors", err, never)
 	}
-	if ce.Code != errors.PROCESSING_CONFIG || ce.Message != "unknown filter type: FILTER_EXCLUDE" {
+	// The hidden FILTER_EXCLUDE is refused as never registered; its
+	// suggestion is a type the instance offers (FILTER_INCLUDE).
+	if ce.Code != errors.PROCESSING_CONFIG || ce.Message != "unknown filter type: FILTER_EXCLUDE (did you mean FILTER_INCLUDE?)" || ce.Details["did_you_mean"] != string(types.FILTER_INCLUDE) {
 		t.Errorf("hidden scope filter: %s %q", ce.Code, ce.Message)
 	}
 	if cn.Code != ce.Code || cn.Message != "unknown filter type: FILTER_NEVER_REGISTERED" {

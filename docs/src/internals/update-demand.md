@@ -8,12 +8,23 @@ next session reads stale docs and writes wrong code.
 
 ## Finding the companions
 
-1. **Run `sites`.** `make sites ARGS="op <TYPE>"` (an existing operator),
-   `make sites ARGS="new-op <category>"` (a new one),
-   `make sites ARGS="slot <request|compose|response> <name>"` or
-   `make sites ARGS="fixture <stem>"` (an example fixture cohort) prints every file and
+1. **Run `sites`.** `make sites ARGS="<mode> …"` prints every file and
    declaration the change lands in, the gates to rerun and the goldens to
-   regenerate. See [Finding Change Sites](finding-change-sites.md).
+   regenerate. The modes:
+   - `op <TYPE>` — an existing operator; `new-op <category>` — a new one;
+   - `slot <request|compose|response> <name>` — a Request / ComposedRequest /
+     Response slot; `slot options <Type>[.<Field>]` — a facade options field
+     (`ComposeOptions.CollectErrors`);
+   - `fixture <stem>` — an example fixture cohort;
+   - `field-type <name>` — a `.pulse` field type (`decimal128`);
+   - `error-code <CODE>` — an error code (`PULSE_SLOT_FAILED`);
+   - `mcp-tool <name>` — an MCP tool (`pulse_inspect`);
+   - `io <format|hook>` — an I/O format (`csv`, `spss`) or an iocore reader /
+     writer hook (`SchemaAwareReader`);
+   - `categories` — lists the categories and their operators.
+
+   An unknown name prints the new-item template. `go run ./internal/tools/sites
+   --help` lists the arguments. See [Finding Change Sites](finding-change-sites.md).
 2. **Read the trigger row.** `.claude/reference/update-demand.md` is an index
    of areas; load only the slice your change touches. Each row names the
    trigger, the companions and the gate that enforces them.

@@ -30,6 +30,7 @@ import (
 
 	"github.com/frankbardon/pulse/descriptor"
 	descx "github.com/frankbardon/pulse/internal/descriptor"
+	"github.com/frankbardon/pulse/internal/testutil/didyoumeantest"
 	"github.com/frankbardon/pulse/types"
 )
 
@@ -380,7 +381,7 @@ func minus(all, kept []string) []string {
 // substituting the names.
 func substParity(t *testing.T, surface, hidden, never string, got, want []byte) {
 	t.Helper()
-	if subst := strings.ReplaceAll(string(got), hidden, never); subst != string(want) {
+	if subst := didyoumeantest.Strip(strings.ReplaceAll(string(got), hidden, never)); subst != didyoumeantest.Strip(string(want)) {
 		t.Errorf("%s: hidden %s diverges from never-registered %s\nhidden: %s\nnever:  %s", surface, hidden, never, got, want)
 	}
 }

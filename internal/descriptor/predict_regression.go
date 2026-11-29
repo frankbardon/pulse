@@ -107,10 +107,8 @@ func checkRegressionSpec(env *descriptor.Envelope, i int, reg *types.RegressionS
 	_, builtin := knownRegressionTypes[opRoute(inst, reg.Type)]
 	_, decl, extension := regressionExtensionFor(inst, nil, reg.Type)
 	if !builtin && !extension {
-		// The runtime's refusal (model.UnknownRegressionType), code,
-		// sentence and details alike.
-		cerr := model.UnknownRegressionType(i, reg.Type)
-		env.AddError(string(cerr.Code), cerr.Message, cerr.Details)
+		// validateRegisteredOperators reported it
+		// (UnregisteredOperatorRefusals: model.UnknownRegressionType).
 		return
 	}
 	// REG_MULTINOMIAL's refused knobs, and `reference` on another

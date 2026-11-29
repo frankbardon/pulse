@@ -189,11 +189,20 @@ numeric range edges) implements the unexported `keyOrderer` hook in
 `internal/processing/grouper.go` — `keyRank(key string) (float64, bool)`,
 derived from the key and the grouper's configuration only, never from
 the records it saw — and adds a `_ keyOrderer = (*yourGrouper)(nil)`
-lock. Every emission site (grouped rows on every arm, `groups`
+lock. A grouper ordered under some configurations only also implements
+`keyOrderGate` (`keyOrdered() bool`): `GROUP_CATEGORY` ranks its keys by
+value over a field that is no dictionary categorical, and turns the
+order off over one, which stays alphabetical byte-identically. Every emission site (grouped rows on every arm, `groups`
 composites, both crosstab arms, grouped matrices) then honours it; an
 explicit `Include` and `Request.Sort` still win. Pin it with a shuffled
 `orderKeysByInclude(includeFilterOf(g), keys)` case and a fused-vs-
 buffered crosstab case (`grouper_bucket_order_test.go`).
+
+Both hooks are engine-only: an EXTENSION grouper (authored against
+`extend`) cannot declare a key order, so its keys always emit as
+strings (`"10"` before `"2"`); see [Extension
+Points](extension-points.md) (Extension grouper keys emit in string
+order).
 
 ## 8. The other per-operator tables
 

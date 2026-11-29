@@ -10,6 +10,20 @@ each operator's skill (`op-agg-count` for `AGG_COUNT`, through
 `pulse_skills_get`) and in the manifest (`pulse --json`). Set-field operators are on
 [Field Types → Sets](../format/field-types.md#sets-multi-select-bitmasks).
 
+An operator `type` the instance does not register (misspelt, a
+synonym, or hidden by a feature profile) is refused by predict and the
+run alike, with the slot's code (`PROCESSING_CONFIG` for an
+aggregation, group, filter, attribute or feature, the tier's own code
+for a window, test, regression, matrix or overlay). When a registered
+type is a confident match, the refusal names it: `details.did_you_mean`
+and ` (did you mean AGG_AVERAGE?)` on the message, for `AGG_MEAN` here.
+The match is a short reviewed synonym table (`AGG_MEAN` / `AGG_AVG` →
+`AGG_AVERAGE`, `REG_LINEAR` → `REG_OLS`, …), then a unique name the
+guess is an `_`-delimited prefix of or extends (`TEST_PEARSON` →
+`TEST_PEARSON_R`), then a unique name within two edits; a tie or a
+distant guess suggests nothing. Only the types this instance registers
+are suggested, extension operators included.
+
 ## Aggregators
 
 | You want | Use |
@@ -58,9 +72,9 @@ Windows run on the result rows, in each partition's order (`order_by`).
 |---|---|
 | Do two groups differ in mean? | `TEST_T` / `TEST_WELCH` (Welch t), `TEST_Z_TWO_SAMPLE` (large samples, normal tail), `TEST_MANN_WHITNEY_U` (ranks) |
 | Do paired measurements differ? (`field` and `field2` on one row) | `TEST_PAIRED_T`, `TEST_WILCOXON_SR` (signed ranks) |
-| Do k groups differ in mean? | `TEST_ANOVA_F`, `TEST_ANOVA_WELCH` (unequal variances), `TEST_KRUSKAL_WALLIS` (ranks), then `TEST_TUKEY_HSD` for the pairs (k ≥ 3, else `PULSE_TEST_TUKEY_REQUIRES_K_GE_3`); `TEST_ANOVA_RM` for repeated measures |
+| Do k groups differ in mean? | `TEST_ANOVA_F`, `TEST_ANOVA_WELCH` (unequal variances), `TEST_KRUSKAL_WALLIS` (ranks), then `TEST_TUKEY_HSD` for the pairs (k ≥ 3, else `PULSE_TEST_SPLIT_GROUPS_LT_2` with `details.min_required` 3); `TEST_ANOVA_RM` for repeated measures |
 | Do groups differ in variance? | `TEST_BROWN_FORSYTHE` |
-| Are two categorical fields associated? | `TEST_CHISQ`; `TEST_FISHER_EXACT` for a 2 × 2 table with small counts (a larger table is `PULSE_TEST_FISHER_R_OR_C_GT_2`) |
+| Are two categorical fields associated? | `TEST_CHISQ`; `TEST_FISHER_EXACT` for a 2 × 2 table with small counts (a larger table is `PULSE_TEST_CONTINGENCY_DEGENERATE`) |
 | Do two proportions differ? | `TEST_PROP_Z` |
 | Are two numeric fields correlated? | `TEST_PEARSON_R`, `TEST_SPEARMAN_R`, `TEST_KENDALL_TAU` |
 
@@ -70,7 +84,8 @@ given; the run says so. A correlation over a constant column is
 dropped and counted (`PULSE_TEST_PAIRED_LENGTH_MISMATCH`), and so is a
 repeated-measures subject missing a condition
 (`PULSE_TEST_SUBJECT_MISSING`). A `type` no registry knows is
-`PULSE_TEST_UNKNOWN_TYPE`.
+`PULSE_TEST_UNKNOWN_TYPE` (`details` `{type, tier}`, plus
+`did_you_mean` when a registered test is close).
 
 Several tests in one request can share a correction:
 [Multiple-Comparison Correction](multiplicity.md). For comparisons drawn

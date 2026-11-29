@@ -748,7 +748,10 @@ coefficient band it needs no standard-error term.
 A pair generation applied but the synthetic partition cannot produce a
 correlation for is listed under `unmeasured` with a `reason`
 (`insufficient_overlap`, `no_variance`, or `no_model_fit` when one
-endpoint's model could not be refitted). Those entries carry
+endpoint has no residual vector to correlate: its model could not be
+refitted, or it is a staircase target, as the next paragraph explains;
+the endpoint's `models` entry tells the two apart, an `error` for a
+failed refit and `scale: "probit_score"` for a staircase). Those entries carry
 `captured_rho` — so a reader can see how much structure went unverified
 — and **no** recovered-rho key at all, so an unmeasured pair can never
 be mistaken for one recovered at zero.

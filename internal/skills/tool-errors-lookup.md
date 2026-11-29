@@ -26,6 +26,7 @@ Also to triage a known code or enumerate every code in one domain. The manifest 
 - At least one of `code` / `domain` / `query` MUST be set; all empty is the coded tool error `SERVICE_VALIDATION`.
 - Every code carries at least one fixup or `fixup_not_applicable: true`.
 - An intersection keeps the order of the first axis set, taken in the order `code`, `domain` (alphabetical), `query` (ranked).
+- An operator `type` the instance does not register is refused with its slot's code (`PROCESSING_CONFIG`, `PULSE_TEST_UNKNOWN_TYPE`, `PULSE_WINDOW_INVALID`, `PULSE_REGRESSION_INVALID`, `PULSE_OVERLAY_KIND_UNKNOWN`, …) and `details.type`; `details.did_you_mean`, when present, is the closest type this instance registers (a reviewed synonym, an `_`-prefix, or a near spelling) — use it before searching the manifest. Predict and process name the same one.
 
 ## See
 

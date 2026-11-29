@@ -48,17 +48,17 @@ CLI exit status (all but `pulse mcp`): `0` ok, warnings ok; `1` fatal (`errors` 
 
 ## Environment
 
-Roots auto-loaded at `pulse.New`:
+`PULSE_DATA_DIR` (required) is the cohort root. Loaded at `pulse.New`:
 
-- `PULSE_LABEL_TABLES_DIR` / `PULSE_RANGE_TABLES_DIR` / `PULSE_LOOKUP_TABLES_DIR` — label maps, `{label,start,end}` ranges, `{key: number}` maps for `lookup()`. **One dir each:** any `*.json` that fails to parse fails `pulse.New`; sidecars skipped.
+- `PULSE_LABEL_TABLES_DIR` / `PULSE_RANGE_TABLES_DIR` / `PULSE_LOOKUP_TABLES_DIR` — label maps, `{label,start,end}` ranges, `{key: number}` maps for `lookup()`. **One dir each:** an unparsable `*.json` fails `pulse.New`; sidecars skipped.
 - `PULSE_POPULATIONS_DIR` — `*.pulse-population.json` files, bound in every request by stem.
-- `PULSE_TEMPLATES_DIR` — parameterised request templates; `os.PathListSeparator`-separated roots in precedence order, first root wins. Render (`RenderTemplate` / `RenderTemplateRequest`), then predict. See [`request-templating`](request-templating.md).
+- `PULSE_TEMPLATES_DIR` — request templates; `os.PathListSeparator`-separated roots, first root wins. Render (`RenderTemplate` / `RenderTemplateRequest`), then predict. See [`request-templating`](request-templating.md).
 
 A name on disk and in code: `PULSE_EXTENSION_DUPLICATE`.
 
-Managed imports (`PULSE_IMPORTS_DIR`) keep each handle's read settings in a sidecar (`format`, `source_path`, `ttl_seconds`, `column_type_overrides`, `source_tz`, `column_source_tz`, `source_tz_field`, `dst_policy`, `zone_field`, `--vector` folds); a handle never changes zone — re-import with `overwrite: true`. See [`time-zones`](time-zones.md).
+Managed imports (`PULSE_IMPORTS_DIR`, TTL `PULSE_IMPORT_TTL`) keep each handle's read settings in a sidecar (`format`, `source_path`, `ttl_seconds`, `column_type_overrides`, `source_tz`, `column_source_tz`, `source_tz_field`, `dst_policy`, `zone_field`, `--vector` folds); a handle never changes zone — re-import with `overwrite: true`. See [`time-zones`](time-zones.md).
 
-Server-side (`pulse mcp` / an embedder's `mcpserve`): `PULSE_MCP_NO_COHORT_SCAN` (flag `--no-cohort-scan`) skips listing `pulse://<path>` resources at startup. **There an empty `resources/list` is not evidence of no cohorts** — `pulse_cohorts_list`, `pulse_inspect` and `resources/read pulse://<path>` still work. Tool responses default to the `standard` preset (no `components`; host flag `--return`); send `"return": {"preset": "full"}` for everything — see [`response-shaping`](response-shaping.md). The host caps resources (`--limit name=value`, every CLI leaf); plan within `manifest.limits` (`-1` = none), re-fetch it on a new `limits_digest`; a breach is `PULSE_LIMIT_EXCEEDED`. Host flags (`--log-level`, `--metrics-addr`, OTLP `OTEL_*`, worker caps, `--memory-limit`) never reach tool responses.
+Server-side (`pulse mcp` / an embedder's `mcpserve`): `PULSE_MCP_NO_COHORT_SCAN` (flag `--no-cohort-scan`) skips listing `pulse://<path>` resources at startup. **There an empty `resources/list` does not mean no cohorts**: `pulse_cohorts_list`, `pulse_inspect` and `resources/read` still work. Tool responses default to the `standard` preset (no `components`; host flag `--return`); send `"return": {"preset": "full"}` for everything — see [`response-shaping`](response-shaping.md). The host caps resources (`--limit name=value`, every CLI leaf); plan within `manifest.limits` (`-1` = none), re-fetch it on a new `limits_digest`; a breach is `PULSE_LIMIT_EXCEEDED`. Host flags (`--log-level`, `--metrics-addr`, OTLP `OTEL_*`, worker caps, `--memory-limit`) never reach tool responses.
 
 Both table kinds surface under `manifest.extensions.{label_tables,range_tables}`. Templates are NOT manifest-projected; enumerate with `ListTemplates` (`Summary.Broken`: now malformed).
 

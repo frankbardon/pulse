@@ -10,6 +10,7 @@ import (
 	"github.com/frankbardon/pulse/encoding"
 	"github.com/frankbardon/pulse/errors"
 	"github.com/frankbardon/pulse/internal/processing/regression"
+	"github.com/frankbardon/pulse/internal/testutil/didyoumeantest"
 	"github.com/frankbardon/pulse/types"
 )
 
@@ -52,6 +53,9 @@ func hiddenOutcome(t *testing.T, v any, err error) string {
 // control to differ from both (else the case never reaches the name).
 func assertHiddenParity(t *testing.T, hidden, never, gotHidden, gotNever, control string) {
 	t.Helper()
+	// The "did you mean" suggestion follows the spelling
+	// (didyoumeantest): stripped from every outcome.
+	gotHidden, gotNever, control = didyoumeantest.Strip(gotHidden), didyoumeantest.Strip(gotNever), didyoumeantest.Strip(control)
 	if sub := strings.ReplaceAll(gotHidden, hidden, never); sub != gotNever {
 		t.Errorf("hidden %s diverges from never-registered %s\nhidden: %s\nnever:  %s", hidden, never, gotHidden, gotNever)
 	}

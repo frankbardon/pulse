@@ -10,7 +10,7 @@ Progress checklist for every committed v1.0.0 feature: [`TODO.md`](TODO.md). Wor
 
 | Theme | Index |
 |---|---|
-| API surface & release — public Go surface audit, release pipeline and versioning, stability policy, [embedder migration guide](v1.0.0-api-and-release/03-embedder-migration.md), [model extensions](v1.0.0-api-and-release/04-model-extensions.md) | [`v1.0.0-api-and-release/`](v1.0.0-api-and-release/00-public-surface.md) |
+| API surface & release — public Go surface audit, release pipeline and versioning, stability policy, [embedder migration guide](v1.0.0-api-and-release/03-embedder-migration.md), [model extensions](v1.0.0-api-and-release/04-model-extensions.md), [v1.0.0 release notes and upgrade guide](v1.0.0-api-and-release/05-release-notes.md) | [`v1.0.0-api-and-release/`](v1.0.0-api-and-release/00-public-surface.md) |
 | Feature profiles — instance-wide allowlist configs; hidden features fully invisible to every MCP and embedder surface (manifest, skills incl. exact-name fetch, examples, generated docs) | [`v1.0.0-feature-profiles/`](v1.0.0-feature-profiles/00-feasibility.md) |
 | Guided analysis — purpose metadata, question-first docs, Recommend / Explain, MCP prompts | [`v1.0.0-guided-analysis/`](v1.0.0-guided-analysis/00-overview.md) |
 | Statistical integrity — first-class weighting, multiple-comparison correction | [`v1.0.0-statistical-integrity/`](v1.0.0-statistical-integrity/00-overview.md) |

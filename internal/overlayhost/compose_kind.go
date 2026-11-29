@@ -2,6 +2,7 @@ package overlayhost
 
 import (
 	"github.com/frankbardon/pulse/errors"
+	"github.com/frankbardon/pulse/internal/didyoumean"
 	"github.com/frankbardon/pulse/types"
 )
 
@@ -13,14 +14,26 @@ import (
 // raises it at Gate 0 and the runtime Compose dispatcher before any
 // other rule, so both refuse with one message and details {index,
 // kind} — the runtime once answered an empty stub layer. Nil for a
-// known kind.
-func ComposeKindUnknownRefusal(kind, route types.OverlayKind, extension bool, index int) *errors.CodedError {
+// known kind. candidates lists the overlay kinds the instance registers
+// (built-ins it offers plus extension kinds; read only on a refusal):
+// the closest one is suggested (" (did you mean X?)",
+// details.did_you_mean); nil suggests nothing.
+func ComposeKindUnknownRefusal(kind, route types.OverlayKind, extension bool, index int, candidates func() []string) *errors.CodedError {
 	if extension || catalogKind(route) {
 		return nil
 	}
-	return errors.NewCodedErrorWithDetails(errors.PULSE_OVERLAY_KIND_UNKNOWN,
+	return suggestKind(errors.NewCodedErrorWithDetails(errors.PULSE_OVERLAY_KIND_UNKNOWN,
 		"compose overlay spec carries unknown kind: "+string(kind),
-		map[string]any{"index": index, "kind": string(kind)})
+		map[string]any{"index": index, "kind": string(kind)}), kind, candidates)
+}
+
+// suggestKind folds the closest of candidates() into an unknown-kind
+// refusal (didyoumean.Annotate); a nil candidates leaves it as is.
+func suggestKind(cerr *errors.CodedError, kind types.OverlayKind, candidates func() []string) *errors.CodedError {
+	if candidates != nil {
+		cerr.Message, cerr.Details = didyoumean.Annotate(cerr.Message, cerr.Details, string(kind), candidates())
+	}
+	return cerr
 }
 
 // catalogKind reports whether kind is a built-in catalog kind.
@@ -44,14 +57,16 @@ func catalogKind(kind types.OverlayKind) bool {
 // missing-handler arm raise this one refusal, details {index, kind[,
 // host]}: host names the dispatcher — "series" (a grouped request's
 // SERIES host), "chain" or "facet" — and is absent on a crosstab or
-// matrix-result host.
-func KindUnknownRefusal(kind types.OverlayKind, index int, host string) *errors.CodedError {
+// matrix-result host. candidates is ComposeKindUnknownRefusal's: the
+// closest registered kind is suggested (details.did_you_mean) — never
+// the kind itself, so a catalog kind the host cannot run gets none.
+func KindUnknownRefusal(kind types.OverlayKind, index int, host string, candidates func() []string) *errors.CodedError {
 	details := map[string]any{"index": index, "kind": string(kind)}
 	if host != "" {
 		details["host"] = host
 	}
-	return errors.NewCodedErrorWithDetails(errors.PULSE_OVERLAY_KIND_UNKNOWN,
-		"overlay kind is not in the catalog: "+string(kind), details)
+	return suggestKind(errors.NewCodedErrorWithDetails(errors.PULSE_OVERLAY_KIND_UNKNOWN,
+		"overlay kind is not in the catalog: "+string(kind), details), kind, candidates)
 }
 
 // RequestKindUnknownRefusal is KindUnknownRefusal for the
@@ -63,8 +78,9 @@ func KindUnknownRefusal(kind types.OverlayKind, index int, host string) *errors.
 // ungrouped request. Predict (validateOverlaySpec) and the runtime's
 // host pre-pass (refuseWrongHostOverlays) both call it, so an ungrouped
 // request — where no dispatcher runs — refuses an unknown kind as a
-// grouped one does instead of ignoring it.
-func RequestKindUnknownRefusal(req *types.Request, kind, route types.OverlayKind, extension bool, index int) *errors.CodedError {
+// grouped one does instead of ignoring it. candidates is
+// KindUnknownRefusal's.
+func RequestKindUnknownRefusal(req *types.Request, kind, route types.OverlayKind, extension bool, index int, candidates func() []string) *errors.CodedError {
 	if extension || catalogKind(route) {
 		return nil
 	}
@@ -72,5 +88,5 @@ func RequestKindUnknownRefusal(req *types.Request, kind, route types.OverlayKind
 	if req != nil && req.Crosstab == nil && len(req.Groups) > 0 {
 		host = "series"
 	}
-	return KindUnknownRefusal(kind, index, host)
+	return KindUnknownRefusal(kind, index, host, candidates)
 }

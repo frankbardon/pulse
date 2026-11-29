@@ -59,7 +59,7 @@ prints it.
   deprecation first: a release note and a row on this page marking it
   deprecated, at least one minor release before the release that drops
   it. The MCP row of the
-[v1 stability policy draft](https://github.com/frankbardon/pulse/blob/main/docs/roadmap/v1.0.0-api-and-release/02-stability-policy.md)
+[v1 stability policy](https://github.com/frankbardon/pulse/blob/main/STABILITY.md)
 states the same promise.
 
 Tool names, input fields, resource URI schemes and prompt names follow

@@ -104,9 +104,19 @@ const RecoveryScaleProbitScore = isynth.RecoveryScaleProbitScore
 
 // ResidualUnmeasuredNoModelFit is a RECOVERY-side reason with no
 // capture-side counterpart: the pair's endpoints both participated in
-// generation's correlated draw, but one of their models could not be
-// refitted on the synthetic partition at all (see ModelFidelity.Error),
-// so there is no residual vector to correlate.
+// generation's correlated draw, but one side has no latent residual
+// vector to correlate. That covers two cases: one of their models could
+// not be refitted on the synthetic partition at all (see
+// ModelFidelity.Error), or one endpoint is a STAIRCASE target
+// (`bernoulli` / `discrete`), whose refit yields no residual vector on
+// purpose. A staircase coefficient can be calibrated because OLS is
+// linear in its response; a residual correlation cannot, because the
+// attenuation of two score residuals' correlation depends on the pair's
+// joint distribution, not on either marginal. Reporting the pair as
+// unmeasured keeps an attenuated rho from looking measured. The value
+// is the same for both cases on purpose (a v1 wire value is final);
+// the endpoint's `models` entry tells them apart: an `error` for a
+// failed refit, `scale` RecoveryScaleProbitScore for a staircase.
 //
 // It is defined here rather than beside the ResidualUnmeasured*
 // constants in internal/synth/residual_corr.go on purpose. That vocabulary is

@@ -3,11 +3,14 @@ package synth_test
 import (
 	"bytes"
 	"context"
+	stderrors "errors"
 	"math"
+	"strings"
 	"testing"
 
 	"github.com/frankbardon/pulse"
 	"github.com/frankbardon/pulse/encoding"
+	"github.com/frankbardon/pulse/errors"
 	encx "github.com/frankbardon/pulse/internal/encoding"
 	"github.com/frankbardon/pulse/internal/synth"
 	"github.com/spf13/afero"
@@ -416,6 +419,26 @@ func TestSynth_UnknownDistributionErrors(t *testing.T) {
 	_, _, err := synth.SynthBytes(spec, synth.Options{Seed: 1})
 	if err == nil {
 		t.Fatal("expected PULSE_SYNTH_DISTRIBUTION_UNKNOWN, got nil")
+	}
+}
+
+// TestSynth_UnknownDistributionSuggests: an unknown distribution's
+// refusal names the closest registered one (details.did_you_mean), and
+// a name nothing is close to gets no suggestion.
+func TestSynth_UnknownDistributionSuggests(t *testing.T) {
+	t.Parallel()
+
+	for dist, want := range map[string]string{"normall": "normal", "Poisson": "poisson", "gaussian": "normal", "power_law": "pareto", "magic_distribution": ""} {
+		spec := &synth.Spec{RowCount: 10, Fields: []synth.FieldSpec{{Name: "x", Type: "f64", Distribution: dist}}}
+		_, _, err := synth.SynthBytes(spec, synth.Options{Seed: 1})
+		var ce *errors.CodedError
+		if !stderrors.As(err, &ce) || ce.Code != errors.PULSE_SYNTH_DISTRIBUTION_UNKNOWN {
+			t.Fatalf("%s: err = %v, want PULSE_SYNTH_DISTRIBUTION_UNKNOWN", dist, err)
+		}
+		got, _ := ce.Details["did_you_mean"].(string)
+		if got != want || (want != "" && !strings.HasSuffix(ce.Message, " (did you mean "+want+"?)")) {
+			t.Errorf("%s: suggestion %q (message %q), want %q", dist, got, ce.Message, want)
+		}
 	}
 }
 

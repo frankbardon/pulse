@@ -714,7 +714,7 @@ func validateComposeOverlaySpec(env *descriptor.Envelope, result *ComposeValidat
 			appendComposeSlotPair(result, spec.Reference, "", "host-incompatible")
 			return
 		}
-	} else if cerr := overlayhost.ComposeKindUnknownRefusal(spec.Kind, opts.overlayRoute(spec.Kind), false, specIdx); cerr != nil {
+	} else if cerr := overlayhost.ComposeKindUnknownRefusal(spec.Kind, opts.overlayRoute(spec.Kind), false, specIdx, opts.overlayCandidates); cerr != nil {
 		// Gate 0: unknown kind — a never-registered or hidden one. The
 		// catalog lookup runs against types.AllOverlayKinds() so a new
 		// kind shows up here automatically once it's appended to the
@@ -749,6 +749,15 @@ func validateComposeOverlaySpec(env *descriptor.Envelope, result *ComposeValidat
 	if cerr := composeFormulaBuiltinRefusal(spec, specIdx, opts.overlayRoute(spec.Kind)); cerr != nil {
 		addCodedError(env, cerr)
 		return
+	}
+	// Gate 0d: OVERLAY_CHISQ_VS_REF's params.reference_kind is "fixed"
+	// or "sample" (#791) — the shared overlayhost rule the runtime
+	// dispatcher raises at the same point, same code and details.
+	if opts.overlayRoute(spec.Kind) == types.OverlayKindChiSqVsRef {
+		if _, cerr := overlayhost.ChiSqVsRefReferenceKind(spec, specIdx); cerr != nil {
+			addCodedError(env, cerr)
+			return
+		}
 	}
 
 	// Gates 1 + 2: reference, then target, label resolution — the

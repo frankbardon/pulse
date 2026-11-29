@@ -80,6 +80,12 @@ west
 For columns with very high cardinality on the non-categorical path,
 expect memory proportional to distinct value count.
 
+Rich mode refuses a `set_*`, `vec_*` or `datetime` field, faceted or
+additive, with `SERVICE_VALIDATION` (`facet does not support field
+type <type>`, details `{field, type}`); predict raises the same
+refusal. Simple mode lists a `set_*` field's dictionary (no record
+scan) and refuses a `vec_*` field the same way.
+
 ## Exit codes
 
 | Code | Meaning |

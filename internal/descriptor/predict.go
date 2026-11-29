@@ -761,6 +761,11 @@ func validateRequestBody(env *descriptor.Envelope, req *types.Request, schema *e
 	// dictionary — the runtime constructor's rule (valuematch).
 	validateFilterValues(env, req.Filterers, schema, opts.instance())
 
+	// The operator config faults the runtime constructors refuse
+	// (internal/opconfig): params and values lists judged without a
+	// record.
+	validateOperatorConfig(env, req, schema, opts.instance())
+
 	// Validate window operations (structural checks; no execution).
 	validateWindows(env, req, schema, opts)
 
@@ -1940,98 +1945,14 @@ func validateOperatorTypes(env *descriptor.Envelope, req *types.Request, schema 
 	}
 }
 
-// validateRegisteredOperators reports every aggregation, group,
-// filterer and attribute slot (top level, crosstab axes, cell and margin
-// aggregations) whose non-empty operator Type the instance does not
-// register: neither a built-in it offers (a profile-hidden built-in is
-// never registered) nor an embedder extension of the slot's category.
-// The runtime refuses each at operator lookup with PROCESSING_CONFIG
-// "unknown <family> type: <name>" ("unknown crosstab margin aggregation
-// type: <name>" for a margin aggregation); predict mirrors code and
-// message, adding the slot path. ATTR_RANK keeps its removed-type
-// migration hint instead while WIN_RANK is offered.
+// validateRegisteredOperators reports every slot whose non-empty
+// operator Type the instance does not register — the refusals
+// UnregisteredOperatorRefusals builds, the ones the engine's pre-pass
+// refuses the request with (the first) before any operator builds:
+// code, message (with its "did you mean" suggestion) and details alike.
 func validateRegisteredOperators(env *descriptor.Envelope, req *types.Request, opts *PredictOptions) {
-	if req == nil {
-		return
-	}
-	snap := opts.Extensions
-	registered := func(name string, builtin bool, ext []descriptor.OperatorMeta) bool {
-		if name == "" || opts.instance().Hidden(name) {
-			return name == ""
-		}
-		if builtin {
-			return true
-		}
-		if snap != nil {
-			for _, m := range ext {
-				if m.Name == name {
-					return true
-				}
-			}
-		}
-		return false
-	}
-	var snapAggs, snapGroups, snapFilters, snapAttrs []descriptor.OperatorMeta
-	if snap != nil {
-		snapAggs, snapGroups, snapFilters, snapAttrs = snap.Aggregators, snap.Groupers, snap.Filterers, snap.Attributes
-	}
-	// The slot path is built only for a refusal: the walk allocates
-	// nothing on a valid request (TestObservabilityOffNoAllocs).
-	report := func(message, slot string, i int, name string) {
-		if i >= 0 {
-			slot += "[" + strconv.Itoa(i) + "]"
-		}
-		env.AddError(string(errors.PROCESSING_CONFIG), message+name, map[string]any{"slot": slot, "type": name})
-	}
-	agg := func(a *types.Aggregation, slot string, i int, message string) {
-		if a != nil && !registered(string(a.Type), builtinAggregations[a.Type], snapAggs) {
-			report(message, slot, i, string(a.Type))
-		}
-	}
-	group := func(g *types.Group, slot string, i int) {
-		if g != nil && !registered(string(g.Type), builtinGroups[g.Type], snapGroups) {
-			report("unknown group type: ", slot, i, string(g.Type))
-		}
-	}
-	for i, a := range req.Aggregations {
-		agg(a, "aggregations", i, "unknown aggregation type: ")
-	}
-	for i, g := range req.Groups {
-		group(g, "groups", i)
-	}
-	for i, f := range req.Filterers {
-		if f != nil && !registered(string(f.Type), builtinFilterers[f.Type], snapFilters) {
-			report("unknown filter type: ", "filterers", i, string(f.Type))
-		}
-	}
-	for i, a := range req.Attributes {
-		if a == nil || (a.Type == "ATTR_RANK" && !opts.instance().Hidden(string(types.WIN_RANK))) {
-			continue
-		}
-		if !registered(string(a.Type), builtinAttributes[a.Type], snapAttrs) {
-			report("unknown attribute type: ", "attributes", i, string(a.Type))
-		}
-	}
-	if ct := req.Crosstab; ct != nil {
-		for i, g := range ct.Rows {
-			group(g, "crosstab.rows", i)
-		}
-		for i, g := range ct.Columns {
-			group(g, "crosstab.columns", i)
-		}
-		if ct.HasMeasures() {
-			for i, a := range ct.Cells {
-				// A missing type is the Cells fault validateCrosstab reports.
-				if a != nil && a.Type != "" {
-					agg(a, "crosstab.cells", i, "unknown aggregation type: ")
-				}
-			}
-		} else {
-			agg(ct.Cell, "crosstab.cell", -1, "unknown aggregation type: ")
-		}
-		for i, a := range ct.MarginAggregations {
-			agg(a, "crosstab.margin_aggregations", i, "unknown crosstab margin aggregation type: ")
-		}
+	for _, cerr := range UnregisteredOperatorRefusals(req, newPredictRegistry(opts.instance(), opts.Extensions)) {
+		env.AddError(string(cerr.Code), cerr.Message, cerr.Details)
 	}
 }
 

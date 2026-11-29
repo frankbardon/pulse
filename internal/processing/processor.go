@@ -6,6 +6,7 @@ import (
 
 	"github.com/frankbardon/pulse/encoding"
 	"github.com/frankbardon/pulse/errors"
+	"github.com/frankbardon/pulse/internal/didyoumean"
 	"github.com/frankbardon/pulse/internal/limits"
 	"github.com/frankbardon/pulse/internal/mergegate"
 	"github.com/frankbardon/pulse/internal/model"
@@ -58,6 +59,11 @@ func (p ProcessPath) String() string {
 type Processor struct {
 	schema   *encoding.Schema
 	lastPath ProcessPath
+
+	// decimalLoss tallies the current run's decimal aggregates that fell
+	// back to f64 (decimal_loss.go); Process resets it and raises its
+	// PULSE_DECIMAL_PRECISION_LOSS warnings.
+	decimalLoss *decimalLossTally
 
 	// deriveWarnings holds the Response-level warnings the last
 	// DeriveRecords run's attributes raised (DeriveWarnings).
@@ -329,10 +335,14 @@ func (p *Processor) Process(ctx context.Context, req *types.Request, iter Record
 		allRecords = append(allRecords, iter.Record())
 	}
 	p.lap(observe.PhaseDecode)
+	p.decimalLoss = &decimalLossTally{}
 	resp, err := p.processRecords(ctx, req, allRecords)
 	if err != nil {
 		return nil, err
 	}
+	// A decimal aggregate that fell back to f64 warns once per slot
+	// (#804); the decimal fold is buffered-only, so only this arm can.
+	resp.Warnings = append(resp.Warnings, p.decimalLoss.warnings()...)
 	p.lastPath = PathBuffered
 	return resp, nil
 }
@@ -1752,8 +1762,7 @@ func buildFilterFuncsWith(filterers []*types.Filterer, schema *encoding.Schema, 
 	for _, f := range filterers {
 		factory, ok := exts.LookupFilterer(f.Type)
 		if !ok {
-			return nil, errors.NewCodedError(errors.PROCESSING_CONFIG,
-				fmt.Sprintf("unknown filter type: %s", f.Type))
+			return nil, exts.unknownTypeRefusal(didyoumean.FamilyFilter, "unknown filter type: ", string(f.Type))
 		}
 		fn, err := buildFilterFunc(factory, f, schema, exts, models, vecs, keys)
 		if err != nil {
@@ -2661,6 +2670,7 @@ func (p *Processor) aggregateWithComponents(aggs []*types.Aggregation, records [
 				if err != nil {
 					return nil, nil, err
 				}
+				p.decimalLoss.note(agg, out)
 				row[label] = out.cellValue()
 				if collectComponents {
 					workAggComponentBuilds.Add(1)

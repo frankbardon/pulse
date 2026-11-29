@@ -198,6 +198,8 @@ func resolveMatrixPlans(req *types.Request, schema *encoding.Schema, exts *Exten
 			return ok
 		},
 		Extension: exts.matrixExtension,
+		// An unknown type's suggestion, over predict's list.
+		Candidates: exts.Candidates,
 		// A MAT_SEM params surface the instance hides resolves as never
 		// existing (predict reads the same instance: resolveMatricesFor).
 		Hidden: exts.isHidden,

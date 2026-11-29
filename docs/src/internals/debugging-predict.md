@@ -29,6 +29,7 @@ The most common issues:
 | Symptom | Likely code |
 |---|---|
 | Field-name typo | `SERVICE_VALIDATION` |
+| Operator-type typo or synonym (`AGG_MEAN`, `TEST_PEARSON`) | `PROCESSING_CONFIG` or the tier's code, with `details.did_you_mean` when a registered type is close |
 | Numeric aggregation or feature on a categorical field | `PULSE_FIELD_TYPE_UNSUPPORTED` (error, both sides) |
 | Facet numeric statistic on a non-numeric field | `PULSE_AGG_NOT_MEANINGFUL_FOR_CATEGORICAL` (warning) |
 | Description below the quality threshold | `PULSE_FIELD_DESCRIPTION_LOW_QUALITY` |
@@ -68,7 +69,13 @@ runtime's verdict is therefore always either:
   no way to know was bad), or
 - A capability declaration that drifted from the registry (the
   capability row says the operator accepts a type the runtime
-  rejects, or vice versa).
+  rejects, or vice versa), or
+- A config rule only the runtime constructor applies (a required
+  param, a values mode, a label the dictionary must hold). Move it
+  into a no-execute leaf both sides call — `internal/opconfig` holds
+  the operator config rules, `internal/ddofspec` and
+  `internal/percentilespec` single params — and pin it with a
+  predict ≡ runtime test (`TestOperatorConfig_PredictMatchesRuntime`).
 
 For the second case, the registry-vs-capability parity gates are:
 

@@ -2,7 +2,7 @@
 
 **Decided:**
 - No CHANGELOG file; GitHub Releases are the record.
-- No upgrade guide.
+- No upgrade guide file in the repository root. The v1.0.0 release notes carry the upgrade guide, assembled from [03](03-embedder-migration.md) (U33, TODO-665; see "Release notes assembly" below).
 - A release builds binaries for common platforms when a new version tag is pushed, and only after CI is green for that commit.
 - The version reported by binaries must be the real tag.
 - (U01 interview, 2026-10-01) Plain `go build` matrix + `gh`, not GoReleaser. Finalize owns the GitHub Release and its notes; the workflow only uploads assets, creating a Release with generated notes only when none exists. No release-note labels. The first tag is `v1.0.0-alpha.0`. Strategy: [roadmap README](../README.md#branching--release-strategy).
@@ -63,3 +63,17 @@
 - [ ] Gate against hard-coded version literals
 - [ ] `ci.yml` made callable (`workflow_call`); `release.yml` on `v*` tags, needing the CI job
 - [ ] Six-platform binary matrix, archives, checksums, GitHub Release with generated notes
+
+## Release notes assembly
+
+Decided in U33 (pre-v1 E9-S2, TODO-665). There is still no CHANGELOG, and `release.yml` falls back to `--generate-notes` only when no Release exists, which never shows a behaviour break. So a release's notes are written by hand, before the tag, from the migration guide.
+
+**Where the notes live.** The v1.0.0 draft is [05-release-notes.md](05-release-notes.md), the file the release step reads. It holds the GitHub release body (its leading HTML comment does not render), and it carries the upgrade guide. Because it sits under `docs/roadmap/`, `scripts/release-ci-reuse.sh` allowlists it, so editing it after the dispatched CI run does not force CI to rerun on the tag.
+
+**Assembly steps** (before cutting `v1.0.0-rc.N` or `v1.0.0`):
+
+1. Bring [03](03-embedder-migration.md) up to date. Every change since the last tag has a row in its effort's "Changes from …" section, and a contract change with no row gets one now.
+2. In the notes, every 03 section has a row in the "Every migration section" index, with its row count. Every row of the newest section(s) since the previous notes becomes one bullet in "Changes in the final pre-release cycle", naming its `TODO-<n>`. Write roadmap ids as `TODO-<n>`, never `#<n>`: GitHub links a `#<n>` in a release body to an issue.
+3. Update "Before you upgrade" and the upgrade-guide subsections for any new must-act item. Carry the standing items: the MCP default `standard` return preset (U18), the pre-1970 `datetime` index rebuild (U03), the retired error codes, and the supported Go version.
+4. Check representation mechanically: compare the `## ` headings and table-row counts of 03 with the index table, and the `TODO-<n>` ids of the newest section with the bullets. A short script over the two files is enough; no CI test reads them, because that would take them off the reuse allowlist.
+5. Publish with `gh release create <tag> --target <sha> --notes-file docs/roadmap/v1.0.0-api-and-release/05-release-notes.md`, adding `--prerelease --latest=false` for an `-rc.N`. Then let the tag's `release.yml` upload the assets. A later edit is `gh release edit <tag> --notes-file …`.

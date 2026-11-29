@@ -288,6 +288,9 @@ func scalarFromCell(cell types.MatrixCell) (float64, bool) {
 	if !cell.Present {
 		return 0, false
 	}
+	if f, ok := decimalCellFloat(cell.Value); ok {
+		return f, true
+	}
 	switch v := cell.Value.(type) {
 	case float64:
 		return v, true
@@ -524,7 +527,7 @@ func applyOverlaysPlanned(specs []types.OverlaySpec, host *CrosstabHostView, ext
 		handler, ok := overlayHandlers[route]
 		if !ok {
 			// predict's catalog-probe refusal (validateOverlaySpec).
-			return nil, nil, overlayhost.KindUnknownRefusal(spec.Kind, i, "")
+			return nil, nil, overlayhost.KindUnknownRefusal(spec.Kind, i, "", exts.overlayCandidates)
 		}
 		var (
 			layer types.OverlayLayer

@@ -15,6 +15,7 @@ import (
 	"github.com/frankbardon/pulse/internal/mcp/toolmeta"
 	"github.com/frankbardon/pulse/internal/processing"
 	"github.com/frankbardon/pulse/internal/testhook"
+	"github.com/frankbardon/pulse/internal/testutil/didyoumeantest"
 	"github.com/frankbardon/pulse/types"
 	"github.com/spf13/afero"
 )
@@ -150,7 +151,10 @@ func TestExtensions_RegressionSelfDescribed(t *testing.T) {
 	if hiddenErr == nil || neverErr == nil {
 		t.Fatalf("Process accepted the model: hidden err %v, never-registered err %v", hiddenErr, neverErr)
 	}
-	if h, n := mustJSON(t, hiddenErr), mustJSON(t, neverErr); h != n || hiddenErr.Error() != neverErr.Error() {
+	// The "did you mean" suggestion follows the spelling
+	// (didyoumeantest): the hidden REG_PARITY_OLS suggests the visible
+	// REG_PARITY_OLS_BUF, never itself.
+	if h, n := didyoumeantest.Strip(mustJSON(t, hiddenErr)), didyoumeantest.Strip(mustJSON(t, neverErr)); h != n || didyoumeantest.Strip(hiddenErr.Error()) != didyoumeantest.Strip(neverErr.Error()) {
 		t.Errorf("hidden model's refusal differs from a never-registered one's:\n%v\n%v", hiddenErr, neverErr)
 	}
 	hp, err := hidden.Predict(ctx, req)
@@ -161,7 +165,7 @@ func TestExtensions_RegressionSelfDescribed(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if hp.Valid || mustJSON(t, hp.Errors) != mustJSON(t, np.Errors) {
+	if hp.Valid || didyoumeantest.Strip(mustJSON(t, hp.Errors)) != didyoumeantest.Strip(mustJSON(t, np.Errors)) {
 		t.Errorf("hidden predict errors %+v, never-registered %+v", hp.Errors, np.Errors)
 	}
 
