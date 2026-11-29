@@ -87,7 +87,7 @@ func goodScalarSpec(kind types.OverlayKind, grouped bool) *types.OverlaySpec {
 // TestScalarSpecRefusal_Rules: every ruled kind is refused on a SCALAR
 // host — a well-formed spec by HostRequiredRefusal (the host it needs;
 // axis for an axis-margin kind; host "series" for SHARE_OF_TOTAL's
-// SERIES dispatch), a bad scope by its host's table first. A kind
+// SERIES dispatch; details.reason the host it needs), a bad scope by its host's table first. A kind
 // without a rule (a Compose kind, the empty route of a hidden kind) is
 // never refused here.
 func TestScalarSpecRefusal_Rules(t *testing.T) {
@@ -114,6 +114,18 @@ func TestScalarSpecRefusal_Rules(t *testing.T) {
 			}
 			if !strings.HasSuffix(cerr.Message, host) {
 				t.Fatalf("%s: message %q, want the %s host wording", kind, cerr.Message, shape)
+			}
+			// details.reason names the host the kind needs, spelt out
+			// (not via the constants) so a renamed value fails here.
+			reason := "matrix_host_required"
+			switch {
+			case scalarRules[kind].prior:
+				reason = "series_or_crosstab_host_required"
+			case shape == types.OverlayShapeSeries:
+				reason = "series_host_required"
+			}
+			if cerr.Details["reason"] != reason {
+				t.Fatalf("%s (grouped %v): details.reason %v, want %q", kind, grouped, cerr.Details["reason"], reason)
 			}
 			_, axis := cerr.Details["axis"]
 			if wantAxis := shape == types.OverlayShapeMatrix && specRules[kind].ref == refMargin; axis != wantAxis || (axis && cerr.Details["axis"] != string(good.Ref.Margin.Axis)) {

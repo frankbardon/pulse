@@ -82,7 +82,7 @@ func TestRead_ParseError(t *testing.T) {
 		if err.Code != errors.PULSE_FORMULA_COMPILE_ERROR {
 			t.Errorf("Read(%q) code = %s", src, err.Code)
 		}
-		if err.Details["expression"] != src || err.Details["compile_error"] == "" {
+		if err.Details["expression"] != src || err.Details["compile_error"] == "" || err.Details["reason"] != "parse" {
 			t.Errorf("Read(%q) details = %v", src, err.Details)
 		}
 		if got.Vars == nil || got.Params == nil || got.Funcs == nil || len(got.Vars)+len(got.Params)+len(got.Funcs) != 0 {

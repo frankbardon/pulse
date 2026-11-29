@@ -49,7 +49,11 @@ so a listed name is one the engine would look up:
 
 A source that does not parse returns an empty read set and a
 `*errors.CodedError` with code `PULSE_FORMULA_COMPILE_ERROR`, details
-`compile_error` (the parser's one-line reason) and `expression`. A
+`compile_error` (the parser's one-line reason), `expression` and
+`reason: "parse"`. A compile of the same expression (predict or the
+run) carries the same three keys, `reason` naming the failing phase:
+`parse` for invalid syntax, `compile` for a name, function, operand
+type or result type the compile refuses. A
 request template's `{{token}}` is not expression syntax: render the
 template first.
 

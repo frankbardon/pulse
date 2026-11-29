@@ -116,6 +116,32 @@ func TestWeight_PredictMatchesRuntime(t *testing.T) {
 	}
 }
 
+// TestWeight_PendingReasonPredictMatchesRuntime: a weight on a built-in
+// with no weighted form in this build (REG_MMM_HILL) is
+// PULSE_WEIGHT_UNSUPPORTED with details.reason "no_weighted_form" — the
+// token that tells it apart from PULSE_EXTENSION_NOT_WEIGHT_AWARE's
+// "not_weight_aware", whose other details coincide — on both predict
+// and the runtime.
+func TestWeight_PendingReasonPredictMatchesRuntime(t *testing.T) {
+	t.Parallel()
+
+	fs, cohort := zoneCohort(t)
+	p := weightPulse(t, fs, nil)
+	mk := func() *types.Request {
+		return &types.Request{
+			Cohort:      &types.Cohort{Filename: cohort},
+			Weight:      &types.WeightSpec{Field: "n"},
+			Regressions: []*types.RegressionSpec{{Type: types.REG_MMM_HILL, Target: "n"}},
+		}
+	}
+	_, rerr := p.Process(context.Background(), mk())
+	ce := requireCode(t, rerr, errors.PULSE_WEIGHT_UNSUPPORTED)
+	if ce.Details["reason"] != "no_weighted_form" || ce.Details["operator"] != string(types.REG_MMM_HILL) {
+		t.Fatalf("details = %v, want reason no_weighted_form on REG_MMM_HILL", ce.Details)
+	}
+	sameEntry(t, predictEnvelope(t, p, fs, cohort, mk()), rerr)
+}
+
 // TestWeight_PredictReportsResolution: Pulse.Predict carries the
 // instance default through to PredictResult.Weights, and a request with
 // no weight anywhere omits the key from its JSON.

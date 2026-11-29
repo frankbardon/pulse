@@ -241,13 +241,15 @@ func PostTestWeightRefusal() string { return reasonPostTest }
 // refusalHead is the shared head of a refused slot's
 // PULSE_WEIGHT_UNSUPPORTED: "<slot>: <op> ..." naming the permanent
 // reason or the pending gap, its details ({slot, operator, field}, plus
-// `reason` when permanent and `alternative` for an overlay with a
+// `reason` — the permanent reason's prose, or [ReasonNoWeightedForm]
+// for the pending gap — and `alternative` for an overlay with a
 // weighted twin the instance offers), and the alternative's prose
 // suffix ("" when none).
 func refusalHead(s weightSlot, field string, inst *InstanceSnapshot) (head string, details map[string]any, alt string) {
 	details = map[string]any{"slot": s.slot, "operator": s.operator, "field": field}
 	reason := permanentReason(s)
 	if reason == "" {
+		details["reason"] = ReasonNoWeightedForm
 		return fmt.Sprintf("%s: %s has no weighted form yet", s.slot, s.operator), details, ""
 	}
 	details["reason"] = reason
@@ -312,9 +314,20 @@ func weightKindUnsupported(s weightSlot, spec *types.WeightSpec) error {
 		head+"; use a frequency weight (integer replication counts) or opt the slot out with \"weight\": null to run it unweighted", details)
 }
 
+// The stable details.reason tokens of the two weight refusals whose
+// other details ({slot, operator, field}) coincide: the pending
+// PULSE_WEIGHT_UNSUPPORTED gap (a built-in with no weighted form in this
+// build; a permanent refusal's reason is its prose instead) and
+// PULSE_EXTENSION_NOT_WEIGHT_AWARE.
+const (
+	ReasonNoWeightedForm = "no_weighted_form"
+	ReasonNotWeightAware = "not_weight_aware"
+)
+
 // extensionNotWeightAware is the PULSE_EXTENSION_NOT_WEIGHT_AWARE
 // refusal of a weight in force on an extension operator whose
-// registration does not declare WeightAware.
+// registration does not declare WeightAware: details {slot, operator,
+// field, reason: [ReasonNotWeightAware]}.
 func extensionNotWeightAware(s weightSlot, field string, explicit bool) error {
 	var why string
 	switch {
@@ -327,7 +340,7 @@ func extensionNotWeightAware(s weightSlot, field string, explicit bool) error {
 	}
 	return errors.NewCodedErrorWithDetails(errors.PULSE_EXTENSION_NOT_WEIGHT_AWARE,
 		fmt.Sprintf("%s: extension operator %s does not declare WeightAware; %s", s.slot, s.operator, why),
-		map[string]any{"slot": s.slot, "operator": s.operator, "field": field})
+		map[string]any{"slot": s.slot, "operator": s.operator, "field": field, "reason": ReasonNotWeightAware})
 }
 
 // aggValueFields lists the columns a weighted aggregation multiplies by
@@ -994,7 +1007,7 @@ func composeOverlayWeightRefusal(i int, spec *types.ComposeOverlaySpec, requests
 		)
 		if registered {
 			msg = fmt.Sprintf("%s: extension operator %s does not declare WeightAware; %s; an extension overlay is refused under any weight in force, the instance default included; set \"weight\": null on that slot to compare unweighted figures", s.slot, kind, hostProse)
-			details = map[string]any{"slot": s.slot, "operator": kind, "field": field, "host": host}
+			details = map[string]any{"slot": s.slot, "operator": kind, "field": field, "host": host, "reason": ReasonNotWeightAware}
 			return errors.NewCodedErrorWithDetails(errors.PULSE_EXTENSION_NOT_WEIGHT_AWARE, msg, details)
 		}
 		if overlayWeightClass(kind) == weighting.ClassFrequencyOnly {

@@ -517,6 +517,10 @@ func TestResolveWeights_InferentialRefused(t *testing.T) {
 		reason, permanent := permanentRefusalKeys[key]
 		if permanent {
 			want["reason"] = reason
+		} else {
+			// The pending gap's stable token (spelt out: a renamed
+			// value fails here).
+			want["reason"] = "no_weighted_form"
 		}
 		if ce.Code != errors.PULSE_WEIGHT_UNSUPPORTED || !reflect.DeepEqual(ce.Details, want) {
 			t.Fatalf("%s: got %s %v, want PULSE_WEIGHT_UNSUPPORTED %v", key, ce.Code, ce.Details, want)
@@ -1049,6 +1053,8 @@ func overlayRefusalDetails(k types.OverlayKind, base map[string]any) map[string]
 		if w.twin != "" {
 			base["alternative"] = string(w.twin)
 		}
+	} else {
+		base["reason"] = "no_weighted_form"
 	}
 	return base
 }

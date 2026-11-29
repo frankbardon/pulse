@@ -6,6 +6,7 @@ import (
 	"strconv"
 	"strings"
 
+	exprparser "github.com/expr-lang/expr/parser"
 	"github.com/expr-lang/expr/vm"
 
 	"github.com/frankbardon/pulse/errors"
@@ -73,7 +74,10 @@ func ResultRefusal(site, src string, prog *vm.Program) *errors.CodedError {
 // its line:column; the source snippet that follows is the expression
 // itself, already under details.expression). It rides the message —
 // CodedError.Error() prints code and message only — and
-// details.compile_error.
+// details.compile_error. details.reason is the failing phase:
+// [ReasonParse] when src does not parse (expr-lang's parser, the parse
+// exprreads.Read refuses), else [ReasonCompile] (an unknown name or
+// function, an operand type, a result type its site cannot use).
 func CompileError(what, src string, err error) *errors.CodedError {
 	reason := CompileReason(err)
 	return &errors.CodedError{
@@ -82,9 +86,28 @@ func CompileError(what, src string, err error) *errors.CodedError {
 		Details: map[string]any{
 			"compile_error": reason,
 			"expression":    src,
+			"reason":        CompilePhase(src),
 		},
 		Cause: err,
 	}
+}
+
+// The PULSE_FORMULA_COMPILE_ERROR details.reason values: the phase that
+// failed, so an editor can place a syntax error apart from a name or
+// type error.
+const (
+	ReasonParse   = "parse"   // src does not parse
+	ReasonCompile = "compile" // src parses; the type check or compile fails
+)
+
+// CompilePhase is the details.reason of a PULSE_FORMULA_COMPILE_ERROR
+// over src: [ReasonParse] when expr-lang's parser refuses src, else
+// [ReasonCompile]. It reads src only, so predict and the runtime agree.
+func CompilePhase(src string) string {
+	if _, err := exprparser.Parse(src); err != nil {
+		return ReasonParse
+	}
+	return ReasonCompile
 }
 
 // CompileReason is the one-line reason of an expr-lang compile error:

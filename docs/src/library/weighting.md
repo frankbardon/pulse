@@ -286,7 +286,9 @@ slot needs that opt-out. `PULSE_WEIGHT_UNSUPPORTED` says why in its
 weighted twin exists (the pairwise two-means z points at
 `OVERLAY_PAIRWISE_WEIGHTED_TWO_MEANS_Z`), and `kind` with
 `supported_kinds: ["frequency"]` when a frequency-only operator meets a
-probability weight. A weight-aware aggregator over a `decimal128` field
+probability weight. An operator with no weighted form in this build
+carries the stable `reason` token `no_weighted_form` instead of prose.
+A weight-aware aggregator over a `decimal128` field
 is also `PULSE_WEIGHT_UNSUPPORTED`, because the decimal path has no
 weighted form.
 
@@ -469,5 +471,6 @@ read records get the row weight from `extend.Record.Weight()`. A WeightAware ext
 both weight kinds: there is no per-kind declaration, so an extension
 with no probability-weighted form reads the kind off its slot spec and
 refuses itself. Undeclared ones are skipped or refused
-(`PULSE_EXTENSION_NOT_WEIGHT_AWARE`). The recipe is in
+(`PULSE_EXTENSION_NOT_WEIGHT_AWARE`, `details.reason`
+`not_weight_aware`). The recipe is in
 [Extension Points](../internals/extension-points.md).

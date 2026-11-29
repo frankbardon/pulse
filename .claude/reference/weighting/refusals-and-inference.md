@@ -11,7 +11,7 @@ While a weight is in force on a slot, a refused surface is `PULSE_WEIGHT_UNSUPPO
 - **`kind` + `supported_kinds: ["frequency"]`** on a frequency-only operator under a probability weight (`weightKindUnsupported`); fixups name `weight: null` and `kind: frequency`. The Fisher cell overlay's host-only variant adds `host: crosstab.cell` (`weighting.FrequencyOnlyHostRefusal`).
 - **`value_field`, `type`** on a weight-aware aggregator over `decimal128`.
 
-A pending refusal (no `reason`; `has no weighted form yet`) is left only for an `Inferential` overlay kind with no `overlayWeightClasses` entry.
+A pending refusal (`reason: "no_weighted_form"`, the stable token `descriptor.ReasonNoWeightedForm` that tells it apart from `PULSE_EXTENSION_NOT_WEIGHT_AWARE`'s `not_weight_aware`; `has no weighted form yet`) is left only for an `Inferential` overlay kind with no `overlayWeightClasses` entry.
 
 **Overlay weighting.** Every `Inferential: true` overlay kind is classed by `overlayWeightClasses`, else refused off the flag (`overlayWeightClass`).
 - **On `Request.Overlays`** the overlay's OWN resolved weight decides (slot → request → default); `weight: null` opts out and it runs over the host as before. A host weighted ONLY by its own slot weight (or `params.weight_field`) never refuses an overlay nothing else weights — shipped pairwise `n_source` modes (`cell_weight_sum`, …) read such hosts on purpose — and is read as WEIGHTED (N*, the weighted-host `n_source` rule, a frequency-only kind's host refusal; "Overlays"). `OVERLAY_PAIRWISE_WEIGHTED_TWO_MEANS_Z` is `applied` under both kinds; an inherited default is judged on its host; its host is an `AGG_WEIGHTED_MEAN` or a weighted `AGG_AVERAGE` cell.

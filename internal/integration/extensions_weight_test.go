@@ -294,7 +294,8 @@ func TestExtensionWeight_NonAwareAggregator(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			_, err := p.Process(ctx, req)
 			ce := requireCode(t, err, errors.PULSE_EXTENSION_NOT_WEIGHT_AWARE)
-			if ce.Details["slot"] != "aggregations[0]" || ce.Details["operator"] != extPlainAgg || ce.Details["field"] != extWeightField {
+			if ce.Details["slot"] != "aggregations[0]" || ce.Details["operator"] != extPlainAgg || ce.Details["field"] != extWeightField ||
+				ce.Details["reason"] != "not_weight_aware" {
 				t.Fatalf("details = %v", ce.Details)
 			}
 			sameEntry(t, predictEnvelope(t, p, fs, cohort, req), err)

@@ -346,6 +346,13 @@ TODO numbers are roadmap items, not GitHub issues.
   `spec_name`, and `target` when it was built for one target slot; the
   manifest's `overlays[].multi_layer` marks the kinds that emit one
   layer per target. Layer `name`s are unchanged.
+- **`details.reason` on three refusals** (GH #448). The missing-host
+  overlay refusal carries `matrix_host_required`,
+  `series_host_required` or `series_or_crosstab_host_required`;
+  `PULSE_EXTENSION_NOT_WEIGHT_AWARE` carries `not_weight_aware` and a
+  pending `PULSE_WEIGHT_UNSUPPORTED` carries `no_weighted_form`;
+  `PULSE_FORMULA_COMPILE_ERROR` carries `parse` or `compile`. Codes and
+  messages are unchanged.
 - **Manifest `tests[].requires` and `post_tests[].requires`** list wire
   keys (`field`, `split_by`, …), not Go names (TODO-783).
 - **Manifest `overlays[].ref_kinds`** lists the `ref` arms' wire keys
