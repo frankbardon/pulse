@@ -81,3 +81,22 @@ func TestFacetOverlay_PopulationResolvesAsHostCohort(t *testing.T) {
 		}
 	})
 }
+
+// TestIsAbsCohortPath: the instance filesystem is slash-rooted on every
+// OS, so a leading "/" stands alone on Windows too (filepath.IsAbs
+// alone said no there, and the population was joined to data_dir).
+func TestIsAbsCohortPath(t *testing.T) {
+	t.Parallel()
+	for p, want := range map[string]bool{
+		"/root_only.pulse":  true,
+		`\root_only.pulse`:  true,
+		"/data/sub/x.pulse": true,
+		"pop.pulse":         false,
+		"sub/pop.pulse":     false,
+		"":                  false,
+	} {
+		if got := isAbsCohortPath(p); got != want {
+			t.Errorf("isAbsCohortPath(%q) = %v, want %v", p, got, want)
+		}
+	}
+}

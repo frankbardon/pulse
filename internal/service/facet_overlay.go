@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"path/filepath"
+	"strings"
 
 	"github.com/frankbardon/pulse/encoding"
 	"github.com/frankbardon/pulse/errors"
@@ -322,10 +323,19 @@ func (c *populationCache) populationResult(ctx context.Context, s *Service, coho
 // or "" for an absolute cohortName, a union host or a host cohort
 // without one.
 func populationDataDir(req *types.FacetRequest, cohortName string) string {
-	if req == nil || req.Cohort == nil || filepath.IsAbs(cohortName) {
+	if req == nil || req.Cohort == nil || isAbsCohortPath(cohortName) {
 		return ""
 	}
 	return req.Cohort.DataDir
+}
+
+// isAbsCohortPath reports whether a cohort path stands alone on the
+// instance filesystem. That filesystem is slash-rooted on every OS, so a
+// leading "/" (or "\") is absolute even on Windows, where
+// filepath.IsAbs accepts only a volume-qualified path; a volume path
+// ("C:\data\x.pulse") is absolute too.
+func isAbsCohortPath(p string) bool {
+	return strings.HasPrefix(p, "/") || strings.HasPrefix(p, `\`) || filepath.IsAbs(p)
 }
 
 // populationCodedKey carries the host field a *_VS_POP population facet
