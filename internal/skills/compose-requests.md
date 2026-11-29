@@ -76,7 +76,7 @@ Two slots resolving to the same final label (duplicates, or a caller label colli
 
 `overlays` on a Compose request runs AFTER every slot finalises. The fold reads each slot's finished `crosstab` / `data` / `components` (read-only) and writes one sibling `overlays[i]` layer per spec. **It never mutates a slot's payload or `components`** — overlays are additive, keyed to host coordinates (`overlay-system`).
 
-Compose-host overlay kinds resolve `Reference.SlotLabel` / `Target.SlotLabel` against the labels above; find them in the manifest `overlays[]` entries serving `compare_groups` or `benchmark`. The usual refusal is schema divergence (slots grouped or crosstabbed on different axes): keep compared slots' shapes identical. Per-layer diagnostics land on `overlays[i].warnings`. Layers carry `spec_index`, `spec_name` and, if built for one target, `target`; pair by these, never by splitting `name`.
+Compose-host overlay kinds resolve `Reference.SlotLabel` / `Target.SlotLabel` against the labels above; find them in the manifest `overlays[]` entries serving `compare_groups` or `benchmark`. Usual refusal: schema divergence (slots grouped or crosstabbed on different axes): keep compared slots' shapes identical, vary only the filter or cohort. Layer diagnostics: `overlays[i].warnings`. Layers carry `spec_index`, `spec_name` and, if built for one target, `target`; pair by these, never by splitting `name`.
 
 Library knobs on `OverlaySpec.Options`: `DictPrefixFast` (match slot schemas by byte-equal dictionary PREFIX; only when verified) and `MaxPanelTargets` (default 16; overflow ⇒ `PULSE_OVERLAY_PANEL_TARGETS_OVER_CAP`).
 
