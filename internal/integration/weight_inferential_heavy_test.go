@@ -19,8 +19,9 @@ import (
 // the refused Inferential overlays — is refused PULSE_WEIGHT_UNSUPPORTED at runtime
 // and predict with the same code, message and details, under the
 // instance default, a request weight and a slot weight alike; a
-// permanent refusal states its reason (details.reason), a pending one
-// says it has no weighted form yet, and none names the roadmap. The
+// permanent refusal states its reason (details.reason, its prose), a
+// pending one says it has no weighted form yet and carries the stable
+// details.reason "no_weighted_form", and none names the roadmap. The
 // slot's `weight: null` opts out on both sides (an instance with
 // Options.DefaultWeight still runs TEST_T).
 func TestWeight_InferentialRefusalsMatchPredict(t *testing.T) {
@@ -61,7 +62,9 @@ func TestWeight_InferentialRefusalsMatchPredict(t *testing.T) {
 				switch {
 				case permanentRefusalKeys[key] && (reason == "" || !strings.Contains(ce.Message, "cannot be weighted: "+reason)):
 					t.Fatalf("permanent refusal without its reason: %s %v", ce.Message, ce.Details)
-				case !permanentRefusalKeys[key] && (reason != "" || !strings.Contains(ce.Message, "has no weighted form yet")):
+				case permanentRefusalKeys[key] && reason == "no_weighted_form":
+					t.Fatalf("permanent refusal carries the pending token: %s %v", ce.Message, ce.Details)
+				case !permanentRefusalKeys[key] && (reason != "no_weighted_form" || !strings.Contains(ce.Message, "has no weighted form yet")):
 					t.Fatalf("pending refusal: %s %v", ce.Message, ce.Details)
 				case strings.Contains(ce.Message, "U12") || strings.Contains(ce.Message, "not implemented"):
 					t.Fatalf("refusal names the roadmap: %s", ce.Message)
