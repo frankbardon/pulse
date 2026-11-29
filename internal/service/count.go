@@ -37,15 +37,15 @@ func (s *Service) CountRecords(ctx context.Context, path string) (uint64, error)
 	fsys := s.fs.Fs()
 	f, err := fsys.Open(path)
 	if err != nil {
-		return 0, errors.WrapCodedError(err, errors.SERVICE_RESOURCE,
-			fmt.Sprintf("opening cohort file: %s", path))
+		return 0, pathResourceError(err,
+			fmt.Sprintf("opening cohort file: %s", path), path)
 	}
 	defer f.Close()
 
 	info, err := f.Stat()
 	if err != nil {
-		return 0, errors.WrapCodedError(err, errors.SERVICE_RESOURCE,
-			fmt.Sprintf("stat cohort file: %s", path))
+		return 0, pathResourceError(err,
+			fmt.Sprintf("stat cohort file: %s", path), path)
 	}
 	size := info.Size()
 

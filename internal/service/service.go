@@ -509,16 +509,16 @@ func (s *Service) open(ctx context.Context, path string, exact bool) (*Cohort, e
 	// each shard's header — never a shard payload.
 	f, err := s.fs.Fs().Open(path)
 	if err != nil {
-		return nil, errors.WrapCodedError(err, errors.SERVICE_RESOURCE,
-			fmt.Sprintf("opening cohort file: %s", path))
+		return nil, pathResourceError(err,
+			fmt.Sprintf("opening cohort file: %s", path), path)
 	}
 	defer f.Close()
 
 	var magic [4]byte
 	n, err := io.ReadFull(f, magic[:])
 	if err != nil && err != io.ErrUnexpectedEOF && err != io.EOF {
-		return nil, errors.WrapCodedError(err, errors.SERVICE_RESOURCE,
-			fmt.Sprintf("reading magic prefix from cohort file: %s", path))
+		return nil, pathResourceError(err,
+			fmt.Sprintf("reading magic prefix from cohort file: %s", path), path)
 	}
 	if n >= 4 && magic[0] == 'P' && magic[1] == 'K' && magic[2] == 0x03 && magic[3] == 0x04 {
 		// Shard archive: random access over this handle. The deferred

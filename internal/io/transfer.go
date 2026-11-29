@@ -179,7 +179,7 @@ func (j *TransferExportJob) Run(ctx context.Context) (*TransferReport, error) {
 
 	src, err := j.FS.Open(j.Source)
 	if err != nil {
-		return nil, errors.WrapCodedError(err, errors.SERVICE_RESOURCE, fmt.Sprintf("opening cohort for transfer: %s", j.Source))
+		return nil, pathResourceError(err, fmt.Sprintf("opening cohort for transfer: %s", j.Source), j.Source)
 	}
 	defer src.Close()
 	br := bufio.NewReaderSize(src, transferIOBuffer)

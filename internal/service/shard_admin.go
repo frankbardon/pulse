@@ -112,8 +112,8 @@ func (s *Service) AddShardWithOptions(ctx context.Context, archivePath, shardPat
 	// Read incoming shard bytes: the one payload an ordinary add holds.
 	incomingBytes, err := afero.ReadFile(fsys, shardPath)
 	if err != nil {
-		return nil, errors.WrapCodedError(err, errors.SERVICE_RESOURCE,
-			fmt.Sprintf("AddShard: reading shard source %s", shardPath))
+		return nil, pathResourceError(err,
+			fmt.Sprintf("AddShard: reading shard source %s", shardPath), shardPath)
 	}
 	// Parse the incoming header + schema up front: a malformed shard is
 	// PULSE_SHARD_HEADER_INVALID before the archive is enumerated.

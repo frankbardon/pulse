@@ -146,8 +146,8 @@ func (p *distinctPass) file(fsys afero.Fs, path, name string) ([]encx.DistinctCo
 	}
 	f, err := fsys.Open(path)
 	if err != nil {
-		return nil, encx.ShardIdentity{}, errors.WrapCodedError(err, errors.SERVICE_RESOURCE,
-			fmt.Sprintf("reading shard source %s", path))
+		return nil, encx.ShardIdentity{}, pathResourceError(err,
+			fmt.Sprintf("reading shard source %s", path), path)
 	}
 	defer f.Close()
 	return p.countIdentified(f, name)

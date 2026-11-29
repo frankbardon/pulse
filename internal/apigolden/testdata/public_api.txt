@@ -2435,11 +2435,20 @@ pulse/descriptor: type SuggestedWeight field Field string "json:\"field\""
 pulse/descriptor: type SuggestedWeight field Kind string "json:\"kind\""
 pulse/descriptor: type SuggestedWeight field Source string "json:\"source\""
 pulse/descriptor: type Suggestion struct
+pulse/descriptor: type Suggestion field Code string "json:\"code,omitempty\""
 pulse/descriptor: type Suggestion field Confidence float64 "json:\"confidence\""
 pulse/descriptor: type Suggestion field Current any "json:\"current,omitempty\""
 pulse/descriptor: type Suggestion field Path []string "json:\"path\""
 pulse/descriptor: type Suggestion field Proposed []any "json:\"proposed,omitempty\""
 pulse/descriptor: type Suggestion field Reason string "json:\"reason\""
+pulse/descriptor: const SuggestionCodeCategoricalAggregation untyped string = "categorical_aggregation"
+pulse/descriptor: const SuggestionCodeDateAsCategory untyped string = "date_as_category"
+pulse/descriptor: const SuggestionCodeDecimalAggregation untyped string = "decimal_aggregation"
+pulse/descriptor: const SuggestionCodeFieldTypo untyped string = "field_typo"
+pulse/descriptor: const SuggestionCodeMissingOrderBy untyped string = "missing_order_by"
+pulse/descriptor: const SuggestionCodeMissingPercentile untyped string = "missing_percentile"
+pulse/descriptor: const SuggestionCodeNoStreamablePeer untyped string = "no_streamable_peer"
+pulse/descriptor: const SuggestionCodeStreamableSubstitute untyped string = "streamable_substitute"
 pulse/descriptor: type SweepAxisSummary struct
 pulse/descriptor: type SweepAxisSummary field Count int "json:\"count\""
 pulse/descriptor: type SweepAxisSummary field Name string "json:\"name\""
@@ -7238,4 +7247,4 @@ pulse/types: type Window field Type pulse/types.WindowType "json:\"type\""
 pulse/types: type WindowType string
 pulse/types: type WindowType method (WindowType) Streamable() bool
 
-// golden-hash: ab8da8b019431090d84c8da1a273c631043e4121e82dc5349b16c54cefd4f9ba
+// golden-hash: 915a9d613801454c844d8141321f590325dfd6ce16adba5051dc2597f23424a3

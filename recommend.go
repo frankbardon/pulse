@@ -128,8 +128,14 @@ func (a *anchorFault) Unwrap() error { return a.err }
 // cohortOpenError is a no-execute surface's unopenable cohort:
 // SERVICE_RESOURCE, the code the runtime raises for the same cohort (so
 // predict and process agree), message "<prefix>: <fs error>",
-// details.path, the fs error kept as Cause.
+// details.path, the fs error kept as Cause. details.path names the file
+// that failed to open, as the runtime's does: for an anchored path
+// ("archive.pulse#shard.pulse") that is the archive, the file the fs
+// error names.
 func cohortOpenError(prefix, path string, err error) *errors.CodedError {
+	if archivePath, _, ok := service.SplitAnchorPath(path); ok {
+		path = archivePath
+	}
 	// A coded refusal (an interrupted shard append's
 	// PULSE_SHARD_APPEND_INCOMPLETE) keeps its own code and details, as
 	// Open reports it; a bare filesystem error is SERVICE_RESOURCE.

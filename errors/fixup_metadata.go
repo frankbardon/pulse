@@ -276,7 +276,7 @@ var codeMetadata = map[Code]Metadata{
 		},
 	},
 	SERVICE_RESOURCE: {
-		Message: "A cohort (a .pulse file or shard archive) or a file Pulse writes beside it could not be opened, read or written.",
+		Message: "A cohort (a .pulse file or shard archive) or a file Pulse writes beside it could not be opened, read or written. When a cohort, a shard archive or a shard source file cannot be opened (missing, unreadable), details.path names that file, the same string the message names: the path as the caller gave it, relative to the instance's data directory; for an anchored path (archive.pulse#shard.pulse) it is the archive. Predict, inspect and the run agree.",
 		Fixups: []Fixup{
 			{
 				Action: FixupReplaceField,

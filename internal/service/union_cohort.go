@@ -205,15 +205,15 @@ func (v *unionView) open() (*archiveFile, error) {
 		f, err := fsys.Open(c.path)
 		if err != nil {
 			_ = u.Close()
-			return nil, descx.LocateUnionMember(errors.WrapCodedError(err, errors.SERVICE_RESOURCE,
-				"opening union member cohort: "+c.path), i, v.members[i].label)
+			return nil, descx.LocateUnionMember(pathResourceError(err,
+				"opening union member cohort: "+c.path, c.path), i, v.members[i].label)
 		}
 		u.files[i] = f
 		st, err := f.Stat()
 		if err != nil {
 			_ = u.Close()
-			return nil, descx.LocateUnionMember(errors.WrapCodedError(err, errors.SERVICE_RESOURCE,
-				"sizing union member cohort: "+c.path), i, v.members[i].label)
+			return nil, descx.LocateUnionMember(pathResourceError(err,
+				"sizing union member cohort: "+c.path, c.path), i, v.members[i].label)
 		}
 		u.ras[i], u.sizes[i] = concurrentReaderAt(f), st.Size()
 	}

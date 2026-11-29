@@ -69,16 +69,16 @@ func (s *Service) WidenSetField(_ context.Context, path, field string, target en
 func (s *Service) pathIsShardArchive(path string) (bool, error) {
 	f, err := s.fs.Fs().Open(path)
 	if err != nil {
-		return false, errors.WrapCodedError(err, errors.SERVICE_RESOURCE,
-			fmt.Sprintf("opening cohort file: %s", path))
+		return false, pathResourceError(err,
+			fmt.Sprintf("opening cohort file: %s", path), path)
 	}
 	defer f.Close()
 
 	var magic [4]byte
 	n, err := io.ReadFull(f, magic[:])
 	if err != nil && err != io.ErrUnexpectedEOF && err != io.EOF {
-		return false, errors.WrapCodedError(err, errors.SERVICE_RESOURCE,
-			fmt.Sprintf("reading magic prefix from cohort file: %s", path))
+		return false, pathResourceError(err,
+			fmt.Sprintf("reading magic prefix from cohort file: %s", path), path)
 	}
 	return n >= 4 && magic == encx.ZipMagic, nil
 }

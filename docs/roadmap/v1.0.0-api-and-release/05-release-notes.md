@@ -353,6 +353,12 @@ TODO numbers are roadmap items, not GitHub issues.
   pending `PULSE_WEIGHT_UNSUPPORTED` carries `no_weighted_form`;
   `PULSE_FORMULA_COMPILE_ERROR` carries `parse` or `compile`. Codes and
   messages are unchanged.
+- **`details.path` on cohort open failures and `code` on predict
+  suggestions** (GH #448). A `SERVICE_RESOURCE` from opening a cohort,
+  a shard archive or a shard source names the file under
+  `details.path`; every predict suggestion carries a stable snake_case
+  `code` (`field_typo`, `missing_order_by`, `streamable_substitute`,
+  …; the `descriptor.SuggestionCode*` constants).
 - **Manifest `tests[].requires` and `post_tests[].requires`** list wire
   keys (`field`, `split_by`, …), not Go names (TODO-783).
 - **Manifest `overlays[].ref_kinds`** lists the `ref` arms' wire keys

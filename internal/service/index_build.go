@@ -190,8 +190,8 @@ func (s *Service) BuildIndex(ctx context.Context, path string, keyFields []strin
 func computeCohortFingerprint(fsys afero.Fs, path string) (encx.Fingerprint, error) {
 	f, err := fsys.Open(path)
 	if err != nil {
-		return encx.Fingerprint{}, errors.WrapCodedError(err, errors.SERVICE_RESOURCE,
-			fmt.Sprintf("opening cohort file for fingerprint: %s", path))
+		return encx.Fingerprint{}, pathResourceError(err,
+			fmt.Sprintf("opening cohort file for fingerprint: %s", path), path)
 	}
 	defer f.Close()
 
@@ -210,8 +210,8 @@ func computeCohortFingerprint(fsys afero.Fs, path string) (encx.Fingerprint, err
 func statCohortFile(fsys afero.Fs, path string) (size uint64, modTimeUnixNano int64, err error) {
 	info, err := fsys.Stat(path)
 	if err != nil {
-		return 0, 0, errors.WrapCodedError(err, errors.SERVICE_RESOURCE,
-			fmt.Sprintf("stat cohort file for index build: %s", path))
+		return 0, 0, pathResourceError(err,
+			fmt.Sprintf("stat cohort file for index build: %s", path), path)
 	}
 	return uint64(info.Size()), info.ModTime().UnixNano(), nil
 }

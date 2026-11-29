@@ -437,8 +437,8 @@ func findBucketEntry(bucket *encx.IndexBucket, keyBytes []byte) (encx.IndexEntry
 func openRecordLocator(fsys afero.Fs, path string, schema *encoding.Schema, totalSize uint64) (afero.File, *encoding.RecordLocator, error) {
 	f, err := fsys.Open(path)
 	if err != nil {
-		return nil, nil, errors.WrapCodedError(err, errors.SERVICE_RESOURCE,
-			fmt.Sprintf("opening cohort file for lookup record read: %s", path))
+		return nil, nil, pathResourceError(err,
+			fmt.Sprintf("opening cohort file for lookup record read: %s", path), path)
 	}
 
 	pulseVersion, err := encoding.ReadHeader(f)

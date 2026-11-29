@@ -150,7 +150,7 @@ func (j *DedupJob) Run(ctx context.Context) (*DedupReport, error) {
 	}
 	fi, err := j.FS.Stat(j.Source)
 	if err != nil {
-		return nil, errors.WrapCodedError(err, errors.SERVICE_RESOURCE, fmt.Sprintf("opening cohort for dedup: %s", j.Source))
+		return nil, pathResourceError(err, fmt.Sprintf("opening cohort for dedup: %s", j.Source), j.Source)
 	}
 	rep.BytesBefore = fi.Size()
 
@@ -245,7 +245,7 @@ func (s *logicalSource) close() error { return s.f.Close() }
 func (j *DedupJob) openLogical(ctx context.Context) (*logicalSource, error) {
 	f, err := j.FS.Open(j.Source)
 	if err != nil {
-		return nil, errors.WrapCodedError(err, errors.SERVICE_RESOURCE, fmt.Sprintf("opening cohort for dedup: %s", j.Source))
+		return nil, pathResourceError(err, fmt.Sprintf("opening cohort for dedup: %s", j.Source), j.Source)
 	}
 	br := bufio.NewReaderSize(f, dedupIOBuffer)
 	cr := &preambleCounter{r: br}

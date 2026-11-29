@@ -126,6 +126,29 @@ it can over- or under-count) or `lower_bound`. See
 every slot a smart default filled, and `--echo-request` shows the
 resolved request that would actually run.
 
+`suggestions` lists structured next actions that would repair or improve
+the request, each `{path, code, reason, current, proposed, confidence}`:
+`path` addresses the slot in wire keys (`["aggregations", "0",
+"field"]`), `proposed` ranks candidate values (empty when nothing
+concrete applies) and `confidence` is a fixed heuristic in `[0, 1]`.
+`code` names the kind of suggestion and never changes when the `reason`
+prose is reworded, so match on `code` to pick localized copy or an
+action:
+
+| `code` | Fires when | `proposed` |
+|---|---|---|
+| `field_typo` | a field reference is not in the schema | the closest field names by edit distance |
+| `categorical_aggregation` | a numeric aggregation reads a categorical field | categorical-friendly aggregators |
+| `decimal_aggregation` | an aggregation with no `decimal128` implementation reads a decimal field | the decimal-supported aggregators |
+| `date_as_category` | `GROUP_CATEGORY` groups a date field | `GROUP_DATE` |
+| `missing_order_by` | a window that needs `order_by` has none | the date and numeric fields |
+| `missing_percentile` | `AGG_PERCENTILE` has no `percentile` parameter | common quantiles |
+| `streamable_substitute` | an operator forces the buffered path and a streamable substitute exists | the substitute |
+| `no_streamable_peer` | an operator forces the buffered path and has no streamable substitute | empty |
+
+The Go constants are `descriptor.SuggestionCode*` (for example
+`descriptor.SuggestionCodeFieldTypo`).
+
 ## Smart defaults
 
 When an `aggregations[]` or `groups[]` slot names a `field` but omits
