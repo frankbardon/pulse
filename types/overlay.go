@@ -3331,11 +3331,40 @@ type OverlaySummary struct {
 
 // OverlayLayer is the response-side wrapper for one executed overlay
 // spec. Response.Overlays carries one OverlayLayer per
-// Request.Overlays entry in matching order.
+// Request.Overlays entry in matching order; ComposedResponse.Overlays
+// carries one per ComposedRequest.Overlays entry, or one per target for
+// a Compose kind that fans out (the manifest overlay entry's
+// multi_layer), so a Compose layer names its spec and target in
+// SpecIndex / SpecName / Target instead of leaving them to be parsed
+// out of Name.
 type OverlayLayer struct {
 	// Name echoes the renderer-facing label — either the request
 	// Name or the synthesised default.
 	Name string `json:"name"`
+
+	// SpecIndex is the index, into the ComposedRequest.Overlays list the
+	// run executed (the one normalized_request echoes — a sweep's
+	// rendered overlays included), of the spec that emitted this layer.
+	// Set on every ComposedResponse.Overlays layer, fanned or not, and a
+	// pointer so index 0 is emitted. Nil (omitted) on a Request, Chain
+	// or Facet layer: those carry one layer per spec, index-aligned, so
+	// the layer's position is its spec index.
+	SpecIndex *int `json:"spec_index,omitempty"`
+
+	// SpecName is the emitting Compose spec's resolved name: its Name,
+	// else its kind. A fanned layer's Name is `<SpecName>__<Target>`;
+	// read the two fields rather than splitting Name, which is
+	// ambiguous when either part holds "__". Empty (omitted) where
+	// SpecIndex is nil.
+	SpecName string `json:"spec_name,omitempty"`
+
+	// Target is the one Compose target slot label the layer was built
+	// for: each layer of a multi-layer kind (one per target), and the
+	// layer of any other kind whose spec names exactly one target.
+	// Empty (omitted) on a layer that reads several targets at once
+	// (OVERLAY_FORMULA, OVERLAY_PROP_Z_PANEL or an extension kind with
+	// two or more targets) and on every non-Compose layer.
+	Target string `json:"target,omitempty"`
 
 	// Kind echoes the overlay catalog entry that produced this layer.
 	Kind OverlayKind `json:"kind"`

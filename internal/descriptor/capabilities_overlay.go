@@ -4,6 +4,7 @@ import (
 	"sort"
 
 	"github.com/frankbardon/pulse/descriptor"
+	"github.com/frankbardon/pulse/internal/overlayhost"
 	"github.com/frankbardon/pulse/internal/seriesfield"
 	"github.com/frankbardon/pulse/internal/seriespartition"
 	"github.com/frankbardon/pulse/types"
@@ -77,6 +78,7 @@ func OverlayCapabilities() []descriptor.OverlayCapability {
 		entry := overlayCapabilityFor(k)
 		entry.Description += seriesFieldNoteFor(k)
 		entry.Buffered = !streamable
+		entry.MultiLayer = overlayhost.ComposeMultiLayerKind(k)
 		entry.Zone = ZoneCapabilityOf(string(k))
 		entry.Parts = overlayPartsFor(k)
 		entry.Params = overlayParamsFor(k)

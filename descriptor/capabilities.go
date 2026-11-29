@@ -498,6 +498,13 @@ type OverlayCapability struct {
 	// types.OverlayStreamable(kind) — Buffered is !streamable.
 	Buffered bool `json:"buffered"`
 
+	// MultiLayer is true for a Compose kind that emits one OverlayLayer
+	// per target (in targets order) rather than one per spec — the
+	// fan-out kinds and OVERLAY_PANEL_INDEX_VS_REF. Each such layer
+	// names its target in OverlayLayer.Target. Omitted (false) for every
+	// other kind, extension kinds included.
+	MultiLayer bool `json:"multi_layer,omitempty"`
+
 	// Fields lists the OverlaySpec slot names beyond Kind / Scope /
 	// Ref / Params that the kind's runtime honours. Sorted
 	// alphabetically for golden stability. "level" and "within" are

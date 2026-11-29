@@ -1490,8 +1490,17 @@
         "scope": {
           "type": "string"
         },
+        "spec_index": {
+          "type": "integer"
+        },
+        "spec_name": {
+          "type": "string"
+        },
         "summary": {
           "$ref": "#/$defs/OverlaySummary"
+        },
+        "target": {
+          "type": "string"
         },
         "warnings": {
           "items": {
@@ -3468,4 +3477,4 @@
   ],
   "title": "Pulse payload contract"
 }
-// golden-hash: bd41e4a586b65b5f06b28239942d15a3d86f6e3c64ea9a9a89ed72a7ea8b52ab
+// golden-hash: bf2e660bd384d36ace70ad06b0692d631c227b5e81a750a0ed3db85d54671e5b

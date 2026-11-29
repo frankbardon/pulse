@@ -17073,6 +17073,7 @@
         ],
         "ref_kinds": [],
         "buffered": true,
+        "multi_layer": true,
         "description": "Compose overlay: whole-matrix χ² test of each target slot's crosstab against the reference slot's, as two independent tables. Over C, the cells the reference shows (ref_cell \u003e 0): expected = ref_cell · target_N / ref_N (both totals over C), χ² = Σ_C (target_cell − expected)² / expected, df = |C| − 1 — R's chisq.test(target[C], p = ref[C], rescale.p = TRUE), the same p-values as TEST_CHISQ. A target count outside C warns PULSE_OVERLAY_REF_ZERO once per cell. payload.scalar is the p-value; the layer summary carries statistic, parameters.df and p_value. target_N 0, ref_N 0 or every expected 0 leaves both null with one PULSE_OVERLAY_REF_ZERO; any expected count below 5 warns PULSE_OVERLAY_EXPECTED_LOW once. params.reference_kind sample treats the reference as a second sample: the 2 x |C| homogeneity test, R's chisq.test(rbind(target[C], ref[C])), over C, the cells with target + ref \u003e 0 (a cell absent on one side reads 0 there), df = |C| − 1; a probability-weighted slot is scaled to its own Kish n_eff. Several targets fan out: one layer per target in targets order, each the single-target layer for its (reference, target) pair, named `\u003cname\u003e__\u003ctarget\u003e` (one target keeps the spec's name), capped by options.max_panel_targets (default 16; PULSE_OVERLAY_PANEL_TARGETS_OVER_CAP); a multiplicity block maps onto every layer.",
         "intents": [
           "compare_groups"
@@ -17262,6 +17263,7 @@
         ],
         "ref_kinds": [],
         "buffered": false,
+        "multi_layer": true,
         "description": "Compose overlay: each target slot's value minus the reference slot's matching value, per crosstab cell (cell scope) or per group of a grouped slot (group scope), in the target's units. A zero reference is valid (no warning); a key the reference lacks warns PULSE_OVERLAY_REF_ZERO with details.ref_missing true. Additive twin of OVERLAY_INDEX_VS_REF; centred on 0. The series form streams; the crosstab form is buffered. Several targets fan out: one layer per target in targets order, each the single-target layer for its (reference, target) pair, named `\u003cname\u003e__\u003ctarget\u003e` (one target keeps the spec's name), capped by options.max_panel_targets (default 16; PULSE_OVERLAY_PANEL_TARGETS_OVER_CAP); a multiplicity block maps onto every layer. Measure: on grouped slots the overlay keys each row on the slot's group keys alone and scores the aggregation whose output label params.field names (its label, else TYPE_field), or one expanded element column \"\u003clabel\u003e[\u003celement label\u003e]\" of a params.expand vector aggregation (an element no row answered is a missing point) on every slot it reads; absent, each slot's aggregations[0]. A label a slot lacks is PULSE_OVERLAY_FIELD_UNKNOWN (details.slot; predict and runtime).",
         "intents": [
           "benchmark"
@@ -17517,6 +17519,7 @@
         ],
         "ref_kinds": [],
         "buffered": false,
+        "multi_layer": true,
         "description": "Compose overlay: each target slot's value over the reference slot's matching value, (target / ref) · scale (params.scale, default 100; 1 for a raw ratio), per crosstab cell (cell scope) or per group of a grouped slot (group scope). A zero reference, or a key the reference lacks (details.ref_missing true), warns PULSE_OVERLAY_REF_ZERO and that coordinate is null. Ratio twin of OVERLAY_DELTA_VS_REF; centred on scale. The series form streams; the crosstab form is buffered. Several targets fan out: one layer per target in targets order, each the single-target layer for its (reference, target) pair, named `\u003cname\u003e__\u003ctarget\u003e` (one target keeps the spec's name), capped by options.max_panel_targets (default 16; PULSE_OVERLAY_PANEL_TARGETS_OVER_CAP); a multiplicity block maps onto every layer. Measure: on grouped slots the overlay keys each row on the slot's group keys alone and scores the aggregation whose output label params.field names (its label, else TYPE_field), or one expanded element column \"\u003clabel\u003e[\u003celement label\u003e]\" of a params.expand vector aggregation (an element no row answered is a missing point) on every slot it reads; absent, each slot's aggregations[0]. A label a slot lacks is PULSE_OVERLAY_FIELD_UNKNOWN (details.slot; predict and runtime).",
         "intents": [
           "benchmark"
@@ -18100,6 +18103,7 @@
         ],
         "ref_kinds": [],
         "buffered": false,
+        "multi_layer": true,
         "description": "Compose overlay: OVERLAY_INDEX_VS_REF for each target slot against one shared reference slot, one layer per target in targets order, named `\u003cname\u003e__\u003ctarget\u003e` (`\u003ckind\u003e__\u003ctarget\u003e` with no name); each layer equals the single-pair OVERLAY_INDEX_VS_REF for its slots. Every (reference, target) pair shares one key space (checked before any layer is computed). More targets than options.max_panel_targets (default 16) is PULSE_OVERLAY_PANEL_TARGETS_OVER_CAP (details observed, cap). The series form streams; the crosstab form is buffered. Centred on scale (default 100). Measure: on grouped slots the overlay keys each row on the slot's group keys alone and scores the aggregation whose output label params.field names (its label, else TYPE_field), or one expanded element column \"\u003clabel\u003e[\u003celement label\u003e]\" of a params.expand vector aggregation (an element no row answered is a missing point) on every slot it reads; absent, each slot's aggregations[0]. A label a slot lacks is PULSE_OVERLAY_FIELD_UNKNOWN (details.slot; predict and runtime).",
         "intents": [
           "benchmark"
@@ -18130,6 +18134,7 @@
         ],
         "ref_kinds": [],
         "buffered": true,
+        "multi_layer": true,
         "description": "Compose overlay: per-cell two-proportion z-test of each target slot's crosstab against the reference slot's matching cell; each cell holds the two-sided p-value. A cell is a success count and its row margin the sample size: p = cell / row_margin per side, pooled = (target_cell + ref_cell) / (target_row_margin + ref_row_margin), se = sqrt(pooled · (1 − pooled) · (1/n_target + 1/n_ref)), z = (p_target − p_ref) / se — the same p-values as TEST_PROP_Z. pooled 0 or 1, or a missing or zero row margin on either side (the cell value is never used as n), leaves the cell null with one PULSE_OVERLAY_REF_ZERO (details.margin_missing true for a margin). Several targets fan out: one layer per target in targets order, each the single-target layer for its (reference, target) pair, named `\u003cname\u003e__\u003ctarget\u003e` (one target keeps the spec's name), capped by options.max_panel_targets (default 16; PULSE_OVERLAY_PANEL_TARGETS_OVER_CAP); a multiplicity block maps onto every layer.",
         "intents": [
           "compare_groups"
@@ -18288,6 +18293,7 @@
         ],
         "ref_kinds": [],
         "buffered": true,
+        "multi_layer": true,
         "description": "Compose overlay: the 1-based rank (1 = largest, ties averaged as scipy's rankdata) of each target slot's crosstab cell within params.population: row (its row), column (its column) or matrix (every present cell; default). Absent cells stay absent and are not ranked. The reference slot is required for slot resolution and key alignment but is not read. Several targets fan out: one layer per target in targets order, each the single-target layer for its (reference, target) pair, named `\u003cname\u003e__\u003ctarget\u003e` (one target keeps the spec's name), capped by options.max_panel_targets (default 16; PULSE_OVERLAY_PANEL_TARGETS_OVER_CAP); a multiplicity block maps onto every layer.",
         "intents": [
           "describe"
@@ -18492,6 +18498,7 @@
         ],
         "ref_kinds": [],
         "buffered": true,
+        "multi_layer": true,
         "description": "Compose overlay: per-cell Welch t-test of each target slot's crosstab cell against the reference slot's matching cell; each cell holds the two-sided p-value. A cell whose components carry mean and variance (AGG_WELFORD, AGG_VARIANCE, AGG_STDDEV, or an extension declaring both keys) reads its mean, variance and n from the crosstab components with no params; the variance is the SAMPLE variance m2/(n-1): an unweighted AGG_VARIANCE / AGG_STDDEV cell's population variance is converted (n \u003c 2: undefined), an extension cell is read as is and must expose it; any other cell — or any cell of a slot built with components disabled — is a scalar mean. A scalar side REQUIRES its variance and sample size in params — variance_target / variance_ref and sample_size_target / sample_size_ref, or the symmetric variance / sample_size for both sides, each a finite number \u003e 0; there is no default (PULSE_OVERLAY_PARAM_MISSING on predict and runtime, details.side and details.params naming what is missing). se = sqrt(var_target/n_target + var_ref/n_ref), t = (target − ref) / se, Welch–Satterthwaite df — the same p-values as two-sample TEST_T for the same (mean, variance, n). Several targets fan out: one layer per target in targets order, each the single-target layer for its (reference, target) pair, named `\u003cname\u003e__\u003ctarget\u003e` (one target keeps the spec's name), capped by options.max_panel_targets (default 16; PULSE_OVERLAY_PANEL_TARGETS_OVER_CAP); a multiplicity block maps onto every layer.",
         "intents": [
           "compare_groups"
@@ -18586,6 +18593,7 @@
         ],
         "ref_kinds": [],
         "buffered": true,
+        "multi_layer": true,
         "description": "Compose overlay: per-group Welch t-test of each target slot's group value against the reference slot's matching group, over grouped slots; each entry's summary.statistic is the two-sided p-value. The scored measure (params.field, else aggregations[0]) must be a mean or carry the moments: AGG_AVERAGE / AGG_WEIGHTED_MEAN (or an AGG_VEC_MEAN element column) is a scalar mean; AGG_WELFORD, AGG_VARIANCE, AGG_STDDEV or an extension whose component schema declares mean and variance reads its mean, variance and n from the slot's per-group components with no params (an unweighted AGG_VARIANCE / AGG_STDDEV population variance converted to the sample variance; PULSE_OVERLAY_COMPONENTS_REQUIRED when that slot's components are disabled); any other measure is PULSE_OVERLAY_REF_INCOMPATIBLE_WITH_SHAPE (details.measure_type, reason measure_not_mean), and a mean on one side with moments on the other is PULSE_OVERLAY_SCHEMA_DIVERGENT (reason mixed_measure_read). A scalar side REQUIRES its variance and sample size in params — variance_target / variance_ref and sample_size_target / sample_size_ref, or the symmetric variance / sample_size for both sides, each a finite number \u003e 0; there is no default (PULSE_OVERLAY_PARAM_MISSING on predict and runtime, details.side and details.params naming what is missing). Over crosstab slots the kind is PULSE_OVERLAY_REF_INCOMPATIBLE_WITH_SHAPE — compare cells with the _CELL twin. se = sqrt(var_target/n_target + var_ref/n_ref), t = (target − ref) / se, Welch–Satterthwaite df — the same p-values as two-sample TEST_T. A group the reference lacks warns PULSE_OVERLAY_REF_ZERO (details.ref_missing true) and is null; se 0 or n \u003c 2 is null with the same warning. Several targets fan out: one layer per target in targets order, each the single-target layer for its (reference, target) pair, named `\u003cname\u003e__\u003ctarget\u003e` (one target keeps the spec's name), capped by options.max_panel_targets (default 16; PULSE_OVERLAY_PANEL_TARGETS_OVER_CAP); a multiplicity block maps onto every layer. Measure: on grouped slots the overlay keys each row on the slot's group keys alone and scores the aggregation whose output label params.field names (its label, else TYPE_field), or one expanded element column \"\u003clabel\u003e[\u003celement label\u003e]\" of a params.expand vector aggregation (an element no row answered is a missing point) on every slot it reads; absent, each slot's aggregations[0]. A label a slot lacks is PULSE_OVERLAY_FIELD_UNKNOWN (details.slot; predict and runtime).",
         "intents": [
           "compare_groups"
@@ -18814,6 +18822,7 @@
         ],
         "ref_kinds": [],
         "buffered": true,
+        "multi_layer": true,
         "description": "Compose overlay: per-cell two-sample z-test on the means of each target slot's crosstab cell against the reference slot's matching cell; each cell holds the two-sided p-value. A cell whose components carry mean and variance (AGG_WELFORD, AGG_VARIANCE, AGG_STDDEV, or an extension declaring both keys) reads its mean, variance and n from the crosstab components with no params; the variance is the SAMPLE variance m2/(n-1): an unweighted AGG_VARIANCE / AGG_STDDEV cell's population variance is converted (n \u003c 2: undefined), an extension cell is read as is and must expose it; any other cell — or any cell of a slot built with components disabled — is a scalar mean. A scalar side REQUIRES its variance and sample size in params — variance_target / variance_ref and sample_size_target / sample_size_ref, or the symmetric variance / sample_size for both sides, each a finite number \u003e 0; there is no default (PULSE_OVERLAY_PARAM_MISSING on predict and runtime, details.side and details.params naming what is missing). se = sqrt(var_target/n_target + var_ref/n_ref), z = (target − ref) / se, normal tail — the same p-values as TEST_Z_TWO_SAMPLE. Several targets fan out: one layer per target in targets order, each the single-target layer for its (reference, target) pair, named `\u003cname\u003e__\u003ctarget\u003e` (one target keeps the spec's name), capped by options.max_panel_targets (default 16; PULSE_OVERLAY_PANEL_TARGETS_OVER_CAP); a multiplicity block maps onto every layer.",
         "intents": [
           "compare_groups"
@@ -18908,6 +18917,7 @@
         ],
         "ref_kinds": [],
         "buffered": true,
+        "multi_layer": true,
         "description": "Compose overlay: per-group two-sample z-test on the means of each target slot's group value against the reference slot's matching group, over grouped slots; each entry's summary.statistic is the two-sided p-value. The scored measure (params.field, else aggregations[0]) must be a mean or carry the moments: AGG_AVERAGE / AGG_WEIGHTED_MEAN (or an AGG_VEC_MEAN element column) is a scalar mean; AGG_WELFORD, AGG_VARIANCE, AGG_STDDEV or an extension whose component schema declares mean and variance reads its mean, variance and n from the slot's per-group components with no params (an unweighted AGG_VARIANCE / AGG_STDDEV population variance converted to the sample variance; PULSE_OVERLAY_COMPONENTS_REQUIRED when that slot's components are disabled); any other measure is PULSE_OVERLAY_REF_INCOMPATIBLE_WITH_SHAPE (details.measure_type, reason measure_not_mean), and a mean on one side with moments on the other is PULSE_OVERLAY_SCHEMA_DIVERGENT (reason mixed_measure_read). A scalar side REQUIRES its variance and sample size in params — variance_target / variance_ref and sample_size_target / sample_size_ref, or the symmetric variance / sample_size for both sides, each a finite number \u003e 0; there is no default (PULSE_OVERLAY_PARAM_MISSING on predict and runtime, details.side and details.params naming what is missing). Over crosstab slots the kind is PULSE_OVERLAY_REF_INCOMPATIBLE_WITH_SHAPE — compare cells with the _CELL twin. se = sqrt(var_target/n_target + var_ref/n_ref), z = (target − ref) / se, normal tail — the same p-values as TEST_Z_TWO_SAMPLE. A group the reference lacks warns PULSE_OVERLAY_REF_ZERO (details.ref_missing true) and is null; se 0 or n \u003c 2 is null with the same warning. Several targets fan out: one layer per target in targets order, each the single-target layer for its (reference, target) pair, named `\u003cname\u003e__\u003ctarget\u003e` (one target keeps the spec's name), capped by options.max_panel_targets (default 16; PULSE_OVERLAY_PANEL_TARGETS_OVER_CAP); a multiplicity block maps onto every layer. Measure: on grouped slots the overlay keys each row on the slot's group keys alone and scores the aggregation whose output label params.field names (its label, else TYPE_field), or one expanded element column \"\u003clabel\u003e[\u003celement label\u003e]\" of a params.expand vector aggregation (an element no row answered is a missing point) on every slot it reads; absent, each slot's aggregations[0]. A label a slot lacks is PULSE_OVERLAY_FIELD_UNKNOWN (details.slot; predict and runtime).",
         "intents": [
           "compare_groups"
@@ -22227,4 +22237,4 @@
   "errors": [],
   "warnings": []
 }
-// golden-hash: 3f78c7e809c5df14a13d3e25cda3bc9ee7d9ea1f9cdec09a10cef83b9571a801
+// golden-hash: cf925cd809e31e189687be5f1c90a4ed70c58cbdc1b0f83402b042540d6fa73c

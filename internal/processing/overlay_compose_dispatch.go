@@ -308,6 +308,10 @@ func ApplyComposeOverlaysRouted(specs []types.ComposeOverlaySpec, responses []*t
 		// Every kind-keyed decision below takes the route: a kind the
 		// instance feature set hides routes as never registered.
 		route := exts.overlayRoute(spec.Kind)
+		// Every layer this spec emits is stamped with its spec index,
+		// resolved name and target (overlayhost.StampComposeLayers) on
+		// each exit that appends one.
+		start := len(layers)
 		// A route naming no catalog, Compose-table or extension kind —
 		// a never-registered kind, or one the instance feature set
 		// hides — is refused first with the unknown-kind refusal
@@ -520,6 +524,7 @@ func ApplyComposeOverlaysRouted(specs []types.ComposeOverlaySpec, responses []*t
 				at = append(at, len(layers))
 			}
 			layers = append(layers, layer)
+			overlayhost.StampComposeLayers(layers[start:], spec, route, i)
 			warnings = append(warnings, stampOverlayIndex(ws, i)...)
 			continue
 		}
@@ -534,6 +539,7 @@ func ApplyComposeOverlaysRouted(specs []types.ComposeOverlaySpec, responses []*t
 				return nil, nil, nil, err
 			}
 			layers = append(layers, layer)
+			overlayhost.StampComposeLayers(layers[start:], spec, route, i)
 			continue
 		}
 		// Multi-layer dispatch runs FIRST — kinds in this table
@@ -557,6 +563,7 @@ func ApplyComposeOverlaysRouted(specs []types.ComposeOverlaySpec, responses []*t
 				at = append(at, len(layers)+offsets[w])
 			}
 			layers = append(layers, multi...)
+			overlayhost.StampComposeLayers(layers[start:], spec, route, i)
 			if len(ws) > 0 {
 				// Stamp the originating overlay spec index on every warning
 				// so the service-layer barrier hook (internal/service.Compose's
@@ -594,6 +601,7 @@ func ApplyComposeOverlaysRouted(specs []types.ComposeOverlaySpec, responses []*t
 			at = append(at, len(layers))
 		}
 		layers = append(layers, layer)
+		overlayhost.StampComposeLayers(layers[start:], spec, route, i)
 		if len(ws) > 0 {
 			// Stamp the originating overlay spec index on every warning
 			// so the service-layer barrier hook in `internal/service.Compose`

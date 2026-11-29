@@ -2170,6 +2170,7 @@ pulse/descriptor: type OverlayCapability field Fields []string "json:\"fields,om
 pulse/descriptor: type OverlayCapability field Inferential bool "json:\"inferential,omitempty\""
 pulse/descriptor: type OverlayCapability field Intents []string "json:\"intents,omitempty\""
 pulse/descriptor: type OverlayCapability field Kind pulse/types.OverlayKind "json:\"kind\""
+pulse/descriptor: type OverlayCapability field MultiLayer bool "json:\"multi_layer,omitempty\""
 pulse/descriptor: type OverlayCapability field Params []pulse/descriptor.Param "json:\"params,omitempty\""
 pulse/descriptor: type OverlayCapability field Parts []pulse/descriptor.OverlayPart "json:\"parts,omitempty\""
 pulse/descriptor: type OverlayCapability field RefKinds []string "json:\"ref_kinds\""
@@ -6464,7 +6465,10 @@ pulse/types: type OverlayLayer field Name string "json:\"name\""
 pulse/types: type OverlayLayer field Payload pulse/types.OverlayPayload "json:\"payload\""
 pulse/types: type OverlayLayer field Ref pulse/types.OverlayRef "json:\"ref\""
 pulse/types: type OverlayLayer field Scope pulse/types.OverlayScope "json:\"scope\""
+pulse/types: type OverlayLayer field SpecIndex *int "json:\"spec_index,omitempty\""
+pulse/types: type OverlayLayer field SpecName string "json:\"spec_name,omitempty\""
 pulse/types: type OverlayLayer field Summary *pulse/types.OverlaySummary "json:\"summary,omitempty\""
+pulse/types: type OverlayLayer field Target string "json:\"target,omitempty\""
 pulse/types: type OverlayLayer field Warnings []pulse/types.OverlayWarning "json:\"warnings,omitempty\""
 pulse/types: type OverlayLayer method (OverlayLayer) MarshalJSON() ([]byte, error)
 pulse/types: type OverlayMarginRef struct
@@ -7234,4 +7238,4 @@ pulse/types: type Window field Type pulse/types.WindowType "json:\"type\""
 pulse/types: type WindowType string
 pulse/types: type WindowType method (WindowType) Streamable() bool
 
-// golden-hash: 0fd0275377cdcc45b71eb17bec25dc824b81c03798a7ccd37ab5ec513b028949
+// golden-hash: ab8da8b019431090d84c8da1a273c631043e4121e82dc5349b16c54cefd4f9ba

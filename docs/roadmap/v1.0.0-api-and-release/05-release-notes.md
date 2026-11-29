@@ -341,6 +341,11 @@ TODO numbers are roadmap items, not GitHub issues.
 
 ### Wire and manifest
 
+- **Compose overlay layers name their spec and target** (GH #447). Every
+  `ComposedResponse.overlays` layer carries `spec_index` and
+  `spec_name`, and `target` when it was built for one target slot; the
+  manifest's `overlays[].multi_layer` marks the kinds that emit one
+  layer per target. Layer `name`s are unchanged.
 - **Manifest `tests[].requires` and `post_tests[].requires`** list wire
   keys (`field`, `split_by`, …), not Go names (TODO-783).
 - **Manifest `overlays[].ref_kinds`** lists the `ref` arms' wire keys
