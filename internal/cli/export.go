@@ -36,14 +36,16 @@ var predictLabelsFlagUsage = "Categorical label binding to check, as the export 
 // exportTZFlagUsage is shared by the export leaves and `export predict`.
 const exportTZFlagUsage = "Render datetime columns on this IANA zone's wall clock with its offset (e.g. Asia/Kolkata -> 2026-03-29T08:00:00+05:30) instead of UTC ...Z. Re-imports to the same instants; date columns never move. Omit, or UTC, for byte-identical UTC output. spss writes the naive local wall clock (a .sav DATETIME has no offset): re-import with --source-tz Zone; a fall-back hour warns PULSE_SPSS_WALL_CLOCK_AMBIGUOUS."
 
-// The `.sav` writer's four flags, each mapping onto one
+// The `.sav` writer's flags, each mapping onto one
 // spss.WriterOptions field. The usage strings are constants so the
 // wording cannot drift between the export leaf and the convert leaf,
 // which is the other place a `.sav` can be the target.
 const (
 	ignoreSidecarFlagUsage = "Do not read the SPSS metadata sidecar beside the source cohort; synthesise the .sav dictionary from the .pulse schema alone. Suppresses the READ, not merely the staleness verdict — an unreadable sidecar cannot block the export either. Cannot round-trip a cohort whose derived set_* column is still present (see the docs)."
 
-	uncompressedFlagUsage = "Write the .sav data section as flat 8-byte elements instead of SPSS's bytecode compression. Both encodings are losslessly equivalent; bytecode is the default because it is what SPSS's own SAVE writes. Does not select ZSAV — that is not emitted."
+	uncompressedFlagUsage = "Write the .sav data section as flat 8-byte elements instead of SPSS's bytecode compression — the older alias for --compression none, which wins over it when both are given. Both encodings are losslessly equivalent; bytecode is the default because it is what SPSS's own SAVE writes."
+
+	compressionFlagUsage = "Data-section encoding of the written .sav: none, bytecode or zsav (zlib blocks, magic $FL3, what SPSS 21+ writes into a .zsav). Default: zsav when the output path ends in .zsav, else bytecode (--uncompressed means none). An explicit value wins over both. All three carry identical case data."
 
 	writeCharsetFlagUsage = "Character encoding the emitted .sav is written in, and declared as, e.g. windows-1252 or utf-8. Default: the charset the SOURCE declared, or UTF-8 for a cohort with no SPSS provenance. Set it when the cohort now holds text the source's codepage cannot express."
 
@@ -102,6 +104,7 @@ func exportSPSSCmd() *cli.Command {
 		Flags: withExportFlags(
 			&cli.BoolFlag{Name: "ignore-sidecar", Usage: ignoreSidecarFlagUsage},
 			&cli.BoolFlag{Name: "uncompressed", Usage: uncompressedFlagUsage},
+			&cli.StringFlag{Name: "compression", Usage: compressionFlagUsage},
 			&cli.StringFlag{Name: "charset", Usage: writeCharsetFlagUsage},
 			&cli.BoolFlag{Name: "sanitize-names", Usage: sanitizeNamesFlagUsage},
 			&cli.BoolFlag{Name: "strict", Usage: exportStrictFlagUsage},
@@ -121,6 +124,7 @@ func writerOptionsFrom(cmd *cli.Command) pio.WriterOptions {
 		SPSS: pio.SPSSWriterOptions{
 			IgnoreSidecar: cmd.Bool("ignore-sidecar"),
 			Uncompressed:  cmd.Bool("uncompressed"),
+			Compression:   pio.SPSSCompression(cmd.String("compression")),
 			Charset:       cmd.String("charset"),
 			SanitizeNames: cmd.Bool("sanitize-names"),
 		},
@@ -291,7 +295,7 @@ const predictTargetPath = "predict.out"
 // target there is nothing to validate against, and the text output says as
 // much rather than implying a check that did not happen.
 //
-// The four `.sav` write knobs are mounted here for the same reason
+// The `.sav` write knobs are mounted here for the same reason
 // `pulse convert predict` carries them — the answer depends on them.
 // --sanitize-names in particular turns a PULSE_SPSS_NAME_INVALID refusal into
 // a warning, so a predict that could not be told about it would refuse an
@@ -305,6 +309,7 @@ func exportPredictCmd() *cli.Command {
 			&cli.StringFlag{Name: "format", Aliases: []string{"f"}, Usage: "Output format to validate against (" + commaList(pio.Formats()) + "). Omit to validate the source cohort only, with no target-format check."},
 			&cli.BoolFlag{Name: "ignore-sidecar", Usage: ignoreSidecarFlagUsage},
 			&cli.BoolFlag{Name: "uncompressed", Usage: uncompressedFlagUsage},
+			&cli.StringFlag{Name: "compression", Usage: compressionFlagUsage},
 			&cli.StringFlag{Name: "charset", Usage: writeCharsetFlagUsage},
 			&cli.BoolFlag{Name: "sanitize-names", Usage: sanitizeNamesFlagUsage},
 			&cli.StringFlag{Name: "tz", Usage: exportTZFlagUsage},

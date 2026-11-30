@@ -3404,6 +3404,11 @@ const (
 	// whose dictionary parsed cleanly but whose data section declares an
 	// encoding this reader cannot decode.
 	//
+	// It is a READ-side refusal only: the `.sav` writer emits all three
+	// defined encodings (`--compression none|bytecode|zsav`), and an
+	// encoding it is asked for but does not know is
+	// PULSE_SPSS_COMPRESSION_INVALID.
+	//
 	// All three encodings the format defines are read —
 	// uncompressed (header compression flag 0), bytecode compression
 	// (flag 1, the SPSS save default) and ZSAV zlib block compression
@@ -3468,6 +3473,12 @@ const (
 	// rather than an error. Details carry "data" under
 	// DetailSPSSRecord and the byte offset of the offending command
 	// under DetailSPSSOffset.
+	//
+	// On the WRITE side it is the refusal of an encoding the `.sav` writer
+	// does not emit: a `--compression` / SPSSWriterOptions.Compression
+	// spelling outside none, bytecode and zsav (details "option" and
+	// "value"), or a dictionary request declaring a header flag outside
+	// 0, 1 and 2.
 	PULSE_SPSS_COMPRESSION_INVALID Code = "PULSE_SPSS_COMPRESSION_INVALID"
 
 	// PULSE_SPSS_DATA_TRUNCATED indicates an SPSS `.sav` data section

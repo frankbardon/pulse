@@ -12,10 +12,10 @@ metadata sidecar carrying every dictionary element the `.pulse` byte
 format has no slot for, and this leaf reads it back to reproduce the
 source dictionary rather than inventing one.
 
-> **`.sav` only — ZSAV is read-only.** All three data encodings *import*
-> (uncompressed, bytecode, ZSAV zlib blocks). Only the first two are
-> emitted. Asking for ZSAV output is
-> `PULSE_SPSS_COMPRESSION_UNSUPPORTED`, not a silent downgrade.
+> **All three data encodings are written.** Bytecode by default; ZSAV
+> (zlib blocks, magic `$FL3`) when the output path ends in `.zsav` or
+> `--compression zsav` asks for it; uncompressed with `--compression none`
+> (or `--uncompressed`). See `--compression` under [Flags](#flags).
 
 > **`--include` is refused, not ignored.** The `.sav` writer encodes
 > from the cohort's raw storage, not from the rendered row stream it
@@ -30,20 +30,23 @@ source dictionary rather than inventing one.
 ## Synopsis
 
 ```
-pulse export spss --input PATH.pulse --output PATH.sav
-                  [--ignore-sidecar] [--uncompressed]
+pulse export spss --input PATH.pulse --output PATH.sav|PATH.zsav
+                  [--ignore-sidecar] [--compression none|bytecode|zsav]
+                  [--uncompressed]
                   [--charset NAME] [--sanitize-names] [--strict]
                   [--labels FIELD=TABLE[:replace|augment] ...] [--json]
 pulse export predict --input PATH.pulse --format spss
-                     [--ignore-sidecar] [--uncompressed]
+                     [--ignore-sidecar] [--compression none|bytecode|zsav]
+                     [--uncompressed]
                      [--charset NAME] [--sanitize-names]
                      [--labels FIELD=TABLE[:replace|augment] ...] [--json]
 pulse convert PATH.pulse OUT.sav
 pulse convert PATH.csv  OUT.sav
+pulse convert PATH.zsav OUT.zsav
 ```
 
 `pulse convert` reaches the same writer and detects the format from the
-`.sav` extension.
+`.sav` / `.zsav` extension.
 
 ## A worked export
 
@@ -157,11 +160,11 @@ metadata or a synthesised default — never fresh-or-stale.
 
 ## Flags
 
-Four flags, each exactly one field of `io.SPSSWriterOptions` (`io.WriterOptions.SPSS`).
-`--ignore-sidecar`, `--uncompressed` and `--sanitize-names` are also on
+Five flags, each exactly one field of `io.SPSSWriterOptions` (`io.WriterOptions.SPSS`).
+`--ignore-sidecar`, `--compression`, `--uncompressed` and `--sanitize-names` are also on
 `pulse convert` / `convert predict`; `--charset` on `convert` names the
 *source* charset, so the write charset is settable only on this leaf.
-A fifth, `--strict`, sets `ExportJob.Strict`: see
+A sixth, `--strict`, sets `ExportJob.Strict`: see
 `PULSE_SPSS_INTEGER_INEXACT` under the write-side diagnostics below.
 
 ### `--ignore-sidecar`
@@ -182,13 +185,42 @@ and an unreadable one cannot block you. The resulting
 > stops on `PULSE_SPSS_NAME_COLLISION`. Export *without* the flag so the
 > registry folds the column away.
 
+### `--compression none|bytecode|zsav`
+
+The data-section encoding (`io.SPSSWriterOptions.Compression`:
+`SPSSCompressionNone` / `SPSSCompressionBytecode` / `SPSSCompressionZSAV`).
+All three carry identical case data — a file written each way re-imports
+to the same cohort.
+
+| Value | Header flag | Magic | What it is |
+|---|---|---|---|
+| `none` | 0 | `$FL2` | flat 8-byte elements; a readable hex dump |
+| `bytecode` | 1 | `$FL2` | SPSS's own `SAVE` default; small whole numbers cost one byte |
+| `zsav` | 2 | `$FL3` | the bytecode stream cut into 0x3ff000-byte blocks, each deflated (level 6) as an independent zlib stream behind a `ZHEADER` / `ZTRAILER` index — what SPSS 21+ writes into a `.zsav` |
+
+**Precedence, first match wins:** an explicit `--compression`; then
+`--uncompressed` (`none`); then a `.zsav` output extension (case-folded),
+which selects `zsav`; otherwise `bytecode`. So `-o survey.zsav` alone
+writes a ZSAV, and `--compression bytecode -o survey.zsav` writes a `$FL2`
+file under that name — readers open a `.sav` by its magic, not its
+extension. The same rule applies to `pulse convert`: `convert survey.zsav
+out.zsav` writes ZSAV, `convert survey.zsav out.sav` writes bytecode. Any
+other value is `PULSE_SPSS_COMPRESSION_INVALID`, refused before anything
+is written (and by `export predict` alike).
+
+The compressed bytes are not a stable artefact: the deflate level and the
+block size are pinned, but the Go toolchain's DEFLATE output may change
+between releases. The case data never does.
+
 ### `--uncompressed`
 
-Write flat 8-byte data elements instead of SPSS's bytecode compression.
+Write flat 8-byte data elements instead of SPSS's bytecode compression —
+the older alias for `--compression none`. An explicit `--compression`
+wins over it when both are given.
 
 The two are losslessly equivalent, so this trades file size for a readable
 hex dump. Bytecode is the default because it is what SPSS's own `SAVE`
-writes. It does **not** select ZSAV.
+writes.
 
 ### `--charset NAME`
 
@@ -396,6 +428,10 @@ literals that keep every instant, export a text format
 `export.formats[].time_zone` `local_wall_clock`, distinct from the text
 formats' lossless `local_offset`.
 
+The zone is applied to the case values, before any packaging, so a
+`.zsav` (`-o out.zsav --tz Europe/Berlin`) carries exactly the same local
+readings and the same warning as a bytecode or uncompressed `.sav`.
+
 ```
 error: PULSE_SPSS_EXPORT_UNSUPPORTED: spss: --include is not available on
 a .sav export (age). The .sav writer encodes from the cohort's raw storage
@@ -490,7 +526,7 @@ and every string lives in the schema block's dictionaries.
 | `PULSE_SPSS_COLUMN_UNMAPPED`, `PULSE_SPSS_DERIVED_UNFOLDABLE` | |
 | `PULSE_SPSS_EXPORT_UNSUPPORTED` for `--include` / a value-label binding beside a sidecar | `PULSE_SPSS_WALL_CLOCK_AMBIGUOUS` under a non-UTC `--tz` |
 | `PULSE_LABEL_FIELD_UNKNOWN` / `_NOT_CATEGORICAL` / `_KEY_INVALID` / `_TABLE_NOT_ENUMERABLE` / `_DUPLICATE_BINDING` for a value-label binding | |
-| `PULSE_SPSS_COMPRESSION_UNSUPPORTED` / `_INVALID` | |
+| `PULSE_SPSS_COMPRESSION_INVALID` for an unknown `--compression` | |
 
 **So predict is a sound but incomplete filter.** A refusal is real; a pass
 means no schema-level refusal was found, not that the export cannot fail.
@@ -636,7 +672,7 @@ row path does — has raised none of them when the job builds its report.
 | `PULSE_SPSS_COLUMN_UNMAPPED` | error | A cohort column would leave the export silently, and the registry does not account for it |
 | `PULSE_SPSS_DERIVED_UNFOLDABLE` | error | A registry entry this binary cannot fold back |
 | `PULSE_SPSS_EXPORT_UNSUPPORTED` | error | `--include` on a `.sav` export, a value-label binding beside an honoured sidecar, or a value with no honest `.sav` form |
-| `PULSE_SPSS_COMPRESSION_UNSUPPORTED` | error | ZSAV emission — read-only, not implemented |
+| `PULSE_SPSS_COMPRESSION_INVALID` | error | A `--compression` value other than `none`, `bytecode` or `zsav` (details `option`, `value`) |
 | `PULSE_SPSS_CHARSET_UNENCODABLE` | error | A character the target charset cannot represent |
 | `PULSE_SPSS_CHARSET_UNSUPPORTED` | error | A `--charset` name Pulse cannot write |
 | `PULSE_SPSS_CHARSET_MISMATCH` | warning | A verbatim `7/10` / `7/17` / `7/18` payload under an overridden target charset |
@@ -690,8 +726,13 @@ them:
   two-int32 and three-int32 shapes; it always *writes* the three-int32
   shape. The two-int32 branch is exercised only by synthetic fixtures.
 
-**Not implemented.** ZSAV emission. Pulse reads `.zsav` and does not write
-it; there is no partial or degraded path.
+**ZSAV output** is gated by the same round trip: every fixture in the
+matrix is also exported with `--compression zsav` and must re-import
+byte-identically (`zsav-out`), the emitted block index is re-read through
+the reader's own validation, and each block is checked to be the level-6
+deflate of its own chunk (`TestPackZSAV_IndexIsValid`). Locally, haven
+(ReadStat) reads a Pulse-written `.zsav` back exactly; `foreign` does not
+implement ZSAV at all, so it is not asked.
 
 ## Related
 

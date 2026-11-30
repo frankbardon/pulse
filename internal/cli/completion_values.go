@@ -300,6 +300,7 @@ var flagValues = map[string]valueSource{
 	"float":        vocab(pio.FloatWidths),
 	"dst-policy":   vocab(pio.DSTPolicies),
 	"spss-missing": vocab(pio.SPSSMissingModes),
+	"compression":  vocab(pio.SPSSCompressions),
 	"format":       vocab(pio.Formats),
 	"mode":         vocab(types.AllLookupMultiplicities),
 	"domain":       vocab(perrors.AllDomains),

@@ -439,6 +439,17 @@ TODO numbers are roadmap items, not GitHub issues.
   `pulse templates get NAME --cohort PATH` and `pulse_templates` with
   `name` + `cohort` serve it. Render still never opens a cohort, and
   predict stays the authority.
+- **`pulse export spss` writes ZSAV** (TODO-680). A `.zsav` output
+  path now writes a ZSAV (magic `$FL3`: the bytecode stream in level-6
+  zlib blocks behind a block index), where it used to write a bytecode
+  `$FL2` file under that name. The new `--compression none|bytecode|zsav`
+  (on `export spss`, `export predict`, `convert` and `convert predict`;
+  `io.SPSSWriterOptions.Compression`) chooses explicitly and wins over
+  the extension and over `--uncompressed`, which stays as the alias for
+  `none`. Any other value is `PULSE_SPSS_COMPRESSION_INVALID`. All three
+  encodings carry the same case data, a `--tz` export writes the same
+  local wall clock under each, and a `.sav` path without the flag is
+  byte-identical.
 - **`PULSE_WEIGHT_UNSUPPORTED` `details.reason` is always a token.**
   A permanent refusal's `reason` was its prose sentence; every arm now
   carries a token naming its cause: `unweighted_inputs`,

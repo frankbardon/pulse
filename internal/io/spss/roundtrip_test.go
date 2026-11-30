@@ -505,6 +505,7 @@ func TestRoundTrip_CohortIsIdentical(t *testing.T) {
 		}{
 			{"bytecode-out", WriterOptions{}},
 			{"uncompressed-out", WriterOptions{Uncompressed: true}},
+			{"zsav-out", WriterOptions{Compression: CompressionModeZSAV}},
 		} {
 			t.Run(tc.name+"/"+mode.name, func(t *testing.T) {
 				c := runCycle(t, tc.spec, mode.opts)
@@ -596,6 +597,7 @@ func TestRoundTrip_OriginalNumericCodesSurvive(t *testing.T) {
 	}{
 		{"bytecode-out", WriterOptions{}},
 		{"uncompressed-out", WriterOptions{Uncompressed: true}},
+		{"zsav-out", WriterOptions{Compression: CompressionModeZSAV}},
 	} {
 		t.Run(mode.name, func(t *testing.T) {
 			t.Parallel()

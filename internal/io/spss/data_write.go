@@ -39,8 +39,11 @@ package spss
 // Uncompressed is available behind [WriterOptions.Uncompressed] for the cases
 // where a human wants to read the bytes.
 //
-// ZSAV (flag 2) is NOT emitted; [BuildDictionary] refuses it, and this file
-// never sees it.
+// ZSAV (flag 2) is the bytecode stream again, packaged: the encoder builds
+// the very same command stream it builds for flag 1, and [DataEncoder.Finish]
+// cuts it into zlib blocks behind a ZHEADER / ZTRAILER index (zsav_write.go).
+// So the three encodings carry identical case data by construction — the
+// first two differ in framing, the last two only in packaging.
 //
 // # Buffering and the two case counts
 //
@@ -173,8 +176,13 @@ type DataEncoder struct {
 	sysmisBits uint64
 
 	// compressed selects the encoding. It mirrors plan.Compression, which
-	// the header has already declared, so the two cannot disagree.
+	// the header has already declared, so the two cannot disagree. It is
+	// set for ZSAV too: a ZSAV data section IS a bytecode stream, packaged.
 	compressed bool
+
+	// zsav packages the finished bytecode stream into zlib blocks behind
+	// a ZHEADER / ZTRAILER index. See [DataEncoder.Finish].
+	zsav bool
 
 	// kinds is one entry per 8-byte element of a case, from the same
 	// buildDataPlan the decoder uses. The bytecode command check is defined
@@ -244,14 +252,12 @@ func NewDataEncoder(plan *DictionaryPlan, schema *encoding.Schema) (*DataEncoder
 			"spss.NewDataEncoder: no .pulse schema; the encoder resolves a case by field index and has nothing to index")
 	}
 	switch plan.Compression {
-	case compressionNone, compressionBytecode:
-	case compressionZSAV:
-		return nil, errors.NewCodedError(errors.PULSE_SPSS_COMPRESSION_UNSUPPORTED,
-			"spss.NewDataEncoder: ZSAV emission is out of scope; write an uncompressed or bytecode-compressed file instead")
+	case compressionNone, compressionBytecode, compressionZSAV:
 	default:
 		return nil, errors.NewCodedError(errors.PULSE_SPSS_COMPRESSION_INVALID,
 			"spss.NewDataEncoder: the dictionary declares compression flag "+
-				strconv.Itoa(int(plan.Compression))+", which is not one this writer emits")
+				strconv.Itoa(int(plan.Compression))+", which is not one the format defines; "+
+				"use 0 (uncompressed), 1 (bytecode) or 2 (ZSAV)")
 	}
 
 	// Read the dictionary back with the reader that will read the finished
@@ -276,7 +282,8 @@ func NewDataEncoder(plan *DictionaryPlan, schema *encoding.Schema) (*DataEncoder
 		bo:         dp.bo,
 		bias:       d.header.bias,
 		sysmisBits: dp.sysmisBits,
-		compressed: plan.Compression == compressionBytecode,
+		compressed: plan.Compression == compressionBytecode || plan.Compression == compressionZSAV,
+		zsav:       plan.Compression == compressionZSAV,
 		kinds:      dp.elemKinds,
 		stride:     dp.stride,
 		caseBuf:    make([]byte, dp.stride),
@@ -910,7 +917,9 @@ func (w *bytecodeWriter) finish() {
 //
 // It returns the section's bytes; the complete file is plan.Bytes followed by
 // them, in that order, and plan.Bytes has been mutated by the time this
-// returns. Calling it twice is an error rather than a second flush.
+// returns. Under ZSAV the section is the bytecode stream packaged into zlib
+// blocks behind its ZHEADER / ZTRAILER index (packZSAV). Calling it twice is
+// an error rather than a second flush.
 func (e *DataEncoder) Finish() ([]byte, error) {
 	if e.finished {
 		return nil, errors.NewCodedError(errors.DATA_FILE,
@@ -921,6 +930,17 @@ func (e *DataEncoder) Finish() ([]byte, error) {
 		e.bw.finish()
 		e.out = append(e.out, e.bw.out...)
 		e.bw.out = nil
+	}
+	if e.zsav {
+		// The data section starts where the dictionary ends, and
+		// SetCaseCount patches the dictionary in place without moving a
+		// byte, so len(plan.Bytes) is the ZHEADER's own offset whether it
+		// is read before or after the patch.
+		packed, err := packZSAV(e.out, int64(len(e.plan.Bytes)), e.bias, e.bo)
+		if err != nil {
+			return nil, err
+		}
+		e.out = packed
 	}
 	if err := e.plan.SetCaseCount(e.cases); err != nil {
 		return nil, err

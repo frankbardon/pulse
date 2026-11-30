@@ -4686,8 +4686,12 @@ var codeMetadata = map[Code]Metadata{
 		},
 	},
 	PULSE_SPSS_COMPRESSION_INVALID: {
-		Message: "The SPSS .sav file declares bytecode compression (the SPSS save default) but its command stream does not match the dictionary that precedes it: a command asked for an all-spaces string segment where the dictionary declares a numeric variable, or for the system-missing sentinel where it declares a string, or the header's compression bias is not a usable number. The stream has lost sync with the dictionary, so every element after that point would be read against the wrong variable. Decoding on would produce numbers rather than an error, so the import stops.",
+		Message: "On import: the SPSS .sav file declares bytecode compression (the SPSS save default, also the inner stream of a ZSAV) but its command stream does not match the dictionary that precedes it: a command asked for an all-spaces string segment where the dictionary declares a numeric variable, or for the system-missing sentinel where it declares a string, or the header's compression bias is not a usable number. The stream has lost sync with the dictionary, so every element after that point would be read against the wrong variable. Decoding on would produce numbers rather than an error, so the import stops. On export: the requested data-section encoding is not one the .sav writer emits — the three it writes are none (flag 0), bytecode (flag 1) and zsav (flag 2); any other `--compression` spelling or header flag is refused rather than guessed at.",
 		Fixups: []Fixup{
+			{
+				Action: FixupSetDefault,
+				Hint:   "On export, use --compression none, bytecode or zsav (case-insensitive; SPSSWriterOptions.Compression SPSSCompressionNone / SPSSCompressionBytecode / SPSSCompressionZSAV), or omit it: a .zsav output path then writes ZSAV and any other path bytecode.",
+			},
 			{
 				Action: FixupReplaceField,
 				Path:   []string{"source"},

@@ -77,6 +77,30 @@ func SPSSMissingModes() []SPSSMissingMode {
 	return []SPSSMissingMode{SPSSMissingAuto, SPSSMissingNull}
 }
 
+// SPSSCompression selects a `.sav` data-section encoding on write
+// (SPSSWriterOptions.Compression). The zero value chooses nothing.
+type SPSSCompression string
+
+const (
+	// SPSSCompressionNone writes flat 8-byte elements (header flag 0).
+	SPSSCompressionNone SPSSCompression = "none"
+
+	// SPSSCompressionBytecode writes SPSS bytecode compression (flag 1),
+	// what SPSS's own SAVE writes and the default.
+	SPSSCompressionBytecode SPSSCompression = "bytecode"
+
+	// SPSSCompressionZSAV writes the bytecode stream in zlib blocks behind
+	// a ZHEADER / ZTRAILER index (flag 2, magic `$FL3`): a `.zsav`.
+	SPSSCompressionZSAV SPSSCompression = "zsav"
+)
+
+// SPSSCompressions returns every SPSSCompression in header-flag order
+// (none, bytecode, zsav) — the values SPSSWriterOptions.Compression
+// accepts besides the zero value. The slice is a fresh copy.
+func SPSSCompressions() []SPSSCompression {
+	return []SPSSCompression{SPSSCompressionNone, SPSSCompressionBytecode, SPSSCompressionZSAV}
+}
+
 // WriterOptions carries the per-format writer knobs. Each sub-struct is
 // honoured only by its own format and ignored silently by every other.
 // The zero value is every format's default.
@@ -94,8 +118,20 @@ type SPSSWriterOptions struct {
 
 	// Uncompressed writes the data section as flat 8-byte elements
 	// instead of SPSS's bytecode compression (the default, and what SPSS
-	// itself writes). The two are losslessly equivalent.
+	// itself writes). The two are losslessly equivalent. It is the older
+	// alias for Compression SPSSCompressionNone; an explicit Compression
+	// wins over it.
 	Uncompressed bool
+
+	// Compression selects the data-section encoding: SPSSCompressionNone,
+	// SPSSCompressionBytecode or SPSSCompressionZSAV (zlib blocks, magic
+	// `$FL3`, what SPSS 21+ writes into a `.zsav`). The zero value
+	// chooses nothing and the precedence decides, first match wins: an
+	// explicit Compression, then Uncompressed, then a `.zsav` extension on
+	// the NewWriter path (case-folded) selecting ZSAV, else bytecode. Any
+	// other spelling is PULSE_SPSS_COMPRESSION_INVALID from NewWriter /
+	// NewWriterToBuffer. All three encodings carry identical case data.
+	Compression SPSSCompression
 
 	// Charset overrides the character encoding the written file's strings
 	// are encoded in and its record 7/20 declaration names. Empty writes
@@ -194,14 +230,19 @@ func excelOptions(sheet string) []excel.Option {
 	return []excel.Option{excel.WithSheet(sheet)}
 }
 
-func spssWriterOptions(o SPSSWriterOptions) spss.WriterOptions {
+func spssWriterOptions(o SPSSWriterOptions) (spss.WriterOptions, error) {
+	mode, err := spss.ParseCompression(string(o.Compression))
+	if err != nil {
+		return spss.WriterOptions{}, err
+	}
 	return spss.WriterOptions{
 		IgnoreSidecar: o.IgnoreSidecar,
 		Uncompressed:  o.Uncompressed,
+		Compression:   mode,
 		Charset:       o.Charset,
 		SanitizeNames: o.SanitizeNames,
 		ValueLabels:   spssValueLabels(o.ValueLabels),
-	}
+	}, nil
 }
 
 func spssValueLabels(in []SPSSValueLabels) []spss.ValueLabels {
@@ -289,7 +330,8 @@ func NewReaderFromBytes(f Format, data []byte, opts ReaderOptions) (Reader, erro
 // that way.
 //
 // FormatPulse, the empty Format and unknown identifiers fail with
-// PULSE_IO_FORMAT_UNSUPPORTED. Nothing is written until the job runs.
+// PULSE_IO_FORMAT_UNSUPPORTED; an invalid SPSS Compression fails with
+// PULSE_SPSS_COMPRESSION_INVALID. Nothing is written until the job runs.
 func NewWriter(f Format, fs afero.Fs, path string, opts WriterOptions) (Writer, error) {
 	switch f {
 	case FormatCSV:
@@ -307,7 +349,11 @@ func NewWriter(f Format, fs afero.Fs, path string, opts WriterOptions) (Writer, 
 	case FormatExcel:
 		return excel.NewWriter(fs, path), nil
 	case FormatSPSS:
-		return spss.NewWriter(fs, path, spssWriterOptions(opts.SPSS)), nil
+		so, err := spssWriterOptions(opts.SPSS)
+		if err != nil {
+			return nil, err
+		}
+		return spss.NewWriter(fs, path, so), nil
 	}
 	return nil, unsupported(f, "write")
 }
@@ -332,7 +378,11 @@ func NewWriterToBuffer(f Format, opts WriterOptions) (BufferWriter, error) {
 	case FormatExcel:
 		return excel.NewWriterToBuffer(), nil
 	case FormatSPSS:
-		return spss.NewWriterToBuffer(spssWriterOptions(opts.SPSS)), nil
+		so, err := spssWriterOptions(opts.SPSS)
+		if err != nil {
+			return nil, err
+		}
+		return spss.NewWriterToBuffer(so), nil
 	}
 	return nil, unsupported(f, "write")
 }

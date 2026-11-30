@@ -4,7 +4,7 @@ description: Writing .sav — the dictionary + data-section writer, bytecode com
 type: guide
 kind: design
 applies_to: inspect, predict, process, compose, sample, facet
-covers: [SPSS, sav, export, convert, export predict, CohortWriter]
+covers: [SPSS, sav, zsav, export, convert, export predict, CohortWriter]
 requires: [io_format:spss]
 ---
 
@@ -16,13 +16,12 @@ Part of the SPSS surface; entry skill `spss-cohorts`. Names, nulls and value rul
 
 `BuildDictionary(DictionaryRequest{Schema, Sidecar, Cases, Compression, Options})` (`internal/io/spss`) emits the dictionary section — header, record `2` variable records, records `3`/`4` value labels, the `7/*` subtypes, the `999` terminator — returning a `DictionaryPlan`. `NewDataEncoder(plan, schema)` writes the data section (`WriteCohort(r)` drains a `.pulse` record stream, `WriteCase` takes one record, `Finish()` returns bytes). File = `plan.Bytes` + those.
 
-- **Bytecode compression is the default** (what SPSS's own SAVE writes). `WriterOptions{Uncompressed: true}` (`.Compression()` resolves the header flag) writes flat 8-byte elements; losslessly equivalent, so the knob trades size for a readable hex dump.
-- **ZSAV emission is not implemented** — `PULSE_SPSS_COMPRESSION_UNSUPPORTED`.
+- **Bytecode is the default** (SPSS's SAVE). `--compression none|bytecode|zsav` (`WriterOptions.Compression`; `Uncompressed` = `none`, flat elements for a hex dump) wins; else a `.zsav` path writes **ZSAV** (`$FL3`, the bytecode stream in level-6 zlib blocks). `HeaderCompression(path)` picks; identical cases; bad value ⇒ `PULSE_SPSS_COMPRESSION_INVALID`.
 - `Cases: -1` when the count is unknown up front: `Finish` patches it via `DictionaryPlan.SetCaseCount`, which writes the header int32 **and** record `7/16` together — two disagreeing counts are a file no reader can adjudicate. A `-1` plan emits no `7/16`, carrying the header count alone.
 
 ### The CLI surface, and the one contract mismatch behind it
 
-`pulse export spss -i cohort.pulse -o out.sav`; `pulse convert data.csv out.sav` reaches the same writer. Writer flags: `--ignore-sidecar`, `--uncompressed`, `--charset`, `--sanitize-names` and `--labels` (each an `io.SPSSWriterOptions` field), plus `--strict` (`ExportJob.Strict`). Per-flag detail: `session-bootstrap`, `docs/src/cli/export-spss.md`.
+`pulse export spss -i cohort.pulse -o out.sav`; `pulse convert data.csv out.sav` reaches the same writer. Writer flags: `--ignore-sidecar`, `--compression`, `--uncompressed`, `--charset`, `--sanitize-names` and `--labels` (each an `io.SPSSWriterOptions` field), plus `--strict` (`ExportJob.Strict`). Per-flag detail: `session-bootstrap`, `docs/src/cli/export-spss.md`.
 
 **The writer is a `pio.CohortWriter`, not a row writer.** A `.sav` value derives from a categorical's dictionary **ID**, a `set_*`'s mask **bits** and the **null bitmap** — all three gone once `ExportJob` rendered a row (a categorical resolves to label text and two codes may share one label; a null renders `""`, which a string categorical can legitimately hold). So `ExportJob.Run` hands over the cohort path and **skips its row loop**; `WriteRow` is never called. Hence:
 

@@ -35,12 +35,12 @@ Legend: `yes` documented; **gap** required and missing; blank optional and missi
 
 | Row kind | Rows | Gaps |
 |---|---:|---:|
-| [Go API symbols](#go-api-symbols) | 2881 | 0 |
+| [Go API symbols](#go-api-symbols) | 2886 | 0 |
 | [Options fields](#options-fields) | 36 | 0 |
 | [Request slots](#request-slots) | 31 | 0 |
 | [Response slots](#response-slots) | 12 | 0 |
 | [CLI leaves](#cli-leaves) | 82 | 0 |
-| [CLI flags](#cli-flags) | 139 | 0 |
+| [CLI flags](#cli-flags) | 140 | 0 |
 | [MCP tools](#mcp-tools) | 30 | 0 |
 | [MCP prompts](#mcp-prompts) | 14 | 0 |
 | [MCP resources](#mcp-resources) | 3 | 0 |
@@ -1650,6 +1650,11 @@ Legend: `yes` documented; **gap** required and missing; blank optional and missi
 | `io.ResetReader` | yes |  | yes |
 | `io.RowError` |  |  | yes |
 | `io.RowError.MarshalJSON` |  |  | yes |
+| `io.SPSSCompression` |  |  | yes |
+| `io.SPSSCompressionBytecode` |  |  | yes |
+| `io.SPSSCompressionNone` |  |  | yes |
+| `io.SPSSCompressionZSAV` |  |  | yes |
+| `io.SPSSCompressions` |  |  | yes |
 | `io.SPSSMissingAuto` |  |  | yes |
 | `io.SPSSMissingMode` |  |  | yes |
 | `io.SPSSMissingModes` |  |  | yes |
@@ -3214,6 +3219,7 @@ Legend: `yes` documented; **gap** required and missing; blank optional and missi
 | `--category` | yes |  | yes |
 | `--charset` | yes | yes | yes |
 | `--cohort` | yes | yes | yes |
+| `--compression` | yes | yes | yes |
 | `--conditional` | yes | yes | yes |
 | `--constraints` | yes | yes | yes |
 | `--correlation-top-k` | yes | yes | yes |
@@ -4062,8 +4068,8 @@ Legend: `yes` documented; **gap** required and missing; blank optional and missi
 | `PULSE_SPSS_CHARSET_UNENCODABLE` | yes | yes |
 | `PULSE_SPSS_CHARSET_UNSUPPORTED` | yes | yes |
 | `PULSE_SPSS_COLUMN_UNMAPPED` | yes | yes |
-| `PULSE_SPSS_COMPRESSION_INVALID` | yes |  |
-| `PULSE_SPSS_COMPRESSION_UNSUPPORTED` | yes | yes |
+| `PULSE_SPSS_COMPRESSION_INVALID` | yes | yes |
+| `PULSE_SPSS_COMPRESSION_UNSUPPORTED` | yes |  |
 | `PULSE_SPSS_DATA_CASE_COUNT_MISMATCH` | yes |  |
 | `PULSE_SPSS_DATA_TRUNCATED` | yes |  |
 | `PULSE_SPSS_DATE_WIDENED` | yes | yes |

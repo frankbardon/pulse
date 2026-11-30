@@ -26,7 +26,7 @@ func planFor(t *testing.T, s *encoding.Schema, opts WriterOptions) *DictionaryPl
 	return emit(t, DictionaryRequest{
 		Schema:      s,
 		Cases:       -1,
-		Compression: opts.Compression(),
+		Compression: flagFor(t, opts, ""),
 		Options:     opts,
 	})
 }
@@ -74,7 +74,7 @@ func exportCohort(t *testing.T, fs afero.Fs, cohort string, opts WriterOptions) 
 		Schema:      s,
 		Sidecar:     res,
 		Cases:       -1,
-		Compression: opts.Compression(),
+		Compression: flagFor(t, opts, ""),
 		Options:     opts,
 	})
 
@@ -175,61 +175,96 @@ func numericSchema() *encoding.Schema {
 // The default, and the flag
 // ---------------------------------------------------------------------------
 
+// flagFor resolves the header compression flag options select for a target
+// path, failing the test on an invalid spelling.
+func flagFor(t *testing.T, opts WriterOptions, path string) int32 {
+	t.Helper()
+	f, err := opts.HeaderCompression(path)
+	if err != nil {
+		t.Fatalf("HeaderCompression(%q): %v", path, err)
+	}
+	return f
+}
+
 // TestWriterOptions_CompressionDefaultsToBytecode pins the default write
-// mode. SPSS's own SAVE writes flag 1, so a zero-valued WriterOptions must
-// too — a writer defaulting to the rarer encoding would produce files that
-// are correct but unlike every other `.sav` in existence.
+// mode and the whole selection precedence. SPSS's own SAVE writes flag 1, so
+// a zero-valued WriterOptions must too — a writer defaulting to the rarer
+// encoding would produce files that are correct but unlike every other
+// `.sav` in existence. Then: an explicit Compression wins, Uncompressed is
+// its older alias for "none", and a `.zsav` target path selects ZSAV only
+// when neither says anything.
 func TestWriterOptions_CompressionDefaultsToBytecode(t *testing.T) {
 	t.Parallel()
 
-	if got := (WriterOptions{}).Compression(); got != compressionBytecode {
-		t.Errorf("WriterOptions{}.Compression() = %d, want %d (bytecode)", got, compressionBytecode)
+	for _, tc := range []struct {
+		name string
+		opts WriterOptions
+		path string
+		want int32
+	}{
+		{"zero value", WriterOptions{}, "", compressionBytecode},
+		{"zero value into .sav", WriterOptions{}, "out.sav", compressionBytecode},
+		{"uncompressed alias", WriterOptions{Uncompressed: true}, "", compressionNone},
+		{".zsav extension", WriterOptions{}, "out.zsav", compressionZSAV},
+		{".ZSAV extension is case-folded", WriterOptions{}, "OUT.ZSAV", compressionZSAV},
+		{"explicit zsav into .sav", WriterOptions{Compression: CompressionModeZSAV}, "out.sav", compressionZSAV},
+		{"explicit bytecode beats .zsav", WriterOptions{Compression: CompressionModeBytecode}, "out.zsav", compressionBytecode},
+		{"explicit none", WriterOptions{Compression: CompressionModeNone}, "out.zsav", compressionNone},
+		{"explicit beats the alias", WriterOptions{Uncompressed: true, Compression: CompressionModeZSAV}, "out.sav", compressionZSAV},
+		{"alias beats the extension", WriterOptions{Uncompressed: true}, "out.zsav", compressionNone},
+		{"spelling is case-folded", WriterOptions{Compression: "ZSAV"}, "", compressionZSAV},
+	} {
+		if got := flagFor(t, tc.opts, tc.path); got != tc.want {
+			t.Errorf("%s: HeaderCompression(%q) = %d, want %d", tc.name, tc.path, got, tc.want)
+		}
 	}
-	if got := (WriterOptions{Uncompressed: true}).Compression(); got != compressionNone {
-		t.Errorf("WriterOptions{Uncompressed: true}.Compression() = %d, want %d (none)", got, compressionNone)
+
+	if _, err := (WriterOptions{Compression: "gzip"}).HeaderCompression("out.sav"); codeOf(t, err) != perr.PULSE_SPSS_COMPRESSION_INVALID {
+		t.Errorf("an unknown spelling: code = %s, want PULSE_SPSS_COMPRESSION_INVALID", codeOf(t, err))
 	}
 
 	// The flag must reach the header, not merely the encoder: the header
 	// flag is the ONLY thing separating a readable data section from a
-	// stream of command bytes.
+	// stream of command bytes. The magic rides with it.
 	for _, tc := range []struct {
-		opts WriterOptions
-		want int32
+		opts  WriterOptions
+		want  int32
+		magic string
 	}{
-		{WriterOptions{}, compressionBytecode},
-		{WriterOptions{Uncompressed: true}, compressionNone},
+		{WriterOptions{}, compressionBytecode, magicSAV},
+		{WriterOptions{Uncompressed: true}, compressionNone, magicSAV},
+		{WriterOptions{Compression: CompressionModeZSAV}, compressionZSAV, magicZSAV},
 	} {
 		plan := planFor(t, numericSchema(), tc.opts)
 		d := reparse(t, plan)
 		if d.header.compression != tc.want {
-			t.Errorf("Uncompressed=%v emitted header compression %d, want %d",
-				tc.opts.Uncompressed, d.header.compression, tc.want)
+			t.Errorf("%+v emitted header compression %d, want %d", tc.opts, d.header.compression, tc.want)
+		}
+		if d.header.magic != tc.magic {
+			t.Errorf("%+v emitted magic %q, want %q", tc.opts, d.header.magic, tc.magic)
 		}
 	}
 }
 
-// TestDataEncoder_RefusesZSAV states the out-of-scope criterion as a check.
-func TestDataEncoder_RefusesZSAV(t *testing.T) {
+// TestDataEncoder_WritesZSAV is the flipped out-of-scope check: both the
+// dictionary front-end and the encoder accept flag 2, and the file they make
+// together reads back to the very cases its bytecode twin carries.
+func TestDataEncoder_WritesZSAV(t *testing.T) {
 	t.Parallel()
 
 	s := numericSchema()
-	plan := planFor(t, s, WriterOptions{})
-	plan.Compression = compressionZSAV
-
-	_, err := NewDataEncoder(plan, s)
-	if err == nil {
-		t.Fatal("NewDataEncoder accepted ZSAV; emission of it is not implemented")
+	cases := []Case{
+		{{Num: 1}, {Num: 2}, {Num: 3}},
+		{{Num: 4}, {Null: true}, {Num: 250}},
 	}
-	if ce := codedErr(t, err); ce.Code != perr.PULSE_SPSS_COMPRESSION_UNSUPPORTED {
-		t.Errorf("code = %s, want %s", ce.Code, perr.PULSE_SPSS_COMPRESSION_UNSUPPORTED)
-	}
+	twin := encodeCases(t, planFor(t, s, WriterOptions{}), s, cases...)
+	zsav := encodeCases(t, planFor(t, s, WriterOptions{Compression: CompressionModeZSAV}), s, cases...)
 
-	// And the dictionary front-end refuses it too, so there is no order of
-	// calls that produces a ZSAV header.
-	if _, err := BuildDictionary(DictionaryRequest{
-		Schema: s, Cases: 0, Compression: compressionZSAV,
-	}); err == nil {
-		t.Error("BuildDictionary accepted ZSAV")
+	if d := reparse(t, &DictionaryPlan{Bytes: zsav}); d.header.compression != compressionZSAV || d.header.magic != magicZSAV {
+		t.Fatalf("header = (%q, %d), want ($FL3, 2)", d.header.magic, d.header.compression)
+	}
+	if !bytes.Equal(flatCases(t, zsav), flatCases(t, twin)) {
+		t.Error("the ZSAV file's cases differ from its bytecode twin's")
 	}
 }
 

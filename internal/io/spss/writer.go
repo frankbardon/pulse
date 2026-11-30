@@ -398,8 +398,16 @@ func (w *Writer) planCohort(ctx context.Context, fs afero.Fs, path string, opts 
 			map[string]any{errors.DetailSPSSCohort: path})
 	}
 
-	// The sidecar read is the writer's first act, and it is the one that can
-	// refuse: a STALE sidecar stops the export outright. See LoadSidecar.
+	// The encoding is resolved from the options and the TARGET path (a
+	// `.zsav` extension selects ZSAV), before anything is opened: an
+	// unknown --compression spelling is a refusal predict must see too.
+	compression, err := opts.HeaderCompression(w.path)
+	if err != nil {
+		return nil, err
+	}
+
+	// The sidecar read is the writer's first refusable act on the cohort:
+	// a STALE sidecar stops the export outright. See LoadSidecar.
 	// An anchored source reads the ARCHIVE's sidecar (sidecarCohortPath).
 	res, err := LoadSidecar(fs, sidecarCohortPath(path), opts)
 	if err != nil {
@@ -441,7 +449,7 @@ func (w *Writer) planCohort(ctx context.Context, fs afero.Fs, path string, opts 
 		Schema:      schema,
 		Sidecar:     res,
 		Cases:       -1,
-		Compression: opts.Compression(),
+		Compression: compression,
 		Options:     opts,
 	})
 	if err != nil {

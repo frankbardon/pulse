@@ -243,7 +243,8 @@ var (
 		Excel: pio.ExcelReaderOptions{Sheet: "Sheet1"},
 		SPSS:  pio.SPSSReaderOptions{Charset: "UTF-8", MissingMode: pio.SPSSMissingNull},
 	}
-	_ = pio.WriterOptions{SPSS: pio.SPSSWriterOptions{SanitizeNames: true}}
+	_                              = pio.WriterOptions{SPSS: pio.SPSSWriterOptions{SanitizeNames: true, Compression: pio.SPSSCompressionZSAV}}
+	_ func() []pio.SPSSCompression = pio.SPSSCompressions
 	_ pio.RowError
 	// The export column plan a typed external writer is handed.
 	_ func([]pio.ExportColumn, *encoding.Schema, []string) []*encoding.Field = pio.ColumnFields

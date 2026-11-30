@@ -4058,6 +4058,11 @@ pulse/io: type RowError underlying struct
 pulse/io: type RowError field Err error
 pulse/io: type RowError field Row int
 pulse/io: type RowError method (RowError) MarshalJSON() ([]byte, error)
+pulse/io: type SPSSCompression string
+pulse/io: const SPSSCompressionBytecode pulse/io.SPSSCompression = "bytecode"
+pulse/io: const SPSSCompressionNone pulse/io.SPSSCompression = "none"
+pulse/io: const SPSSCompressionZSAV pulse/io.SPSSCompression = "zsav"
+pulse/io: func SPSSCompressions() []pulse/io.SPSSCompression
 pulse/io: const SPSSMissingAuto pulse/io.SPSSMissingMode = "auto"
 pulse/io: type SPSSMissingMode string
 pulse/io: func SPSSMissingModes() []pulse/io.SPSSMissingMode
@@ -4071,6 +4076,7 @@ pulse/io: type SPSSValueLabels field Labels map[string]string
 pulse/io: type SPSSValueLabels field Order []string
 pulse/io: type SPSSWriterOptions struct
 pulse/io: type SPSSWriterOptions field Charset string
+pulse/io: type SPSSWriterOptions field Compression pulse/io.SPSSCompression
 pulse/io: type SPSSWriterOptions field IgnoreSidecar bool
 pulse/io: type SPSSWriterOptions field SanitizeNames bool
 pulse/io: type SPSSWriterOptions field Uncompressed bool
@@ -7305,4 +7311,4 @@ pulse/types: type Window field Type pulse/types.WindowType "json:\"type\""
 pulse/types: type WindowType string
 pulse/types: type WindowType method (WindowType) Streamable() bool
 
-// golden-hash: 21cfce99fc9032f792af20d8264dd439e39a407d27c55015e71b94eff4faba82
+// golden-hash: e2645b123cd15836e9fde04f4bbb7afb5191acec183d7213c8f913efd2577ce2

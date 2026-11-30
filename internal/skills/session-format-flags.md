@@ -4,7 +4,7 @@ description: Per-format CLI flags an agent must know — source-side read knobs 
 type: guide
 kind: design
 applies_to: process, compose, sample, facet, inspect, predict, manifest
-covers: [CLI flags, --ignore-extra, --float, --sheet, --spss-missing, --charset, --group, --source-tz, --dst-policy, --tz, --overlays, --ignore-sidecar, --uncompressed, --sanitize-names]
+covers: [CLI flags, --ignore-extra, --float, --sheet, --spss-missing, --charset, --group, --source-tz, --dst-policy, --tz, --overlays, --ignore-sidecar, --compression, --uncompressed, --sanitize-names]
 ---
 
 # Format CLI flags
@@ -38,12 +38,12 @@ Per-format READ knobs the file cannot always answer itself; all ride `io.ReaderO
 <!-- feature: io_format:spss -->
 ## Target-format CLI flags
 
-The `.sav` WRITE knobs, one per `io.SPSSWriterOptions` field (`io.WriterOptions.SPSS`). All on `pulse export spss`; `--ignore-sidecar`, `--uncompressed`, `--sanitize-names` also on `convert` / `convert predict` (`convert`'s `--charset` is the SOURCE charset, so the write charset is export-only). Full model: `spss-export`, `docs/src/cli/export-spss.md`.
+The `.sav` WRITE knobs, one per `io.SPSSWriterOptions` field (`io.WriterOptions.SPSS`). All on `pulse export spss`; `--ignore-sidecar`, `--compression`, `--uncompressed`, `--sanitize-names` also on `convert` / `convert predict` (`convert`'s `--charset` is the SOURCE charset, so the write charset is export-only). Full model: `spss-export`, `docs/src/cli/export-spss.md`.
 
 | Flag | Must know |
 |---|---|
 | `--ignore-sidecar` | synthesise the dictionary from the `.pulse` schema alone. Suppresses the sidecar **read**, not just the staleness verdict — a healthy sidecar is ignored too (`PULSE_SPSS_SIDECAR_IGNORED`, which cannot say which refusal it silenced). **Cannot round-trip a cohort still carrying a derived MD `set_*` field** ⇒ `PULSE_SPSS_NAME_COLLISION`; export without it |
-| `--uncompressed` | flat 8-byte elements instead of SPSS bytecode; losslessly equivalent. Does **not** select ZSAV — emitting that is `PULSE_SPSS_COMPRESSION_UNSUPPORTED` |
+| `--compression` | `none\|bytecode\|zsav` (`--uncompressed` = `none`, flat elements); default bytecode, ZSAV for a `.zsav` output; explicit wins; lossless |
 | `--charset` (export leaf only) | charset written AND declared. Default: the source's own declared spelling; UTF-8 with no SPSS provenance. Set it when the cohort holds text that codepage cannot express (else `PULSE_SPSS_CHARSET_UNENCODABLE`) |
 | `--sanitize-names` | rewrite names a `.sav` cannot carry (space, bracket, hyphen, leading digit) instead of refusing. **Refusal is the default on purpose**; this is the opt-in for the synthesised path. Deterministic, collision-safe, every rename reported as `PULSE_SPSS_NAME_SANITIZED` (full `field → name` list). Inert on the sidecar path |
 

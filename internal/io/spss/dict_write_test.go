@@ -159,7 +159,7 @@ const referenceDictionarySize = 478
 //
 //	0x0000  4   rec_type           "$FL2"  24 46 4C 32
 //	                               $FL2 tags an uncompressed or bytecode file;
-//	                               $FL3 marks ZSAV, which is not emitted.
+//	                               $FL3 marks ZSAV (compression 2).
 //	0x0004  60  prod_name          "@(#) SPSS DATA FILE pulse" + 35 spaces.
 //	                               Readers sniff the "@(#) SPSS DATA FILE"
 //	                               prefix.
@@ -1215,11 +1215,6 @@ func TestBuildDictionary_RefusesWhatItCannotWrite(t *testing.T) {
 			name: "no schema",
 			req:  DictionaryRequest{Cases: 0},
 			want: perr.DATA_FILE,
-		},
-		{
-			name: "ZSAV is out of scope for this effort",
-			req:  DictionaryRequest{Schema: referenceSchema(t), Cases: 0, Compression: compressionZSAV},
-			want: perr.PULSE_SPSS_COMPRESSION_UNSUPPORTED,
 		},
 		{
 			name: "a compression flag the format does not define",

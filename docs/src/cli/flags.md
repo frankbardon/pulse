@@ -593,6 +593,23 @@ pulse export csv -i orders.pulse -o orders.csv --tz Asia/Kolkata
 pulse convert orders.csv orders-local.csv --tz Asia/Kolkata --source-tz America/New_York
 ```
 
+### `--compression` (SPSS export, convert)
+
+`--compression none|bytecode|zsav` picks the data-section encoding of a
+written `.sav` on `export spss`, `export predict`, `convert` and
+`convert predict` (library `io.SPSSWriterOptions.Compression`). Omitted,
+a `.zsav` output path writes ZSAV (zlib blocks, magic `$FL3`) and any
+other path SPSS bytecode; `--uncompressed` is the older alias for `none`.
+An explicit value wins over both. All three encodings carry identical
+case data, and a zoned export (`--tz`) writes the same local wall clock
+under each. Any other value is `PULSE_SPSS_COMPRESSION_INVALID`, before
+anything is written. Detail: [`pulse export spss`](export-spss.md).
+
+```bash
+pulse export spss -i survey.pulse -o survey.zsav            # ZSAV, by extension
+pulse convert survey.zsav survey.sav --compression zsav     # ZSAV into a .sav name
+```
+
 ### `--time-zone` (cohort filter)
 
 `--time-zone Zone` is the zone a `to_day()` call in `--filter` reads,
