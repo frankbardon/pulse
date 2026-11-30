@@ -370,7 +370,7 @@ The pack has two shapes. **Atomic** skills cover one registered surface each, an
 | `request-templating` | Stored parameterised requests |
 | `template-substitution` | Template body syntax: `$var`, `{{}}`, `$when`, `$each` |
 | `financial-cohorts` | `decimal128` money semantics |
-| `spss-cohorts` | SPSS `.sav` / `.zsav` import and `.sav` writing |
+| `spss-cohorts` | SPSS `.sav` / `.zsav` import and `.sav` / `.zsav` writing |
 | `synthetic-data` | `synth from-schema` / `from-profile` entry point; routes to the focused `synth-*` skills (capture, marginals, set fields, correlations, conflicts, fidelity report, determinism) |
 | `synth-models` | `--fit-models` entry point; routes to selection, draw, residual correlations and the two recovery sections |
 | `synth-structural-rules` | Synth spec `rules[]` and `constraints[]` entry point; routes to expressions, nulls, validation, claims and profile-derived rules |

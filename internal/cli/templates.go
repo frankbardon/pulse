@@ -7,10 +7,10 @@ import (
 	stderrors "errors"
 	"fmt"
 	"io"
-	"os"
 	"strings"
 
 	"github.com/frankbardon/pulse"
+	"github.com/spf13/afero"
 	cli "github.com/urfave/cli/v3"
 )
 
@@ -166,7 +166,11 @@ func parseTemplateVars(raw string) (map[string]any, error) {
 	}
 	data := []byte(raw)
 	if file, ok := strings.CutPrefix(raw, "@"); ok {
-		b, err := os.ReadFile(file)
+		// A side file resolved against the working directory, read
+		// through an explicitly-constructed afero.NewOsFs() — the
+		// side-file convention of cohort.go (--include-from) and
+		// synth.go — never `os` directly.
+		b, err := afero.ReadFile(afero.NewOsFs(), file)
 		if err != nil {
 			return nil, err
 		}

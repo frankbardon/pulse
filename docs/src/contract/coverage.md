@@ -35,7 +35,7 @@ Legend: `yes` documented; **gap** required and missing; blank optional and missi
 
 | Row kind | Rows | Gaps |
 |---|---:|---:|
-| [Go API symbols](#go-api-symbols) | 2890 | 0 |
+| [Go API symbols](#go-api-symbols) | 2891 | 0 |
 | [Options fields](#options-fields) | 36 | 0 |
 | [Request slots](#request-slots) | 31 | 0 |
 | [Response slots](#response-slots) | 12 | 0 |
@@ -161,6 +161,7 @@ Legend: `yes` documented; **gap** required and missing; blank optional and missi
 | `pulse.FacetRequest.Hash` |  |  | yes |
 | `pulse.FacetResult` |  |  | yes |
 | `pulse.FacetResult.MarshalJSON` |  |  | yes |
+| `pulse.FacetSet` |  |  | yes |
 | `pulse.FacetValueCount` |  |  | yes |
 | `pulse.FeatureDescription` |  |  | yes |
 | `pulse.FeatureProfile` | yes |  | yes |

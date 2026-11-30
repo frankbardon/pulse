@@ -380,7 +380,7 @@ type FacetCapability struct {
 // JoinCapability describes the pushdown hash-join endpoint surfaced
 // by Request.Joins. The manifest carries one JoinCapability entry
 // under Manifest.Join so LLM clients can detect the supported envelope
-// (inner-only, single-join) without inspecting the source.
+// (single-join; the kinds in Kinds) without inspecting the source.
 type JoinCapability struct {
 	// Name is the canonical identifier ("hash_join").
 	Name string `json:"name"`

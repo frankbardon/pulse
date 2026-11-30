@@ -173,12 +173,14 @@ type (
 	FacetRequest = types.FacetRequest
 	// FacetResult is the response from FacetSchema.
 	FacetResult = types.FacetResult
-	// FacetField wraps either a discrete or numeric per-field summary.
+	// FacetField wraps a discrete, numeric or set per-field summary.
 	FacetField = types.FacetField
 	// FacetDiscrete is the per-value count list for discrete fields.
 	FacetDiscrete = types.FacetDiscrete
 	// FacetNumeric is the streaming-stats summary for numeric fields.
 	FacetNumeric = types.FacetNumeric
+	// FacetSet is the per-member count summary for set_* fields.
+	FacetSet = types.FacetSet
 	// FacetValueCount is one (value, count) tuple inside FacetDiscrete.
 	FacetValueCount = types.FacetValueCount
 	// FacetHistogram is the fixed-width binning of a numeric field.

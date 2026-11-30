@@ -10,7 +10,7 @@ requires: [capability:joins]
 
 # Join design
 
-`Request.Joins` is a pushdown hash join, **exactly one join per Request**: the right (build) side materialises in RAM, hashed by the join-key tuple; the left streams as the probe. Joined records then flow through the ordinary pipeline (filter → attribute → group → aggregate) exactly like single-cohort records.
+`Request.Joins` is a pushdown hash join, **exactly one join per Request**: the right (build) side materialises in RAM, hashed by the join-key tuple; the left streams as the probe (an outer join then appends the unmatched right rows, so it runs buffered). Joined records then flow through the ordinary pipeline (filter → attribute → group → aggregate) exactly like single-cohort records.
 
 ## When to join
 

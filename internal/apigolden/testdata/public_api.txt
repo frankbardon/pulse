@@ -450,6 +450,12 @@ pulse: type FacetResult field Overlays []pulse/types.OverlayLayer "json:\"overla
 pulse: type FacetResult field TotalRecords int64 "json:\"total_records\""
 pulse: type FacetResult field Warnings []*pulse/types.ResponseWarning "json:\"warnings,omitempty\""
 pulse: type FacetResult method (FacetResult) MarshalJSON() ([]byte, error)
+pulse: type FacetSet = pulse/types.FacetSet
+pulse: type FacetSet underlying struct
+pulse: type FacetSet field DistinctCount int64 "json:\"distinct_count\""
+pulse: type FacetSet field EmptyCount int64 "json:\"empty_count\""
+pulse: type FacetSet field Members []pulse/types.FacetValueCount "json:\"members\""
+pulse: type FacetSet field TruncatedAt int "json:\"truncated_at,omitempty\""
 pulse: type FacetValueCount = pulse/types.FacetValueCount
 pulse: type FacetValueCount underlying struct
 pulse: type FacetValueCount field Count int64 "json:\"count\""
@@ -7315,4 +7321,4 @@ pulse/types: type Window field Type pulse/types.WindowType "json:\"type\""
 pulse/types: type WindowType string
 pulse/types: type WindowType method (WindowType) Streamable() bool
 
-// golden-hash: 23405a3c2f61a81a2830af8c35221333f5906cd42d951af1d76275ed672f8860
+// golden-hash: 2d33a418d17340e83ea25810914f55cacf5f7dedae89119e4bf4254d8c9afaf5

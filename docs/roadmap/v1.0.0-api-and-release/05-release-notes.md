@@ -707,7 +707,7 @@ caller needs no action.
 | [Changes from regression-depth-2 (U69)](https://github.com/frankbardon/pulse/blob/main/docs/roadmap/v1.0.0-api-and-release/03-embedder-migration.md#changes-from-regression-depth-2-u69) | 16 | Refusals lifted for penalized and resampled fits; bootstrap seed moved; `TEST_ANOVA_RM` duplicate cells refused |
 | [Changes from docs-content (U32b)](https://github.com/frankbardon/pulse/blob/main/docs/roadmap/v1.0.0-api-and-release/03-embedder-migration.md#changes-from-docs-content-u32b) | 9 | Native Arrow / Parquet inference; registered CLI codes; messages and fixups name wire keys |
 | [Changes from docs-validation (U32c)](https://github.com/frankbardon/pulse/blob/main/docs/roadmap/v1.0.0-api-and-release/03-embedder-migration.md#changes-from-docs-validation-u32c) | 5 | Facet population code; served example `data_dir` |
-| [Changes from pre-v1 (U33)](https://github.com/frankbardon/pulse/blob/main/docs/roadmap/v1.0.0-api-and-release/03-embedder-migration.md#changes-from-pre-v1-u33) | 54 | Listed one row per bullet in "Changes in the final pre-release cycle" above |
+| [Changes from pre-v1 (U33)](https://github.com/frankbardon/pulse/blob/main/docs/roadmap/v1.0.0-api-and-release/03-embedder-migration.md#changes-from-pre-v1-u33) | 74 | Listed one row per bullet in "Changes in the final pre-release cycle" above |
 | [Third-party dependency](https://github.com/frankbardon/pulse/blob/main/docs/roadmap/v1.0.0-api-and-release/03-embedder-migration.md#third-party-dependency) | — | `afero.Fs` stays in the frozen API |
 
 ## Reporting a problem

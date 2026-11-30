@@ -2836,9 +2836,13 @@ const (
 	// or series group-keys present on one slot's Data rows but absent
 	// on another's. Compose-only overlays require strict cross-Request
 	// key alignment so the renderer can fold target values against the
-	// reference at byte-equal coordinates; there is no tolerant
-	// alignment (callers needing it pre-align their inputs or fall back
-	// to a multi-reference kind). Details carry the
+	// reference at byte-equal coordinates. One exemption:
+	// OVERLAY_CHISQ_VS_REF under params.reference_kind "sample" reads a
+	// row or column level one MATRIX slot lacks as zero counts (listed
+	// in summary.zero_read_levels) instead of refusing, but still
+	// refuses here when the two grids share no row level or no column
+	// level. Otherwise callers needing tolerant alignment pre-align their
+	// inputs or fall back to a multi-reference kind. Details carry the
 	// `reference` slot label, the offending `target` slot label, the
 	// `missing` key-set (keys present on the reference but absent from
 	// the target), and the `extra` key-set (keys present on the target

@@ -88,13 +88,13 @@ Precedence: per-slot `tz` → `Request.TimeZone` → `Options.DefaultTimeZone` �
 - [x] `Options.DefaultTimeZone`, `Request.TimeZone`, per-slot `tz`; precedence; `date`-field rejection (U03)
 - [x] Zone-aware `GROUP_DATE`, `GROUP_DATE_RANGES`, `FILTER_DATE_RANGES`, `ATTR_DATE_PART`, `FEAT_DATE_FEATURES`, `OVERLAY_YOY`, range tables, `week_start` (U14; plus `GROUP_DATE` `hour`)
 - [x] Import `--source-tz` (global / per column) with `--dst-policy` (U14; also `import auto`, `convert`, managed imports, MCP `pulse_import`)
-- [x] Zone-aware output rendering — export `--tz` local offsets (U14). `--json` date labels are the zone's local calendar labels (bucket keys); no offset form. `convert` has no `--tz`; SPSS export refuses a non-UTC `--tz`
+- [x] Zone-aware output rendering — export `--tz` local offsets (U14). `--json` date labels are the zone's local calendar labels (bucket keys); no offset form. `convert --tz` and SPSS local wall-clock export followed in v1-backlog (#750, #751; below)
 - [x] Predict and manifest reporting — resolved zones (U03); manifest `tzdata_version` (U14)
 - [x] Identity and DST gates (`TestUTCZoneIsIdentity`, `TestUTCZoneIsIdentity_Export`, `TestDSTBoundaries`); skills `op-*` params updated; topical skill `time-zones.md`
 
 ## Follow-ups after U14 (not committed to v1.0.0; additive when picked up)
 
-- **`convert --tz`.** `convert`'s export half always renders canonical UTC (`…Z`); only `pulse export` takes `--tz`. Add the flag (and `ConvertJob.TimeZone`) reusing the export renderer (`temporal.FormatLocal`); UTC / absent must stay byte-identical.
-- **SPSS local wall-clock export.** `pulse export --tz` on SPSS refuses a non-UTC zone (`PULSE_SPSS_EXPORT_UNSUPPORTED`) because `.sav` DATETIME has no offset slot. Alternative: write local wall-clock seconds and document re-import with `--source-tz`; replaces the refusal additively (manifest `export.formats[].time_zone` flips `refused` → `local_offset`).
+- **`convert --tz`** — *done in v1-backlog E2-S2 (TODO #750).* `ConvertJob.TimeZone` / `convert [predict] --tz` render each `datetime` cell of the text pass with the export renderer (`temporal.FormatLocal`); UTC / absent stay byte-identical (`TestUTCZoneIsIdentity_Convert`).
+- **SPSS local wall-clock export** — *done in v1-backlog E2-S1 (TODO #751).* The `.sav` writer no longer refuses a non-UTC `--tz`: it writes each `datetime`'s naive local wall-clock reading, warns `PULSE_SPSS_WALL_CLOCK_AMBIGUOUS` for a fall-back hour, and the manifest `export.formats[].time_zone` label is `local_wall_clock`. Re-import with `import spss --source-tz` (`skills/time-zones-export.md`).
 - **Local-offset form for `--json` date labels.** `GROUP_DATE` keys are local calendar labels with no offset; `period_start` / `period_end` carry no instant. Decide whether an opt-in instant/offset rendering belongs in response shaping ([U17](../units/U17-response-shaping-core.md)) or stays out.
 - **Extension zone capability** — owned by [U34](../units/U34-extension-validation.md) (Inherited from U14).

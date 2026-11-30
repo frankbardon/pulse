@@ -13138,7 +13138,7 @@
       },
       {
         "name": "pulse_facet_schema",
-        "description": "CALL TO SUMMARISE SEVERAL FIELDS AT ONCE WITH COUNTS, NULLS, STATS OR HISTOGRAMS. Multi-field rich facet endpoint. Returns per-field summaries (discrete value/count lists with null tallies for categorical/boolean/geo fields; streaming statistics — count, sum, min, max, mean, stddev — for numeric fields), with optional `numeric_percentiles` (forces a buffered per-field sort), `include_histogram` + `histogram_range` + `histogram_bins` for fixed-width binning, `discrete_top_k` truncation, and `additive_fields` contribution counts that strip the field's own filter clauses so you can report 'if I added value V to my filter on F, this is the population that survives'. Filterers reuse the standard FILTER_* surface. Use this instead of repeated pulse_facet calls when summarising more than one field, when you need counts (not just distinct values), or when building a faceted UI. A `union` in place of `cohort` summarises several cohorts read as one; facet union_source_field (default _source) to count records per member."
+        "description": "CALL TO SUMMARISE SEVERAL FIELDS AT ONCE WITH COUNTS, NULLS, STATS OR HISTOGRAMS. Multi-field rich facet endpoint. Returns per-field summaries, each tagged by `kind`: `discrete` value/count lists with null tallies for categorical/boolean/geo fields; `numeric` streaming statistics — count, sum, min, max, mean, stddev — for numeric fields, and for a datetime field the same over epoch seconds plus `min_iso` / `max_iso` (the bounds as RFC 3339 literals); `set` per-member counts plus `empty_count` (records selecting no member, distinct from nulls) for set_* multi-response fields. Give an unknown `kind` a default arm. Options: `numeric_percentiles` (forces a buffered per-field sort), `include_histogram` + `histogram_range` + `histogram_bins` for fixed-width binning, `discrete_top_k` truncation, and `additive_fields` contribution counts that strip the field's own filter clauses so you can report 'if I added value V to my filter on F, this is the population that survives'. Filterers reuse the standard FILTER_* surface. Use this instead of repeated pulse_facet calls when summarising more than one field, when you need counts (not just distinct values), or when building a faceted UI. A `union` in place of `cohort` summarises several cohorts read as one; facet union_source_field (default _source) to count records per member."
       },
       {
         "name": "pulse_import",
@@ -22311,4 +22311,4 @@
   "errors": [],
   "warnings": []
 }
-// golden-hash: 4110a4c824bcec4871f238ad51de46c792016981a9ab237db9f8865d8c2aac74
+// golden-hash: 804e991573fb24b287e84075361dfb9798e465ac07e109fb73f57d292cef1e61

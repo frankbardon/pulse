@@ -1060,7 +1060,7 @@
       },
       {
         "name": "pulse_facet_schema",
-        "description": "CALL TO SUMMARISE SEVERAL FIELDS AT ONCE WITH COUNTS, NULLS, STATS OR HISTOGRAMS. Multi-field rich facet endpoint. Returns per-field summaries (discrete value/count lists with null tallies for categorical/boolean/geo fields; streaming statistics — count, sum, min, max, mean, stddev — for numeric fields), with optional `numeric_percentiles` (forces a buffered per-field sort), `include_histogram` + `histogram_range` + `histogram_bins` for fixed-width binning, `discrete_top_k` truncation, and `additive_fields` contribution counts that strip the field's own filter clauses so you can report 'if I added value V to my filter on F, this is the population that survives'. Filterers reuse the standard FILTER_* surface. Use this instead of repeated pulse_facet calls when summarising more than one field, when you need counts (not just distinct values), or when building a faceted UI."
+        "description": "CALL TO SUMMARISE SEVERAL FIELDS AT ONCE WITH COUNTS, NULLS, STATS OR HISTOGRAMS. Multi-field rich facet endpoint. Returns per-field summaries, each tagged by `kind`: `discrete` value/count lists with null tallies for categorical/boolean/geo fields; `numeric` streaming statistics — count, sum, min, max, mean, stddev — for numeric fields, and for a datetime field the same over epoch seconds plus `min_iso` / `max_iso` (the bounds as RFC 3339 literals); `set` per-member counts plus `empty_count` (records selecting no member, distinct from nulls) for set_* multi-response fields. Give an unknown `kind` a default arm. Options: `numeric_percentiles` (forces a buffered per-field sort), `include_histogram` + `histogram_range` + `histogram_bins` for fixed-width binning, `discrete_top_k` truncation, and `additive_fields` contribution counts that strip the field's own filter clauses so you can report 'if I added value V to my filter on F, this is the population that survives'. Filterers reuse the standard FILTER_* surface. Use this instead of repeated pulse_facet calls when summarising more than one field, when you need counts (not just distinct values), or when building a faceted UI."
       },
       {
         "name": "pulse_inspect",
@@ -2528,4 +2528,4 @@
   "errors": [],
   "warnings": []
 }
-// golden-hash: c084e511d45289743a71cec007d35ccb7b31217a085be3179e7cabbb18f3569b
+// golden-hash: 5ac2c59f72e74438ddd11e6d4dee8765f210dd1122d223f00a8538fb5604621e

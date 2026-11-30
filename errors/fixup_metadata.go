@@ -4062,12 +4062,12 @@ var codeMetadata = map[Code]Metadata{
 	PULSE_OVERLAY_KEY_SET_DIVERGENT: {
 		// Minimal entry — full polish (richer Message + per-shape Fixup
 		// hints) is deferred.
-		Message: "A Compose overlay spec resolved a reference slot and one or more target slots whose per-coordinate key sets disagree — matrix (row × column) tuples present on one slot but absent on another, or series group-keys diverging across slots. Compose overlays fold target values against the reference at equal coordinates, so the key sets must match exactly. Details carry the reference slot label, the offending target slot label, and the symmetric difference of the two key sets (`missing` keys present on reference but absent from target; `extra` keys present on target but absent from reference). A SERIES slot keys on its group columns alone, so predict-compose refuses two SERIES slots whose group key columns differ by name, details {index, reference, target, reference_fields, target_fields}. Only slots of the same shape are compared: a grouped slot against an ungrouped one is PULSE_OVERLAY_SLOT_SHAPE_DIVERGENT.",
+		Message: "A Compose overlay spec resolved a reference slot and one or more target slots whose per-coordinate key sets disagree — matrix (row × column) tuples present on one slot but absent on another, or series group-keys diverging across slots. Compose overlays fold target values against the reference at equal coordinates, so the key sets must match exactly — with one exemption: the chi-square-against-reference overlay under params.reference_kind \"sample\" reads a row or column level one MATRIX slot lacks as zero counts (listed in summary.zero_read_levels) and refuses only when the two grids share no row level or no column level. Details carry the reference slot label, the offending target slot label, and the symmetric difference of the two key sets (`missing` keys present on reference but absent from target; `extra` keys present on target but absent from reference). A SERIES slot keys on its group columns alone, so predict-compose refuses two SERIES slots whose group key columns differ by name, details {index, reference, target, reference_fields, target_fields}. Only slots of the same shape are compared: a grouped slot against an ungrouped one is PULSE_OVERLAY_SLOT_SHAPE_DIVERGENT.",
 		Fixups: []Fixup{
 			{
 				Action: FixupReplaceField,
 				Path:   []string{"requests"},
-				Hint:   "Make every slot produce the same key set: the same groups, the same filterers and the same shape-affecting params, over cohorts that hold the same keys.",
+				Hint:   "Make every slot produce the same key set: the same groups, the same filterers and the same shape-affecting params, over cohorts that hold the same keys. For the chi-square-against-reference homogeneity test under reference_kind \"sample\", the slots need only share at least one row level and one column level; no shared level usually means the key spellings differ (a labelled slot against an unlabelled one).",
 			},
 		},
 	},
@@ -5034,7 +5034,7 @@ var codeMetadata = map[Code]Metadata{
 		},
 	},
 	PULSE_SPSS_EXPORT_UNSUPPORTED: {
-		Message: "Something in this cohort has no honest .sav representation, so the export stopped instead of writing a file that says something the cohort did not. Three things raise it: a set_* column with an empty dictionary (a response set with no member variable to name), a value the dictionary plan records no SPSS code for (or one two source values collapsed onto), and a rendered row stream handed to the .sav writer with no cohort behind it. The details name the offending column where there is one.",
+		Message: "Something in this cohort has no honest .sav representation, so the export stopped instead of writing a file that says something the cohort did not. It is raised by a set_* column with an empty dictionary (a response set with no member variable to name), a value the dictionary plan records no SPSS code for (or one two source values collapsed onto), a rendered row stream handed to the .sav writer with no cohort and no rows behind it, and an output-time option the .sav writer cannot honour: --include (a column projection) or --labels (a value-label binding beside the cohort's SPSS metadata sidecar, or one that reached the writer unresolved). The details name the offending column where there is one, and details.option names the refused option.",
 		Fixups: []Fixup{
 			{
 				Action: FixupReplaceField,
@@ -5048,8 +5048,8 @@ var codeMetadata = map[Code]Metadata{
 			},
 			{
 				Action: FixupRemoveParam,
-				Path:   []string{"time_zone"},
-				Hint:   "If details.option is --tz: a .sav DATETIME is a naive wall-clock count with no offset slot, so a non-UTC render zone cannot be honoured. Drop --tz (the .sav carries UTC wall-clock values), or export a text format with --tz for offset-bearing local literals.",
+				Path:   []string{"option"},
+				Hint:   "If details.option is --include: the .sav writer encodes from the cohort's raw storage, not the rendered row stream --include projects, so drop --include, or write a narrowed cohort first (`pulse api process`) and export that. If details.option is --labels beside an SPSS metadata sidecar (details name the sidecar): the sidecar already carries the source's codes and labels, so drop --labels to keep them or pass --ignore-sidecar to label from the binding instead.",
 			},
 			{
 				Action: FixupReplaceField,
