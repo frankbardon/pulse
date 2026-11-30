@@ -387,6 +387,7 @@ var flagValues = map[string]valueSource{
 	"total":              freeValue,
 	"level":              freeValue,
 	"top":                freeValue,
+	"vars":               freeValue,
 }
 
 var flagValuesIn = map[string]map[string]valueSource{
@@ -441,6 +442,8 @@ var positionalValues = map[string][]valueSource{
 			return p.Imports(ctx)
 		},
 		func(e pulse.ImportEntry) string { return e.Handle })},
+	"pulse templates get":     {templateNames},
+	"pulse templates render":  {templateNames},
 	"pulse cohort inspect":    {cohortValue},
 	"pulse cohort zone set":   {cohortValue, zoneFieldValue},
 	"pulse cohort zone clear": {cohortValue},
@@ -458,6 +461,14 @@ var positionalValues = map[string][]valueSource{
 	"pulse shard remove":      {cohortValue, archiveShards},
 	"pulse shard extract":     {cohortValue, archiveShards},
 }
+
+// templateNames lists the request templates the instance loaded from
+// PULSE_TEMPLATES_DIR.
+var templateNames = fromPulse(
+	func(_ context.Context, p *pulse.Pulse, _ []string) ([]pulse.TemplateSummary, error) {
+		return p.ListTemplates(), nil
+	},
+	func(s pulse.TemplateSummary) string { return s.Name })
 
 // archiveShards lists the shard basenames of the archive named by the
 // first positional.

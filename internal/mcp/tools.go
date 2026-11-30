@@ -367,6 +367,8 @@ func invokers(cfg Config) map[string]InvokeFunc {
 		toolmeta.ToolLookupTables:   makeInvoke(strictDecode[LookupTablesIn], HandleLookupTables),
 		toolmeta.ToolRecommend:      makeInvoke(strictDecode[RecommendIn], HandleRecommend),
 		toolmeta.ToolExplain:        makeInvoke(strictDecode[ExplainIn], HandleExplain),
+		toolmeta.ToolTemplates:      makeInvoke(strictDecode[TemplatesIn], HandleTemplates),
+		toolmeta.ToolTemplateRender: makeInvoke(strictDecode[TemplateRenderIn], HandleTemplateRender),
 	}
 }
 

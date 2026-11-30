@@ -378,6 +378,8 @@ Every skill this instance serves, as an agent reads it, sorted by name.
 - [`tool-sample`](skills/tool-sample.md): Return up to N rows from a cohort for eyeball / preview.
 - [`tool-skills-get`](skills/tool-skills-get.md): Fetch the markdown body of one named skill.
 - [`tool-skills-list`](skills/tool-skills-list.md): List the skill pack — domain guides and atomic operator/type/tool refs, deployment-added skills included.
+- [`tool-template-render`](skills/tool-template-render.md): Render a stored request template with variable values into request JSON, strictly decoded against its target — never run.
+- [`tool-templates`](skills/tool-templates.md): List the stored request templates, or get one template's variable declarations — the form a render call fills.
 - [`type-categorical-u16`](skills/type-categorical-u16.md): 2-byte categorical with inline dictionary up to 65,536 labels.
 - [`type-categorical-u32`](skills/type-categorical-u32.md): 4-byte categorical with inline dictionary up to ~4.29B labels.
 - [`type-categorical-u8`](skills/type-categorical-u8.md): 1-byte categorical with inline dictionary up to 256 labels.

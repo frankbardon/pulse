@@ -75,6 +75,8 @@ A **reshape recipe** is a `request` body with `output` and `{"$var":"cohort"}`: 
 
 Lookups rescan after 1s. `ReloadTemplates()` forces it; nil for one broken file.
 
+**Surfaces.** MCP: `pulse_templates` lists, or with `name` gets one template's variable declarations; `pulse_template_render` returns `{name, target, rendered}` and never runs it. MCP output names no host path: a file is `<name>.json`, shadowed copies a `shadow_count`. CLI: `pulse templates list|get|render NAME --vars JSON|@FILE` (host paths kept). Roots come only from `PULSE_TEMPLATES_DIR` / `Options.TemplateDirs`.
+
 Facade: `ListTemplates` (non-nil `[]Summary`), `GetTemplate`, `RenderTemplate` (every target), `RenderTemplateRequest`, `ReloadTemplates`. `Rendered.Target` picks the set pointer; compare it to `pulse.TemplateTarget*`, a variable's type to `pulse.TemplateVar*`, never `.String()`; echo `Rendered.JSON` (re-marshaling drops explicit zeros).
 
 ## Errors, by provenance
@@ -89,4 +91,4 @@ Render **never opens a cohort**: shape only; fields, types, operators, streamabi
 
 ## See
 
-`template-substitution` (body syntax) · `request-envelope` (body slot map) · `expression-language` (expr-lang over row fields).
+`template-substitution` (body syntax) · `tool-templates` · `tool-template-render` · `request-envelope` (body slot map) · `expression-language` (expr-lang over row fields).

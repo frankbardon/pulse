@@ -101,6 +101,7 @@ mounts only what it enables. Each tool's full description is served with
 | Bring data in | `pulse_import` (a tabular file, SPSS included, to a managed handle; `.pulse` passes through), `pulse_imports_list` (managed imports only), `pulse_drop` |
 | Write a new cohort | `pulse_dedup` (parent groups), `pulse_materialize` (derived columns as fields), `pulse_rake` (survey weights) |
 | Name things | `pulse_label_tables`, `pulse_label_resolve` (display name to raw key), `pulse_range_tables`, `pulse_lookup_tables` |
+| Use a stored request | `pulse_templates` (list the deployment's request templates, or get one's variable declarations), `pulse_template_render` (fill the variables in and return the request JSON; never runs it). Templates come from `PULSE_TEMPLATES_DIR` (`Options.TemplateDirs` for an embedder); neither tool returns a host path, and both need `capability:templates` under a feature profile |
 
 ### Resources
 
@@ -150,6 +151,7 @@ Cheaper probes are available without going through `pulse_process`:
 - **`pulse_sample`** for a row preview.
 - **`pulse_facet`** for distinct values of a single field.
 - **`pulse_examples_search`** / **`pulse_examples_get`** to crib a runnable request template from the embedded library.
+- **`pulse_templates`** / **`pulse_template_render`** when the deployment keeps stored request templates: render one with the user's values, then go straight to `pulse_predict`.
 
 ## Managed imports + TTL
 

@@ -412,6 +412,8 @@
     - [tool-sample](skills/tool-sample.md)
     - [tool-skills-get](skills/tool-skills-get.md)
     - [tool-skills-list](skills/tool-skills-list.md)
+    - [tool-template-render](skills/tool-template-render.md)
+    - [tool-templates](skills/tool-templates.md)
     - [type-categorical-u16](skills/type-categorical-u16.md)
     - [type-categorical-u32](skills/type-categorical-u32.md)
     - [type-categorical-u8](skills/type-categorical-u8.md)

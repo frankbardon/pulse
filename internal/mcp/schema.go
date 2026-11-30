@@ -140,6 +140,8 @@ func init() {
 	register(toolmeta.ToolLookupTables, d(toolmeta.ToolLookupTables), reflect.TypeFor[LookupTablesIn](), reflect.TypeFor[LookupTablesOut]())
 	register(toolmeta.ToolRecommend, d(toolmeta.ToolRecommend), reflect.TypeFor[RecommendIn](), reflect.TypeFor[RecommendOut]())
 	register(toolmeta.ToolExplain, d(toolmeta.ToolExplain), reflect.TypeFor[ExplainIn](), reflect.TypeFor[ExplainOut]())
+	register(toolmeta.ToolTemplates, d(toolmeta.ToolTemplates), reflect.TypeFor[TemplatesIn](), reflect.TypeFor[TemplatesOut]())
+	register(toolmeta.ToolTemplateRender, d(toolmeta.ToolTemplateRender), reflect.TypeFor[TemplateRenderIn](), reflect.TypeFor[TemplateRenderOut]())
 
 	// pulse_predict answers a bare request with the PredictResult keys at
 	// the root and an alternative root under its own key, so no root key

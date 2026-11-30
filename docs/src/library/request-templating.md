@@ -636,9 +636,41 @@ empty. An operator *name* is not a slot — a template naming a hidden
 operator renders, and fails at execution just as one naming an operator
 that never existed.
 
-There is also **no CLI surface** for templating. It is a library and
-embedding feature: `Options.TemplateDirs` /
-`PULSE_TEMPLATES_DIR` plus the five facade methods.
+## CLI and MCP
+
+The same templates are reachable without writing Go. Both surfaces are
+thin layers over `ListTemplates`, `GetTemplate` and `RenderTemplate`,
+and both read the templates the instance loaded at startup — from
+`PULSE_TEMPLATES_DIR` (the CLI and `pulse mcp`) or `Options.TemplateDirs`
+(an embedder's `mcpserve` instance). Neither adds a flag or option for
+the template root.
+
+| Surface | List | Get one | Render |
+|---|---|---|---|
+| CLI ([`pulse templates`](../cli/templates.md)) | `pulse templates list` | `pulse templates get NAME` | `pulse templates render NAME --vars JSON\|@FILE` |
+| MCP | `pulse_templates` | `pulse_templates` with `name` | `pulse_template_render` |
+
+Render on either surface returns `Rendered.JSON` as is and **never runs
+the request**: hand the output to predict, then to the leaf or tool that
+runs its target.
+
+The two differ in what they reveal about the host. The CLI is the
+operator's view and keeps everything: a listing's `path` and `shadows`,
+a fault's file. The MCP tools serve an agent and return **no host
+path**:
+
+- a listing entry drops `path`, reports `shadow_count` (how many
+  same-named templates it overrides) instead of `shadows`, and names a
+  broken file in `error` as `<name>.json`, relative to its template
+  directory;
+- a get returns the template's name, description, target and full
+  variable declarations — not its body;
+- a coded error (`PULSE_TEMPLATE_INVALID` for a file that never parsed,
+  `DATA_FILE` for an unreadable one) carries the same `<name>.json` in
+  its message and in `details.file` / `details.path`.
+
+Both MCP tools belong to `capability:templates`: a
+[feature profile](feature-profiles.md) without it mounts neither.
 
 ## Request params are not template variables
 

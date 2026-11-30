@@ -27,11 +27,12 @@ func TestProfileInvisibilityParity(t *testing.T) {
 	})
 	t.Run("surfaces", func(t *testing.T) {
 		fsys := parityFS(t)
-		full := newParityHostWith(t, fsys, "", parityHostConfig{})
+		withTemplates := writeParityTemplates(t, fsys)
+		full := newParityHostWith(t, fsys, "", parityHostConfig{options: withTemplates})
 		fullSess := NewMCPParitySession(t, full.p)
 		for _, name := range names {
 			t.Run(name, func(t *testing.T) {
-				h := newParityHostWith(t, fsys, name, parityHostConfig{profiles: inline})
+				h := newParityHostWith(t, fsys, name, parityHostConfig{profiles: inline, options: withTemplates})
 				checkMCPSurfaces(t, h, NewMCPParitySession(t, h.p), fullSess)
 			})
 		}

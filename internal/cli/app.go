@@ -58,6 +58,7 @@ func App() *cli.Command {
 			RakeCommand(),
 			RecommendCommand(),
 			ExplainCommand(),
+			TemplatesCommand(),
 			VersionCommand(),
 			FeaturesCommand(),
 			DocsCommand(),

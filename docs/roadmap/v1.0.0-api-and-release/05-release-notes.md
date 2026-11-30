@@ -413,6 +413,20 @@ TODO numbers are roadmap items, not GitHub issues.
   axis `PULSE_TEMPLATE_AXIS_COLLISION`, and a render past 10,000
   expanded elements the new `PULSE_TEMPLATE_EACH_LIMIT`. Templates
   without `$each` render byte-identically.
+- **Request templates from the CLI and over MCP** (TODO-753).
+  `pulse templates list`, `pulse templates get NAME` and
+  `pulse templates render NAME --vars JSON|@FILE` list, print and
+  render the templates in `PULSE_TEMPLATES_DIR`; render prints the
+  request JSON and never runs it. Two MCP tools do the same for an
+  agent: `pulse_templates` lists the templates, or with `name` returns
+  one template's variable declarations, and `pulse_template_render`
+  returns `{name, target, rendered}`. The MCP output names no host
+  path: a file is `<name>.json` and shadowed copies are a
+  `shadow_count`. Both tools need `capability:templates`, so a
+  deployment whose feature profile already lists it (as the
+  `read-only-analyst` example does) gains them on upgrade. An error
+  fixup whose request example names a hidden operator is now stripped
+  like one whose text does.
 - **`PULSE_WEIGHT_UNSUPPORTED` `details.reason` is always a token.**
   A permanent refusal's `reason` was its prose sentence; every arm now
   carries a token naming its cause: `unweighted_inputs`,

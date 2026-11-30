@@ -1330,6 +1330,43 @@ In depth: [synth from-schema](synth-from-schema.md)
 | `--seed` | int |  | Deterministic RNG seed |
 | `--json` |  |  | Output the result as a JSON envelope |
 
+### `pulse templates get`
+
+Print one request template's declaration: target, variables (type, required, default, enum values) and body
+
+Usage: `pulse templates get [options] NAME`
+
+In depth: [templates](templates.md)
+
+| Flag | Value | Default | Description |
+|---|---|---|---|
+| `--json` |  |  | Output the result as a JSON envelope |
+
+### `pulse templates list`
+
+List every request template: name, target, variables, source file, shadowed copies and broken files
+
+Usage: `pulse templates list [options]`
+
+In depth: [templates](templates.md)
+
+| Flag | Value | Default | Description |
+|---|---|---|---|
+| `--json` |  |  | Output the result as a JSON envelope |
+
+### `pulse templates render`
+
+Render a request template with --vars into request JSON (never run; no cohort opened); pipe it to the leaf for its target
+
+Usage: `pulse templates render [options] NAME`
+
+In depth: [templates](templates.md)
+
+| Flag | Value | Default | Description |
+|---|---|---|---|
+| `--vars` | string |  | Variable values: a JSON object keyed by variable name, or @FILE to read one; omitted variables take their defaults |
+| `--json` |  |  | Output the result as a JSON envelope |
+
 ### `pulse version`
 
 Print the Pulse build version (--json adds Go version, commit and envelope format_version)
@@ -1410,7 +1447,7 @@ Each flag a command mounts, with the commands that mount it. The global flags ar
 | `--include`, `-i` | [`shard create`](#pulse-shard-create) |
 | `--input`, `-i` | [`api facet`](#pulse-api-facet), [`api lookup`](#pulse-api-lookup), [`api sample`](#pulse-api-sample), [`cohort filter`](#pulse-cohort-filter), [`cohort inspect`](#pulse-cohort-inspect), [`cohort zone clear`](#pulse-cohort-zone-clear), [`cohort zone set`](#pulse-cohort-zone-set), [`dedup`](#pulse-dedup), [`export arrow`](#pulse-export-arrow), [`export csv`](#pulse-export-csv), [`export excel`](#pulse-export-excel), [`export jsonarray`](#pulse-export-jsonarray), [`export ndjson`](#pulse-export-ndjson), [`export parquet`](#pulse-export-parquet), [`export predict`](#pulse-export-predict), [`export spss`](#pulse-export-spss), [`export transfer`](#pulse-export-transfer), [`export tsv`](#pulse-export-tsv), [`import arrow`](#pulse-import-arrow), [`import csv`](#pulse-import-csv), [`import excel`](#pulse-import-excel), [`import jsonarray`](#pulse-import-jsonarray), [`import ndjson`](#pulse-import-ndjson), [`import parquet`](#pulse-import-parquet), [`import predict`](#pulse-import-predict), [`import spss`](#pulse-import-spss), [`import transfer`](#pulse-import-transfer), [`import tsv`](#pulse-import-tsv), [`index build`](#pulse-index-build), [`index drop`](#pulse-index-drop), [`index list`](#pulse-index-list), [`index verify`](#pulse-index-verify), [`profile create`](#pulse-profile-create), [`rake`](#pulse-rake), [`widen`](#pulse-widen) |
 | `--intent` | [`examples search`](#pulse-examples-search), [`recommend`](#pulse-recommend) |
-| `--json` | [`api compose`](#pulse-api-compose), [`api facet`](#pulse-api-facet), [`api lookup`](#pulse-api-lookup), [`api materialize`](#pulse-api-materialize), [`api predict`](#pulse-api-predict), [`api predict-chain`](#pulse-api-predict-chain), [`api predict-compose`](#pulse-api-predict-compose), [`api predict-facet`](#pulse-api-predict-facet), [`api process`](#pulse-api-process), [`api process-chain`](#pulse-api-process-chain), [`api sample`](#pulse-api-sample), [`cohort filter`](#pulse-cohort-filter), [`cohort inspect`](#pulse-cohort-inspect), [`cohort zone clear`](#pulse-cohort-zone-clear), [`cohort zone set`](#pulse-cohort-zone-set), [`cohorts`](#pulse-cohorts), [`convert`](#pulse-convert), [`convert predict`](#pulse-convert-predict), [`dedup`](#pulse-dedup), [`docs export`](#pulse-docs-export), [`errors list`](#pulse-errors-list), [`errors lookup`](#pulse-errors-lookup), [`examples data`](#pulse-examples-data), [`examples search`](#pulse-examples-search), [`examples show`](#pulse-examples-show), [`explain`](#pulse-explain), [`export arrow`](#pulse-export-arrow), [`export csv`](#pulse-export-csv), [`export excel`](#pulse-export-excel), [`export jsonarray`](#pulse-export-jsonarray), [`export ndjson`](#pulse-export-ndjson), [`export parquet`](#pulse-export-parquet), [`export predict`](#pulse-export-predict), [`export spss`](#pulse-export-spss), [`export transfer`](#pulse-export-transfer), [`export tsv`](#pulse-export-tsv), [`features check`](#pulse-features-check), [`features diff`](#pulse-features-diff), [`features init`](#pulse-features-init), [`features show`](#pulse-features-show), [`import arrow`](#pulse-import-arrow), [`import auto`](#pulse-import-auto), [`import csv`](#pulse-import-csv), [`import drop`](#pulse-import-drop), [`import excel`](#pulse-import-excel), [`import jsonarray`](#pulse-import-jsonarray), [`import list`](#pulse-import-list), [`import ndjson`](#pulse-import-ndjson), [`import parquet`](#pulse-import-parquet), [`import predict`](#pulse-import-predict), [`import spss`](#pulse-import-spss), [`import transfer`](#pulse-import-transfer), [`import tsv`](#pulse-import-tsv), [`index build`](#pulse-index-build), [`index drop`](#pulse-index-drop), [`index list`](#pulse-index-list), [`index verify`](#pulse-index-verify), [`profile create`](#pulse-profile-create), [`rake`](#pulse-rake), [`recommend`](#pulse-recommend), [`shard add`](#pulse-shard-add), [`shard compact`](#pulse-shard-compact), [`shard create`](#pulse-shard-create), [`shard list`](#pulse-shard-list), [`shard remove`](#pulse-shard-remove), [`shard verify`](#pulse-shard-verify), [`skills list`](#pulse-skills-list), [`synth from-profile`](#pulse-synth-from-profile), [`synth from-schema`](#pulse-synth-from-schema), [`version`](#pulse-version), [`widen`](#pulse-widen) |
+| `--json` | [`api compose`](#pulse-api-compose), [`api facet`](#pulse-api-facet), [`api lookup`](#pulse-api-lookup), [`api materialize`](#pulse-api-materialize), [`api predict`](#pulse-api-predict), [`api predict-chain`](#pulse-api-predict-chain), [`api predict-compose`](#pulse-api-predict-compose), [`api predict-facet`](#pulse-api-predict-facet), [`api process`](#pulse-api-process), [`api process-chain`](#pulse-api-process-chain), [`api sample`](#pulse-api-sample), [`cohort filter`](#pulse-cohort-filter), [`cohort inspect`](#pulse-cohort-inspect), [`cohort zone clear`](#pulse-cohort-zone-clear), [`cohort zone set`](#pulse-cohort-zone-set), [`cohorts`](#pulse-cohorts), [`convert`](#pulse-convert), [`convert predict`](#pulse-convert-predict), [`dedup`](#pulse-dedup), [`docs export`](#pulse-docs-export), [`errors list`](#pulse-errors-list), [`errors lookup`](#pulse-errors-lookup), [`examples data`](#pulse-examples-data), [`examples search`](#pulse-examples-search), [`examples show`](#pulse-examples-show), [`explain`](#pulse-explain), [`export arrow`](#pulse-export-arrow), [`export csv`](#pulse-export-csv), [`export excel`](#pulse-export-excel), [`export jsonarray`](#pulse-export-jsonarray), [`export ndjson`](#pulse-export-ndjson), [`export parquet`](#pulse-export-parquet), [`export predict`](#pulse-export-predict), [`export spss`](#pulse-export-spss), [`export transfer`](#pulse-export-transfer), [`export tsv`](#pulse-export-tsv), [`features check`](#pulse-features-check), [`features diff`](#pulse-features-diff), [`features init`](#pulse-features-init), [`features show`](#pulse-features-show), [`import arrow`](#pulse-import-arrow), [`import auto`](#pulse-import-auto), [`import csv`](#pulse-import-csv), [`import drop`](#pulse-import-drop), [`import excel`](#pulse-import-excel), [`import jsonarray`](#pulse-import-jsonarray), [`import list`](#pulse-import-list), [`import ndjson`](#pulse-import-ndjson), [`import parquet`](#pulse-import-parquet), [`import predict`](#pulse-import-predict), [`import spss`](#pulse-import-spss), [`import transfer`](#pulse-import-transfer), [`import tsv`](#pulse-import-tsv), [`index build`](#pulse-index-build), [`index drop`](#pulse-index-drop), [`index list`](#pulse-index-list), [`index verify`](#pulse-index-verify), [`profile create`](#pulse-profile-create), [`rake`](#pulse-rake), [`recommend`](#pulse-recommend), [`shard add`](#pulse-shard-add), [`shard compact`](#pulse-shard-compact), [`shard create`](#pulse-shard-create), [`shard list`](#pulse-shard-list), [`shard remove`](#pulse-shard-remove), [`shard verify`](#pulse-shard-verify), [`skills list`](#pulse-skills-list), [`synth from-profile`](#pulse-synth-from-profile), [`synth from-schema`](#pulse-synth-from-schema), [`templates get`](#pulse-templates-get), [`templates list`](#pulse-templates-list), [`templates render`](#pulse-templates-render), [`version`](#pulse-version), [`widen`](#pulse-widen) |
 | `--keep-pulse` | [`convert`](#pulse-convert) |
 | `--key`, `-k` | [`api lookup`](#pulse-api-lookup), [`index build`](#pulse-index-build), [`index drop`](#pulse-index-drop), [`index verify`](#pulse-index-verify) |
 | `--labels` | [`api facet`](#pulse-api-facet), [`api sample`](#pulse-api-sample), [`convert`](#pulse-convert), [`convert predict`](#pulse-convert-predict), [`export arrow`](#pulse-export-arrow), [`export csv`](#pulse-export-csv), [`export excel`](#pulse-export-excel), [`export jsonarray`](#pulse-export-jsonarray), [`export ndjson`](#pulse-export-ndjson), [`export parquet`](#pulse-export-parquet), [`export predict`](#pulse-export-predict), [`export spss`](#pulse-export-spss), [`export tsv`](#pulse-export-tsv) |
@@ -1478,6 +1515,7 @@ Each flag a command mounts, with the commands that mount it. The global flags ar
 | `--ttl` | [`import auto`](#pulse-import-auto) |
 | `--tz` | [`convert`](#pulse-convert), [`convert predict`](#pulse-convert-predict), [`export arrow`](#pulse-export-arrow), [`export csv`](#pulse-export-csv), [`export excel`](#pulse-export-excel), [`export jsonarray`](#pulse-export-jsonarray), [`export ndjson`](#pulse-export-ndjson), [`export parquet`](#pulse-export-parquet), [`export predict`](#pulse-export-predict), [`export spss`](#pulse-export-spss), [`export tsv`](#pulse-export-tsv) |
 | `--uncompressed` | [`convert`](#pulse-convert), [`convert predict`](#pulse-convert-predict), [`export predict`](#pulse-export-predict), [`export spss`](#pulse-export-spss) |
+| `--vars` | [`templates render`](#pulse-templates-render) |
 | `--vector-kind` | [`import arrow`](#pulse-import-arrow), [`import auto`](#pulse-import-auto), [`import csv`](#pulse-import-csv), [`import excel`](#pulse-import-excel), [`import jsonarray`](#pulse-import-jsonarray), [`import ndjson`](#pulse-import-ndjson), [`import parquet`](#pulse-import-parquet), [`import predict`](#pulse-import-predict), [`import spss`](#pulse-import-spss), [`import tsv`](#pulse-import-tsv) |
 | `--vector` | [`import arrow`](#pulse-import-arrow), [`import auto`](#pulse-import-auto), [`import csv`](#pulse-import-csv), [`import excel`](#pulse-import-excel), [`import jsonarray`](#pulse-import-jsonarray), [`import ndjson`](#pulse-import-ndjson), [`import parquet`](#pulse-import-parquet), [`import predict`](#pulse-import-predict), [`import spss`](#pulse-import-spss), [`import tsv`](#pulse-import-tsv) |
 | `--weight-field` | [`rake`](#pulse-rake) |

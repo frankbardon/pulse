@@ -39,9 +39,9 @@ Legend: `yes` documented; **gap** required and missing; blank optional and missi
 | [Options fields](#options-fields) | 36 | 0 |
 | [Request slots](#request-slots) | 31 | 0 |
 | [Response slots](#response-slots) | 12 | 0 |
-| [CLI leaves](#cli-leaves) | 79 | 0 |
-| [CLI flags](#cli-flags) | 138 | 0 |
-| [MCP tools](#mcp-tools) | 28 | 0 |
+| [CLI leaves](#cli-leaves) | 82 | 0 |
+| [CLI flags](#cli-flags) | 139 | 0 |
+| [MCP tools](#mcp-tools) | 30 | 0 |
 | [MCP prompts](#mcp-prompts) | 14 | 0 |
 | [MCP resources](#mcp-resources) | 3 | 0 |
 | [Operators](#operators) | 218 | 0 |
@@ -3183,6 +3183,9 @@ Legend: `yes` documented; **gap** required and missing; blank optional and missi
 | `pulse skills show` | yes |  | yes |
 | `pulse synth from-profile` | yes | yes | yes |
 | `pulse synth from-schema` | yes | yes | yes |
+| `pulse templates get` | yes |  | yes |
+| `pulse templates list` | yes | yes | yes |
+| `pulse templates render` | yes |  | yes |
 | `pulse version` | yes |  | yes |
 | `pulse widen` | yes | yes | yes |
 
@@ -3312,6 +3315,7 @@ Legend: `yes` documented; **gap** required and missing; blank optional and missi
 | `--ttl` | yes |  | yes |
 | `--tz` | yes | yes | yes |
 | `--uncompressed` | yes | yes | yes |
+| `--vars` | yes | yes | yes |
 | `--vector` | yes | yes | yes |
 | `--vector-kind` | yes | yes | yes |
 | `--version` | yes |  | yes |
@@ -3361,6 +3365,8 @@ Legend: `yes` documented; **gap** required and missing; blank optional and missi
 | `pulse_sample` | yes | yes |
 | `pulse_skills_get` | yes | yes |
 | `pulse_skills_list` | yes | yes |
+| `pulse_template_render` | yes | yes |
+| `pulse_templates` | yes | yes |
 
 ## MCP prompts
 
@@ -4112,13 +4118,13 @@ Legend: `yes` documented; **gap** required and missing; blank optional and missi
 | `PULSE_TEMPLATE_EACH_LIMIT` | yes |  |
 | `PULSE_TEMPLATE_EXPR_SPLICE` | yes | yes |
 | `PULSE_TEMPLATE_INVALID` | yes | yes |
-| `PULSE_TEMPLATE_NOT_FOUND` | yes |  |
+| `PULSE_TEMPLATE_NOT_FOUND` | yes | yes |
 | `PULSE_TEMPLATE_RENDER_INVALID` | yes |  |
 | `PULSE_TEMPLATE_TARGET_MISMATCH` | yes |  |
 | `PULSE_TEMPLATE_TARGET_UNKNOWN` | yes |  |
 | `PULSE_TEMPLATE_UNRESOLVED` | yes |  |
 | `PULSE_TEMPLATE_VAR_ENUM` | yes |  |
-| `PULSE_TEMPLATE_VAR_MISSING` | yes |  |
+| `PULSE_TEMPLATE_VAR_MISSING` | yes | yes |
 | `PULSE_TEMPLATE_VAR_TYPE` | yes |  |
 | `PULSE_TEMPLATE_VAR_UNKNOWN` | yes |  |
 | `PULSE_TEST_BALANCED_DESIGN_REQUIRED` | yes | yes |
@@ -4192,4 +4198,4 @@ Legend: `yes` documented; **gap** required and missing; blank optional and missi
 | `PULSE_MCP_NO_COHORT_SCAN` | yes | yes | yes |
 | `PULSE_POPULATIONS_DIR` | yes | yes |  |
 | `PULSE_RANGE_TABLES_DIR` | yes | yes |  |
-| `PULSE_TEMPLATES_DIR` | yes | yes |  |
+| `PULSE_TEMPLATES_DIR` | yes | yes | yes |

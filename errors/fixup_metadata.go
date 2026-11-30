@@ -4416,7 +4416,7 @@ var codeMetadata = map[Code]Metadata{
 		Fixups: []Fixup{
 			{
 				Action: FixupReplaceField,
-				Hint:   "List the registered template names (Pulse.ListTemplates) and re-issue the render with one of them; if the template is meant to come from disk, confirm the file sits in the configured template directory with a .json extension and that the directory is actually being loaded.",
+				Hint:   "List the registered template names (Pulse.ListTemplates, the pulse_templates MCP tool or `pulse templates list`) and re-issue the render with one of them; if the template is meant to come from disk, confirm the file sits in the configured template directory with a .json extension and that the directory is actually being loaded.",
 			},
 		},
 	},

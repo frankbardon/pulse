@@ -332,6 +332,33 @@
         }
       },
       {
+        "name": "templates list",
+        "description": "List the request templates under the configured template directories: name, target, variable names, source file, shadowed copies, broken files",
+        "annotations": {
+          "streamable": false,
+          "deterministic": true,
+          "expensive": false
+        }
+      },
+      {
+        "name": "templates get",
+        "description": "Print one request template's declaration: target, variables with their types, defaults and enum values, and the body",
+        "annotations": {
+          "streamable": false,
+          "deterministic": true,
+          "expensive": false
+        }
+      },
+      {
+        "name": "templates render",
+        "description": "Render a request template with variable values into request JSON, strictly decoded against its target (never run, no cohort opened)",
+        "annotations": {
+          "streamable": false,
+          "deterministic": true,
+          "expensive": false
+        }
+      },
+      {
         "name": "examples data",
         "description": "Write the cohorts the built-in examples and the Analysis Guide read into a directory, from CSVs and schemas embedded in the binary (refuses existing fixture files unless --overwrite)",
         "annotations": {
@@ -13184,6 +13211,14 @@
       {
         "name": "pulse_skills_list",
         "description": "CALL TO DISCOVER WHICH SKILLS EXIST BEFORE AUTHORING AN UNFAMILIAR REQUEST. List the embedded skill pack: topical guides (request design, statistical testing, regression, compose, crosstab, cohort schema, SPSS, synthetic data, ...) and one atomic skill per operator (`op-*`), tool (`tool-*`) and field type (`type-*`). Each entry is {name, description, applies_to}. Unscoped, the list is very large (over 100 KB: an entry per operator, tool and field type), so pass `intent` (an intent-taxonomy ID; the `intents` skill lists every ID with its example questions) to list only that intent's skills, ranked: the intents skill, design skills covering its operators, then their atomic skills basic to advanced; an unknown one is PULSE_RECOMMEND_INTENT_UNKNOWN, whose details.valid lists every ID. Fetch a skill's markdown body via pulse_skills_get."
+      },
+      {
+        "name": "pulse_template_render",
+        "description": "CALL TO TURN A STORED REQUEST TEMPLATE PLUS VARIABLE VALUES INTO REQUEST JSON. Args: `name` (from pulse_templates) and `vars`, an object of variable values keyed by variable name (omit a variable to use its default; an undeclared key is PULSE_TEMPLATE_VAR_UNKNOWN). Returns {name, target, rendered}: `rendered` is the substituted request JSON, strictly decoded against `target`'s request shape. NOTHING RUNS and no cohort is opened — render checks shape only, so validate `rendered` with pulse_predict (a composed, chain or facet target goes under that root key; sample has no predict), then execute it with the tool for that target. Failures are the PULSE_TEMPLATE_* codes (missing, unknown or mistyped variables, an unresolved marker, a body that does not decode); pulse_errors_lookup explains each."
+      },
+      {
+        "name": "pulse_templates",
+        "description": "CALL TO FIND A STORED REQUEST TEMPLATE AND THE VARIABLES IT TAKES. A request template is a parameterised request this deployment keeps ready: you supply variable values, pulse_template_render fills them in. Without `name`, lists every template in name order: `templates` [{name, description, target, variables (names, author order), shadow_count (same-named templates a higher-precedence directory overrides), broken + error (the file stopped parsing; a broken entry with no target never parsed and cannot be fetched)}]; an empty list (never an error) when none are configured. With `name`, returns `template` {name, description, target, variables}: each variable's full declaration — type (string, number, integer, boolean, field, enum, list, date, period), required, default, enum values, list item type, description. `target` names the request root the template renders (request, composed, chain, facet or sample). No host path is ever returned: names are directory-relative, and an error's file is named as `\u003cname\u003e.json`."
       }
     ],
     "cohort_types": [
@@ -16019,6 +16054,14 @@
       {
         "name": "tool-skills-list",
         "description": "List the skill pack — domain guides and atomic operator/type/tool refs, deployment-added skills included."
+      },
+      {
+        "name": "tool-template-render",
+        "description": "Render a stored request template with variable values into request JSON, strictly decoded against its target — never run."
+      },
+      {
+        "name": "tool-templates",
+        "description": "List the stored request templates, or get one template's variable declarations — the form a render call fills."
       },
       {
         "name": "type-categorical-u16",
@@ -22259,4 +22302,4 @@
   "errors": [],
   "warnings": []
 }
-// golden-hash: 34a65d3f31d8f95ddad3431313b7f560a8f6ab78309c9d9a33797e88fb22beb9
+// golden-hash: b8664604f714c29016e136a8d473fd649e5f7949b27d22da056e57eb4cc0cafa
