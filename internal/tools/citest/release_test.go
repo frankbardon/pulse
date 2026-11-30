@@ -132,10 +132,15 @@ func (j wfJob) body() string { return strings.Join(j.lines, "\n") }
 
 var writeContentsRe = regexp.MustCompile(`(?m)^      contents:\s*write\s*$`)
 
+// writeScopeRe is any job-level permission granted `write` (contents,
+// id-token, attestations, packages, ...).
+var writeScopeRe = regexp.MustCompile(`(?m)^      ([a-z-]+):\s*write\s*$`)
+
 // releaseVulncheckProblems: the vulncheck job exists, runs `make vulncheck`
 // (the single-sourced pin, both GOOS) with nothing that can skip or
 // soften it, and starts independently of verify (so reuse never decides
-// it); every job with `contents: write` (the publish) needs it, and every
+// it); every job with a write scope (the publish, the attestations, the
+// image push) needs it, and every
 // job that needs it and replaces the implicit success() with its own
 // `if:` checks its result.
 func releaseVulncheckProblems(src string) []string {
@@ -163,9 +168,9 @@ func releaseVulncheckProblems(src string) []string {
 		needsVC := slices.Contains(j.needs(), "vulncheck")
 		if writeContentsRe.MatchString(j.body()) {
 			publishers++
-			if !needsVC {
-				probs = append(probs, releaseWorkflow+": "+j.name+" can write contents (publishes) but does not need vulncheck")
-			}
+		}
+		if m := writeScopeRe.FindStringSubmatch(j.body()); m != nil && !needsVC {
+			probs = append(probs, releaseWorkflow+": "+j.name+" can write "+m[1]+" but does not need vulncheck")
 		}
 		if cond, ok := j.key("if"); ok && needsVC && !strings.Contains(cond, "needs.vulncheck.result == 'success'") {
 			probs = append(probs, releaseWorkflow+": "+j.name+" needs vulncheck but its `if:` does not require `needs.vulncheck.result == 'success'`, so a finding would not block it")
@@ -227,7 +232,8 @@ func TestReleaseVulncheckProblems_Fixture(t *testing.T) {
 		"no job":           {"  vulncheck:\n", "  vulnscan:\n", "no `vulncheck` job"},
 		"dist ignores":     {"!cancelled() && needs.vulncheck.result == 'success' && (", "!cancelled() && (", "dist needs vulncheck but its `if:`"},
 		"release ignores":  {"needs.dist.result == 'success' && needs.vulncheck.result == 'success' }}", "needs.dist.result == 'success' }}", "release needs vulncheck but its `if:`"},
-		"publish unneeded": {"      - dist\n      - vulncheck\n    if: ${{ !cancelled() && needs.dist.result == 'success' && needs.vulncheck.result == 'success' }}", "      - dist\n    if: ${{ !cancelled() && needs.dist.result == 'success' }}", "release can write contents (publishes) but does not need vulncheck"},
+		"publish unneeded": {"      - dist\n      - vulncheck\n    if: ${{ !cancelled() && needs.dist.result == 'success' && needs.vulncheck.result == 'success' }}", "      - dist\n    if: ${{ !cancelled() && needs.dist.result == 'success' }}", "release can write contents but does not need vulncheck"},
+		"attest unneeded":  {"  release:\n", "  sign:\n    needs: dist\n    permissions:\n      id-token: write\n    steps:\n      - uses: actions/attest@v4\n  release:\n", "sign can write id-token but does not need vulncheck"},
 		"no publisher":     {"      contents: write\n", "      contents: read\n", "no job with `contents: write`"},
 	} {
 		src := strings.Replace(releaseFixture, c.old, c.new, 1)

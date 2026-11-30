@@ -8,7 +8,7 @@ LLM-native by design: every command supports `--json`, every operator declares i
 
 ## Installation
 
-Download the archive for your platform from [GitHub Releases](https://github.com/frankbardon/pulse/releases): `pulse_<version>_<os>_<arch>.tar.gz` (Linux, macOS) or `pulse_<version>_windows_<arch>.zip`, for `amd64` and `arm64`, with `checksums.txt` beside them. Or, with Go 1.26.1+:
+Download the archive for your platform from [GitHub Releases](https://github.com/frankbardon/pulse/releases): `pulse_<version>_<os>_<arch>.tar.gz` (Linux, macOS) or `pulse_<version>_windows_<arch>.zip`, for `amd64` and `arm64`, with `checksums.txt` and an SPDX SBOM per archive (`<archive>.spdx.json`) beside them; [verify their provenance](https://frankbardon.github.io/pulse/getting-started/installation.html#verify-a-downloads-provenance) with `gh attestation verify`. Or, with Go 1.26.1+:
 
 ```bash
 go install github.com/frankbardon/pulse/cmd/pulse@latest
@@ -432,7 +432,7 @@ make vulncheck  # pinned govulncheck over ./..., GOOS=linux then GOOS=windows (n
 make docs     # Regenerate the Analysis Guide (docs/src/guide) and build mdBook
 make doc-checks  # fast documentation checks (links, snippets, CLI flags page, removed names, coverage matrix); CI's docs job
 make linkcheck-external  # HEAD-check every http(s) link in the docs (network, manual only)
-make dist     # 6-platform release archives (binary + completions/) + checksums.txt in ./dist (VERSION=v1.2.3)
+make dist     # 6-platform release archives (binary + completions/) + checksums.txt in ./dist (VERSION=v1.2.3); DIST_FLAGS=--sbom-only then adds one SPDX SBOM per archive (needs syft)
 make sites ARGS="op MAT_PCA"  # change-site checklist (op / new-op / slot) for contributors
 make clean    # Remove artifacts
 ```

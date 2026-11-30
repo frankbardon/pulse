@@ -33,6 +33,9 @@ clean:
 # DIST_FLAGS (empty by default) passes options through: release.yml builds
 # one platform per job with `DIST_FLAGS="--target linux/amd64
 # --no-checksums"`, then writes checksums.txt once over all six.
+# `make dist DIST_FLAGS=--sbom-only` (after a build, same VERSION) adds
+# one SPDX JSON SBOM per archive with syft (SYFT, default on PATH), as
+# release-build.yml does at its pinned syft version.
 DIST_FLAGS ?=
 dist:
 	LDFLAGS="$(LDFLAGS)" GO="$(GO)" ./scripts/release-dist.sh $(DIST_FLAGS) "$(VERSION)" "$(DIST_DIR)"

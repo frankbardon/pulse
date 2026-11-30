@@ -60,8 +60,9 @@ jobs:
   # not verify reuses a CI run: a CI run's scan is only as current as the
   # vulnerability database on the day it ran, so reuse must never satisfy
   # it. It therefore has no `needs:` and no `if:` (it starts beside
-  # verify), and dist and release both need it to have SUCCEEDED, so a
-  # reachable finding blocks the publish. `make vulncheck` scans
+  # verify), and dist, attest and release (and every other job with a
+  # write scope) need it to have SUCCEEDED, so a reachable finding blocks
+  # the publish. `make vulncheck` scans
   # GOOS=linux then GOOS=windows at the Makefile's GOVULNCHECK_VERSION,
   # the one pin ci.yml's vulncheck job uses too.
   # TestRepoReleaseVulncheck_Gated (internal/tools/citest) pins all this.
@@ -86,58 +87,94 @@ jobs:
           go version
           make vulncheck
 
-  # One job per platform, in parallel: each builds its archive with the
-  # same script `make dist` runs (DIST_FLAGS picks the target and skips
-  # the checksums) and uploads it as an artifact. The `if:` replaces the
-  # implicit success() check (so a skipped ci job does not skip dist),
-  # which is why it must test vulncheck's result itself.
+  # The release assets come from release-build.yml, the build path the
+  # snapshot (release-snapshot.yml) runs too: the six archives (one
+  # `make dist` job per platform), then checksums.txt and one SPDX JSON
+  # SBOM per archive, all as workflow artifacts, read-only. The `if:`
+  # replaces the implicit success() check (so a skipped ci job does not
+  # skip dist), which is why it must test vulncheck's result itself.
   dist:
     needs: [verify, ci, vulncheck]
     if: ${{ !cancelled() && needs.vulncheck.result == 'success' && (needs.verify.outputs.found == 'true' || needs.ci.result == 'success') }}
+    permissions:
+      contents: read
+    uses: ./.github/workflows/release-build.yml
+    with:
+      version: ${{ github.ref_name }}
+
+  # attest signs build provenance over the six archives and checksums.txt,
+  # and one SBOM attestation per archive (its SPDX JSON as predicate).
+  # It is the only job with an OIDC token (id-token, attestations); it
+  # never writes contents. release needs it to have SUCCEEDED, so a
+  # failed attestation blocks the publish. Verify an asset with
+  # `gh attestation verify <file> --repo frankbardon/pulse`.
+  # TestRepoReleaseAttest_Gated (internal/tools/citest) pins all this.
+  attest:
+    needs: [dist, vulncheck]
+    if: ${{ !cancelled() && needs.dist.result == 'success' && needs.vulncheck.result == 'success' }}
     runs-on: ubuntu-latest
     permissions:
       contents: read
-    strategy:
-      matrix:
-        target:
-          - linux/amd64
-          - linux/arm64
-          - darwin/amd64
-          - darwin/arm64
-          - windows/amd64
-          - windows/arm64
+      id-token: write
+      attestations: write
+    env:
+      ASSETS: dist/pulse_${{ github.ref_name }}
     steps:
-      # The version comes from the tag through ldflags, so no history is
-      # needed here.
-      - uses: actions/checkout@v7
-
-      - name: Set up Go
-        uses: actions/setup-go@v7
+      - uses: actions/download-artifact@v8
         with:
-          go-version: "1.26"
+          name: release-assets
+          path: dist
 
-      - name: Build the release archive
-        env:
-          TAG: ${{ github.ref_name }}
-          TARGET: ${{ matrix.target }}
-        run: |
-          make dist VERSION="$TAG" DIST_FLAGS="--target $TARGET --no-checksums"
-          echo "ARTIFACT=dist-${TARGET%/*}-${TARGET#*/}" >> "$GITHUB_ENV"
-
-      - uses: actions/upload-artifact@v7
+      - name: Attest build provenance (archives and checksums.txt)
+        uses: actions/attest-build-provenance@v4
         with:
-          name: ${{ env.ARTIFACT }}
-          path: dist/*
-          if-no-files-found: error
-          retention-days: 1
+          subject-path: |
+            dist/pulse_*.tar.gz
+            dist/pulse_*.zip
+            dist/checksums.txt
 
-  # Gathers the six archives, writes checksums.txt over all of them (the
-  # script refuses a missing archive) and publishes: the asset set is the
-  # one `make dist` builds locally. It needs vulncheck directly too, so
-  # the publish never hangs on dist's condition alone.
+      - name: Attest SBOM (linux/amd64)
+        uses: actions/attest@v4
+        with:
+          subject-path: ${{ env.ASSETS }}_linux_amd64.tar.gz
+          sbom-path: ${{ env.ASSETS }}_linux_amd64.tar.gz.spdx.json
+
+      - name: Attest SBOM (linux/arm64)
+        uses: actions/attest@v4
+        with:
+          subject-path: ${{ env.ASSETS }}_linux_arm64.tar.gz
+          sbom-path: ${{ env.ASSETS }}_linux_arm64.tar.gz.spdx.json
+
+      - name: Attest SBOM (darwin/amd64)
+        uses: actions/attest@v4
+        with:
+          subject-path: ${{ env.ASSETS }}_darwin_amd64.tar.gz
+          sbom-path: ${{ env.ASSETS }}_darwin_amd64.tar.gz.spdx.json
+
+      - name: Attest SBOM (darwin/arm64)
+        uses: actions/attest@v4
+        with:
+          subject-path: ${{ env.ASSETS }}_darwin_arm64.tar.gz
+          sbom-path: ${{ env.ASSETS }}_darwin_arm64.tar.gz.spdx.json
+
+      - name: Attest SBOM (windows/amd64)
+        uses: actions/attest@v4
+        with:
+          subject-path: ${{ env.ASSETS }}_windows_amd64.zip
+          sbom-path: ${{ env.ASSETS }}_windows_amd64.zip.spdx.json
+
+      - name: Attest SBOM (windows/arm64)
+        uses: actions/attest@v4
+        with:
+          subject-path: ${{ env.ASSETS }}_windows_arm64.zip
+          sbom-path: ${{ env.ASSETS }}_windows_arm64.zip.spdx.json
+
+  # Publishes the attested asset set (archives, checksums.txt, SBOMs)
+  # exactly as release-build.yml assembled it. It needs vulncheck
+  # directly too, so the publish never hangs on attest's condition alone.
   release:
-    needs: [dist, vulncheck]
-    if: ${{ !cancelled() && needs.dist.result == 'success' && needs.vulncheck.result == 'success' }}
+    needs: [attest, vulncheck]
+    if: ${{ !cancelled() && needs.attest.result == 'success' && needs.vulncheck.result == 'success' }}
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -146,14 +183,8 @@ jobs:
 
       - uses: actions/download-artifact@v8
         with:
-          pattern: dist-*
+          name: release-assets
           path: dist
-          merge-multiple: true
-
-      - name: Write checksums
-        env:
-          TAG: ${{ github.ref_name }}
-        run: ./scripts/release-dist.sh --checksums-only "$TAG" dist
 
       - name: Publish to GitHub Release
         env:

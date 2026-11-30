@@ -381,15 +381,54 @@ go: exit 0 reuses, exit 1 runs CI. Reuse covers only the test suite.
 The release's own `vulncheck` job always rescans the tagged tree, and
 the publish waits for it (see [Vulnerability scan](#vulnerability-scan)).
 
-The archives build in parallel, one `dist` job per platform (`make dist
-DIST_FLAGS="--target <os>/<arch> --no-checksums"`). Each `dist` job
-also waits for the release's `vulncheck` job to pass. The `release` job
-then gathers the archives, writes `checksums.txt` with
-`scripts/release-dist.sh --checksums-only`, and publishes. The asset set
-is the one a local `make dist VERSION=<tag>` builds. A tag containing
-`-` is published as a pre-release, and a release never takes Latest.
-The `apidiff` job is skipped under a release's `workflow_call`, since
-the tagged tree is the release itself.
+The release's `dist` job waits for its `vulncheck` job to pass, then
+calls `release-build.yml`, the one build path for release assets. The
+archives build in parallel there, one job per platform (`make dist
+DIST_FLAGS="--target <os>/<arch> --no-checksums"`, uploaded as
+`dist-<os>-<arch>`). Its `assemble` job gathers them, writes
+`checksums.txt` (`scripts/release-dist.sh --checksums-only`) and one
+SPDX JSON SBOM per archive (`--sbom-only`, `<archive>.spdx.json`, by
+syft at the version `release-build.yml` pins), and uploads the set as
+`release-assets`. Every permission in `release-build.yml` is read.
+
+The `attest` job is the only one with an OIDC token (`id-token: write`,
+`attestations: write`, never `contents: write`). It signs a
+build-provenance attestation over the six archives and `checksums.txt`
+(`actions/attest-build-provenance`) and one SBOM attestation per
+archive (`actions/attest` with the archive's `.spdx.json`). The
+`release` job (`contents: write`) needs `attest` to have succeeded, so
+a failed attestation blocks the publish; it uploads `release-assets` as
+assembled. The archives and `checksums.txt` are the ones a local `make
+dist VERSION=<tag>` builds; `make dist DIST_FLAGS=--sbom-only
+VERSION=<tag>` adds the SBOMs when `syft` is on `PATH` (or `SYFT` names
+it). A tag containing `-` is published as a pre-release, and a release
+never takes Latest. The `apidiff` job is skipped under a release's
+`workflow_call`, since the tagged tree is the release itself.
+`TestRepoReleaseAttest_Gated` and `TestRepoReleaseSBOM_Pinned`
+(`internal/tools/citest`) pin the attestations, their scopes and the
+syft pin.
+
+### Release snapshot
+
+`release-snapshot.yml` is a dry run of the release, dispatched by hand
+on a branch (it refuses a tag ref):
+
+```bash
+gh workflow run release-snapshot.yml --ref <branch>
+```
+
+It calls `release-build.yml`, the tag's own build path, under the
+version `v0.0.0-snapshot.<12-char sha>`, and leaves the six archives,
+`checksums.txt` and the SBOMs as the `release-assets` workflow artifact
+for seven days (`gh run download <run-id> -n release-assets`). It
+cannot publish: every permission in it and in `release-build.yml` is
+read, so the token can neither create nor upload to a release, and with
+no `id-token` it cannot attest. Attestations are therefore proved only
+by a real tag. `TestRepoReleaseSnapshot_CannotPublish`
+(`internal/tools/citest`) holds both workflows to dispatch / call
+triggers only, no write scope and no publish, attest or push verb, and
+checks that `release.yml` builds through the same workflow. It is not a
+branch-protection check and runs only on dispatch.
 
 ### Warm build cache
 
@@ -475,12 +514,13 @@ no `if:`, so it starts beside `verify` on every tag. CI reuse (below,
 [When CI runs](#when-ci-runs)) never satisfies it: a reused CI run's
 scan is only as current as the vulnerability database was on the day
 it ran, and a vulnerability published since then must still stop the
-release. Both `dist` and `release` need the job and require
+release. `dist`, `attest` and `release` need the job and require
 `needs.vulncheck.result == 'success'` in their `if:`, so a reachable
 finding (or a scan that cannot run) blocks the publish.
 `TestRepoReleaseVulncheck_Gated` (`internal/tools/citest`) checks that
 shape: no `if:`, `needs:` or `continue-on-error` on the job, `make
-vulncheck` as its command, every `contents: write` job needing it, and
+vulncheck` as its command, every job with a write scope (`contents`,
+`id-token`, `attestations`, `packages`) needing it, and
 `scripts/release-ci-reuse.sh` never mentioning it. To unblock a tag,
 fix the finding on `main` and tag the fixed commit. Do not edit the
 gate.

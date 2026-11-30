@@ -27,6 +27,21 @@ Security issues in the following areas are in scope:
 - **CLI** — Flag parsing, input handling, JSON output
 - **MCP server** — Tool, resource and prompt handlers (`pulse mcp`, `mcpserve`, `mcp/gosdk`), including path resolution under the data directory
 
+## Verifying a Release
+
+From `v1.0.0-rc.1` on, every release carries, beside each archive, an SPDX JSON SBOM (`<archive>.spdx.json`) listing the Go modules compiled into the binary, plus GitHub artifact attestations signed by the release workflow (keyless, through GitHub's OIDC token and Sigstore):
+
+- **Build provenance** over every archive and `checksums.txt`: the file was built by `.github/workflows/release.yml` in this repository from the tagged commit.
+- **SBOM attestation** binding each archive to its SBOM.
+
+Verify a download with the GitHub CLI before you run it:
+
+```bash
+gh attestation verify pulse_<version>_linux_amd64.tar.gz --repo frankbardon/pulse
+```
+
+A failed attestation blocks the release, so an asset without one was not published by this repository. Steps: [Installation](https://frankbardon.github.io/pulse/getting-started/installation.html#verify-a-downloads-provenance).
+
 ## Known Considerations
 
 - **File paths**: All filesystem access is funneled through the `afero.Fs` abstraction. Direct `os.Open`/`os.ReadFile` is forbidden in library code.

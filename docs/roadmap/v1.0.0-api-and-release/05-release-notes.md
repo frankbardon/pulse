@@ -597,6 +597,18 @@ TODO numbers are roadmap items, not GitHub issues.
 - **Example search** widens plain words through a synonym tier
   (TODO-803).
 
+### Release assets
+
+- **SBOMs and build-provenance attestations** (TODO-681). Each release
+  archive now has an SPDX JSON SBOM beside it
+  (`pulse_<version>_<os>_<arch>.tar.gz.spdx.json`, `.zip.spdx.json` on
+  Windows) listing the Go modules in the binary. The release workflow
+  signs a GitHub build-provenance attestation over every archive and
+  `checksums.txt`, and an SBOM attestation per archive; check a
+  download with `gh attestation verify <file> --repo frankbardon/pulse`.
+  A failed attestation blocks the release. `checksums.txt` still
+  covers the archives only.
+
 ## Every migration section
 
 This table lists every section of the

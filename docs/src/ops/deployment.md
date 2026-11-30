@@ -82,6 +82,20 @@ from your own binary is [Serving MCP](../library/mcp-serving.md).
   `dedup`, `widen`, `shard`, `index`, `synth`), and every rewrite is
   atomic.
 
+## Supply chain
+
+Install from a [GitHub Release](../getting-started/installation.md#download-a-release)
+and check the download before it reaches a host. `checksums.txt`
+proves it arrived intact; `gh attestation verify <archive> --repo
+frankbardon/pulse` proves the release workflow built it from the
+tagged commit ([Verify a download's provenance](../getting-started/installation.md#verify-a-downloads-provenance)).
+A deployment pipeline can run that command as a gate. Each archive's
+SPDX JSON SBOM (`<archive>.spdx.json`) lists the Go modules compiled
+into the binary, for a vulnerability scanner or a license audit. SBOMs
+and attestations start with `v1.0.0-rc.1`. A `go install` build has
+neither: it is built on your machine from the module proxy, which
+checks module content against the Go checksum database instead.
+
 ## Upgrades
 
 Drop in the new binary and restart the MCP process (or the client that

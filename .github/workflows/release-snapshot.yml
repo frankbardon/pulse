@@ -1,0 +1,49 @@
+name: Release snapshot
+
+# A dry run of the release, dispatched by hand on a branch:
+#
+#   gh workflow run release-snapshot.yml --ref <branch>
+#
+# It runs the tag's build path (release-build.yml) under a snapshot
+# version, v0.0.0-snapshot.<12-char sha>, and leaves the six archives,
+# checksums.txt and the SBOMs as workflow artifacts (release-assets) for
+# a week. It cannot publish: every permission is read, so the token can
+# neither create a release nor upload to one, and with no id-token it
+# cannot attest. The guard step refuses a tag ref, which is release.yml's
+# job. TestRepoReleaseSnapshot_CannotPublish (internal/tools/citest)
+# pins this shape.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency: release-snapshot-${{ github.ref }}
+
+jobs:
+  version:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+    steps:
+      - name: Refuse a tag ref (a tag is release.yml's)
+        run: |
+          if [ "$GITHUB_REF_TYPE" = tag ]; then
+            echo "release-snapshot: $GITHUB_REF is a tag; a snapshot runs on a branch" >&2
+            exit 1
+          fi
+
+      - name: Snapshot version
+        id: version
+        run: echo "version=v0.0.0-snapshot.${GITHUB_SHA::12}" >> "$GITHUB_OUTPUT"
+
+  build:
+    needs: version
+    permissions:
+      contents: read
+    uses: ./.github/workflows/release-build.yml
+    with:
+      version: ${{ needs.version.outputs.version }}
+      retention-days: 7
