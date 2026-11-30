@@ -342,6 +342,26 @@ func TestExplainFacetResult_PerField(t *testing.T) {
 	if !hasCaveat(bare, "The facet request is absent") {
 		t.Errorf("no unattached caveat: %v", bare.Caveats)
 	}
+	// A set field reads its members and empty selections apart from
+	// nulls; a datetime spells its range by its ISO bounds.
+	kinds := &types.FacetResult{Fields: map[string]*types.FacetField{
+		"tags": {Kind: "set", TypeName: "set_u8", NullCount: 1, Set: &types.FacetSet{
+			Members: []types.FacetValueCount{{Value: "y", Count: 5}}, EmptyCount: 2, DistinctCount: 3, TruncatedAt: 2}},
+		"at": {Kind: "numeric", TypeName: "datetime", Numeric: &types.FacetNumeric{Count: 2, Min: 0, Max: 3600,
+			MinISO: "1970-01-01T00:00:00Z", MaxISO: "1970-01-01T01:00:00Z", Mean: 1800}},
+	}}
+	kr := readResult(t, nil, descriptor.ExplainRequest{FacetResult: kinds, Detail: descriptor.ExplainFull}, descriptor.ExplainRootFacetResult)
+	tags, _ := findingAt(kr, "fields.tags")
+	if tags.Verdict != descriptor.VerdictDescriptive || *tags.Numbers["distinct_count"] != 3 || *tags.Numbers["empty_count"] != 2 ||
+		*tags.Numbers["top_count"] != 5 || *tags.Numbers["truncated_at"] != 2 || *tags.Numbers["null_count"] != 1 {
+		t.Errorf("set finding = %+v", tags)
+	}
+	for _, s := range []string{"Field `tags` (set_u8) has 3 distinct members; the most often selected is `y`, by 5 records; 2 records select none, and 1 record has no value.",
+		"leaves out 2", "Field `at` (datetime) has 2 values from 1970-01-01T00:00:00Z to 1970-01-01T01:00:00Z"} {
+		if !hasSentence(kr, s) {
+			t.Errorf("sentences lack %q: %v", s, kr.Sentences)
+		}
+	}
 	// An empty numeric field is not computable, its mean null.
 	empty := &types.FacetResult{Fields: map[string]*types.FacetField{"x": {Kind: "numeric", Numeric: &types.FacetNumeric{}}}}
 	f := readResult(t, nil, descriptor.ExplainRequest{FacetResult: empty}, descriptor.ExplainRootFacetResult).Findings[0]

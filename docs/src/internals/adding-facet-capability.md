@@ -26,6 +26,18 @@ implements `kindAccumulator`: `update(record, field)` runs per row during
 the facet pass, and `finalize(req)` returns the field's
 `*types.FacetField` plus an optional warning.
 
+A new field-type arm also widens the one field-type rule,
+`descx.FacetFieldTypeRefusal` (predict and the runtime both call it),
+and, for a numeric arm, the one numeric predicate
+`descx.FacetIsNumeric`. A new `FacetField.Kind` (as `"set"` was) is an
+additive wire value — say so where the kind is documented, since a
+client may switch on it — and needs three more decisions: its
+`FacetGroupBound` arm (the `MaxGroups` bound predict reports), the
+FACET-host overlay gate (`overlayhost.FacetHostSetRefusal` refuses a
+set host for every built-in kind on both sides; a new kind needs the
+same explicit refuse-or-handle call), and its `additive_fields`
+behaviour (the additive path builds the same accumulator).
+
 ## 3. Capability flag
 
 Add the capability flag in `internal/descriptor/capabilities_facet.go` so the

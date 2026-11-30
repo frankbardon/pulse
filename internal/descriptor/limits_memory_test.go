@@ -525,8 +525,9 @@ func TestFacetLimitRefusal(t *testing.T) {
 // TestFacetGroupBound: a rich facet counts each faceted field's
 // distinct values against MaxGroups separately, so the bound is the
 // largest per-field one — a categorical field's dictionary size, 2 for
-// packed_bool, clamped by a known record count — and a numeric field
-// mints none. FacetLimitFindings grades it possible, beside the certain
+// packed_bool, clamped by a known record count; a set field's
+// dictionary size, never clamped (one record holds many members) — and
+// a numeric field mints none. FacetLimitFindings grades it possible, beside the certain
 // memory estimate.
 func TestFacetGroupBound(t *testing.T) {
 	t.Parallel()
@@ -544,6 +545,8 @@ func TestFacetGroupBound(t *testing.T) {
 		{"packed_bool", &types.FacetRequest{Fields: []string{"flag", "num"}}, -1, 2, true},
 		{"clamped by records", &types.FacetRequest{Fields: []string{"cat"}}, 3, 3, true},
 		{"numeric mints none", &types.FacetRequest{Fields: []string{"num", "day"}}, -1, 0, false},
+		{"set members", &types.FacetRequest{Fields: []string{"flag", "tags"}}, -1, 3, true},
+		{"set not clamped by records", &types.FacetRequest{Fields: []string{"tags"}}, 1, 3, true},
 		{"unknown field", &types.FacetRequest{Fields: []string{"nope"}}, -1, 0, false},
 	}
 	for _, c := range cases {

@@ -1988,6 +1988,9 @@
         "numeric": {
           "$ref": "#/$defs/FacetNumeric"
         },
+        "set": {
+          "$ref": "#/$defs/FacetSet"
+        },
         "type_name": {
           "type": "string"
         }
@@ -2046,6 +2049,9 @@
             "null"
           ]
         },
+        "max_iso": {
+          "type": "string"
+        },
         "mean": {
           "type": [
             "number",
@@ -2057,6 +2063,9 @@
             "number",
             "null"
           ]
+        },
+        "min_iso": {
+          "type": "string"
         },
         "percentiles": {
           "additionalProperties": {
@@ -2283,6 +2292,35 @@
         "fields",
         "filtered_records",
         "total_records"
+      ],
+      "type": "object"
+    },
+    "FacetSet": {
+      "additionalProperties": false,
+      "properties": {
+        "distinct_count": {
+          "type": "integer"
+        },
+        "empty_count": {
+          "type": "integer"
+        },
+        "members": {
+          "items": {
+            "$ref": "#/$defs/FacetValueCount"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "truncated_at": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "distinct_count",
+        "empty_count",
+        "members"
       ],
       "type": "object"
     },
@@ -8715,4 +8753,4 @@
   ],
   "title": "Pulse payload contract"
 }
-// golden-hash: 6ca7bcfb9ef7d1fbbfb902a4f7c553d071e01de1ecf08b29846c539190e056ad
+// golden-hash: a3a20d744e3456769f63260f20df3f2ea2fc43424f594884a847dcea363e78c1

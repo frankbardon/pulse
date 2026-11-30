@@ -980,7 +980,7 @@ var codeMetadata = map[Code]Metadata{
 		},
 	},
 	PULSE_FACET_VALUES_TRUNCATED: {
-		Message: "Warning-class — a facet's discrete_top_k cut a discrete field's value list to its top-K values by count (ties by value), so the dropped values are absent from fields.<name>.discrete.values; truncated_at counts them. Details carry `field`, `discrete_top_k`, `distinct` (the field's distinct values) and `dropped`, plus `additive: true` on an additive_fields tally. The counts of the kept values are exact. Predict-facet raises the same code up front for a discrete_top_k under 5, with only `discrete_top_k` in details (it reads no record, so it cannot say which field will be cut).",
+		Message: "Warning-class — a facet's discrete_top_k cut a discrete field's value list to its top-K values by count (ties by value), so the dropped values are absent from fields.<name>.discrete.values (a set_* field's members from fields.<name>.set.members); truncated_at counts them. Details carry `field`, `discrete_top_k`, `distinct` (the field's distinct values) and `dropped`, plus `additive: true` on an additive_fields tally. The counts of the kept values are exact. Predict-facet raises the same code up front for a discrete_top_k under 5, with only `discrete_top_k` in details (it reads no record, so it cannot say which field will be cut).",
 		Fixups: []Fixup{
 			{
 				Action: FixupSetDefault,
@@ -3761,6 +3761,11 @@ var codeMetadata = map[Code]Metadata{
 				Path:     []string{"overlays", "*", "kind"},
 				Hint:     "When details.shapes is present the kind runs in a request's overlays but not over this host shape: details.shape is the host the request makes (matrix = a crosstab; series = groups + aggregations, no crosstab), details.shapes every shape the kind runs on. Pick a kind for this shape (a share or margin kind on a crosstab, a prior / baseline / total kind on a grouped request), or reshape the request. A series OVERLAY_FORMULA runs in compose overlays. In compose overlays a two-sample t / z vs-ref kind over a crosstab slot (details.slot) carries the same keys: compare grouped slots, or use its per-cell twin over the crosstab slots.",
 				Examples: []any{"matrix", "series"},
+			},
+			{
+				Action: FixupReplaceField,
+				Path:   []string{"overlays", "*", "params", "field"},
+				Hint:   "A FACET-host population kind (OVERLAY_INDEX_VS_POP / _ZSCORE_VS_POP / _CHISQ_VS_POP / _KS_VS_POP) refuses a set_* host field (details.type set_*): its member counts are multi-response — a record counts once per member it holds — not a distribution to compare with a population. Point params.field at a categorical or numeric faceted field, or facet the set field without the overlay.",
 			},
 			{
 				Action:   FixupReplaceOperator,

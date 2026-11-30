@@ -144,10 +144,13 @@ type FacetResult struct {
 	Overlays []OverlayLayer `json:"overlays,omitempty"`
 }
 
-// FacetField wraps either a discrete or numeric summary.
+// FacetField wraps a discrete, numeric or set summary.
 type FacetField struct {
-	// Kind is "discrete" | "numeric". An integer-coded field is
-	// "numeric" unless an augment label binding names it.
+	// Kind is "discrete" | "numeric" | "set". An integer-coded field is
+	// "numeric" unless an augment label binding names it; a datetime
+	// field is "numeric" over epoch seconds; a set_* field is "set".
+	// New Kind values may be added in a minor release: a client that
+	// switches on Kind must give an unknown value a default arm.
 	Kind string `json:"kind"`
 
 	// TypeName is the field's Pulse type as a string ("u8", "f64",
@@ -166,6 +169,35 @@ type FacetField struct {
 
 	// Numeric is non-nil when Kind == "numeric".
 	Numeric *FacetNumeric `json:"numeric,omitempty"`
+
+	// Set is non-nil when Kind == "set".
+	Set *FacetSet `json:"set,omitempty"`
+}
+
+// FacetSet summarises a set_* (multi-response) field: how many
+// filtered records hold each member. A record counts once for every
+// member its mask selects, so the member counts may sum past the
+// record count. A record whose mask selects nothing (an empty
+// selection) counts in EmptyCount, never in FacetField.NullCount — a
+// null cell is the field's absence, an empty mask a present "none".
+type FacetSet struct {
+	// Members is the per-member count list, each Value the member's
+	// dictionary label, sorted descending by count (ties ascending by
+	// value) — the FacetDiscrete.Values order. Only members some record
+	// holds are listed.
+	Members []FacetValueCount `json:"members"`
+
+	// EmptyCount is the number of filtered records whose mask selects
+	// no member.
+	EmptyCount int64 `json:"empty_count"`
+
+	// DistinctCount is the number of distinct members held by at least
+	// one record. May exceed len(Members) when DiscreteTopK was set.
+	DistinctCount int64 `json:"distinct_count"`
+
+	// TruncatedAt is the count of members dropped by DiscreteTopK
+	// truncation. Zero means no cap was applied.
+	TruncatedAt int `json:"truncated_at,omitempty"`
 }
 
 // FacetDiscrete summarises a categorical/boolean field.
@@ -191,10 +223,19 @@ type FacetValueCount struct {
 
 // FacetNumeric summarises a numeric field. Min, Max, Mean, StdDev, Sum,
 // and Count are always populated; Percentiles and Histogram are
-// populated when the request asked for them.
+// populated when the request asked for them. Over a datetime field
+// every figure is in epoch seconds and MinISO / MaxISO spell the two
+// bounds as RFC 3339 instants.
 type FacetNumeric struct {
-	Min         float64            `json:"min"`
-	Max         float64            `json:"max"`
+	Min float64 `json:"min"`
+	Max float64 `json:"max"`
+	// MinISO and MaxISO are set only for a datetime field holding at
+	// least one non-null value: Min and Max as RFC 3339 literals on the
+	// wall clock of the facet's zone with its numeric offset
+	// (2026-03-29T03:30:00+02:00), or the UTC `Z` form when that zone is
+	// UTC, UTC-equivalent or read per row. Each re-parses to its bound.
+	MinISO      string             `json:"min_iso,omitempty"`
+	MaxISO      string             `json:"max_iso,omitempty"`
 	Mean        float64            `json:"mean"`
 	StdDev      float64            `json:"stddev"`
 	Count       int64              `json:"count"`

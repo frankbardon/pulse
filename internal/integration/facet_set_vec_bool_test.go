@@ -76,30 +76,32 @@ func TestFacet_SetVectorPackedBool(t *testing.T) {
 	}
 }
 
-// TestFacetSchema_SetVectorDatetimeRefusedPredictParity (E4-S8):
-// FacetSchema refuses a set_*, vec_* or datetime field — faceted or
-// additive — before it reads a record, SERVICE_VALIDATION "facet does
-// not support field type <type>", and PredictFacet raises the same
-// code, message and details; predict had judged the request valid. A
-// supported field (categorical, packed_bool, number, date) passes both.
-func TestFacetSchema_SetVectorDatetimeRefusedPredictParity(t *testing.T) {
+// TestFacetSchema_FieldTypesPredictParity (E4-S8, v1-backlog E1-S3):
+// FacetSchema refuses a vec_* field — faceted or additive — before it
+// reads a record, SERVICE_VALIDATION "facet does not support field type
+// <type>", and PredictFacet raises the same code, message and details.
+// A set_* field (Kind "set") and a datetime field (Kind "numeric") pass
+// both, as every other supported field does.
+func TestFacetSchema_FieldTypesPredictParity(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
 	cases := []struct {
 		ft      encoding.FieldType
 		row     any
 		refused bool
+		kind    string
 	}{
-		{encoding.FieldTypeSetU8, []string{"x"}, true},
-		{encoding.FieldTypeSetU128, []string{"x"}, true},
-		{encoding.FieldTypeVecF32, []float32{1, 2}, true},
-		{encoding.FieldTypeVecF64, []float64{1, 2, 3}, true},
-		{encoding.FieldTypeDateTime, int64(5), true},
-		{encoding.FieldTypeCategoricalU8, "x", false},
-		{encoding.FieldTypePackedBool, true, false},
-		{encoding.FieldTypeF64, 1.5, false},
-		{encoding.FieldTypeDate, int32(3), false},
-		{encoding.FieldTypeDecimal128, encoding.NewDecimal128FromInt(150), false},
+		{encoding.FieldTypeSetU8, []string{"x"}, false, "set"},
+		{encoding.FieldTypeSetU128, []string{"x"}, false, "set"},
+		{encoding.FieldTypeSetU256, []string{"x"}, false, "set"},
+		{encoding.FieldTypeVecF32, []float32{1, 2}, true, ""},
+		{encoding.FieldTypeVecF64, []float64{1, 2, 3}, true, ""},
+		{encoding.FieldTypeDateTime, int64(5), false, "numeric"},
+		{encoding.FieldTypeCategoricalU8, "x", false, "discrete"},
+		{encoding.FieldTypePackedBool, true, false, "discrete"},
+		{encoding.FieldTypeF64, 1.5, false, "numeric"},
+		{encoding.FieldTypeDate, int32(3), false, "numeric"},
+		{encoding.FieldTypeDecimal128, encoding.NewDecimal128FromInt(150), false, "numeric"},
 	}
 	for _, c := range cases {
 		p := twoFieldCohort(t, c.ft, c.row)
@@ -109,7 +111,7 @@ func TestFacetSchema_SetVectorDatetimeRefusedPredictParity(t *testing.T) {
 				// The categorical k faceted, the typed f additive.
 				req.Fields, req.AdditiveFields = []string{"k"}, []string{"f"}
 			}
-			_, runErr := p.FacetSchema(ctx, req)
+			res, runErr := p.FacetSchema(ctx, req)
 			env, err := p.PredictFacet(ctx, req)
 			if err != nil {
 				t.Fatal(err)
@@ -117,6 +119,14 @@ func TestFacetSchema_SetVectorDatetimeRefusedPredictParity(t *testing.T) {
 			if !c.refused {
 				if runErr != nil || len(env.Errors) != 0 {
 					t.Errorf("%s %s: run %v, predict errors %v; want both to pass", c.ft, slot, runErr, env.Errors)
+					continue
+				}
+				got := res.Fields["f"]
+				if slot == "additive_fields" {
+					got = res.Additive["f"]
+				}
+				if got == nil || got.Kind != c.kind {
+					t.Errorf("%s %s: entry %+v, want kind %q", c.ft, slot, got, c.kind)
 				}
 				continue
 			}

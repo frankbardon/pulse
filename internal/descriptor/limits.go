@@ -873,7 +873,9 @@ func FacetLimitFindings(req *types.FacetRequest, schema *encoding.Schema, l limi
 // field (Fields and AdditiveFields) separately, so the bound is the
 // largest per-field one: a categorical field's dictionary size, two
 // for packed_bool, a labelled integer-coded field's code range
-// (FacetCodedField), clamped by records when known (>= 0). A numeric
+// (FacetCodedField), clamped by records when known (>= 0), and a set_*
+// field's dictionary size — its distinct members — never clamped by
+// records (one record can hold every member). A numeric
 // field mints no group (its accumulator is a summary), and an unknown
 // field is refused elsewhere; false when no faceted field counts.
 func FacetGroupBound(req *types.FacetRequest, schema *encoding.Schema, records int64) (int64, bool) {
@@ -889,6 +891,13 @@ func FacetGroupBound(req *types.FacetRequest, schema *encoding.Schema, records i
 		}
 		var n int64
 		switch {
+		case f.Type.IsSet() && f.Dictionary != nil:
+			// One member per dictionary entry; a record holds many, so
+			// the record count does not bound them.
+			if n = int64(f.Dictionary.Count()); !found || n > bound {
+				bound, found = n, true
+			}
+			continue
 		case f.Type.IsCategorical() && f.Dictionary != nil:
 			n = int64(f.Dictionary.Count())
 		case f.Type == encoding.FieldTypePackedBool:

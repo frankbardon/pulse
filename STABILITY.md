@@ -59,7 +59,9 @@ because the type signatures alone do not show them.
 - **Closed enums a host reads but never writes may gain values** in a
   minor release (an additive change). A host must tolerate an
   `observe.OperationKind` it does not know, rather than treat it as an
-  error.
+  error. The same holds for `types.FacetField.Kind` (`"discrete"`,
+  `"numeric"`, `"set"` today): a client that switches on it gives an
+  unknown value a default arm.
 - **`pulse.ParseMemoryLimit` is the CLI's `--memory-limit` grammar.**
   The flag calls it, so the two never diverge: a byte size as
   `GOMEMLIMIT` spells it (`B`, `KiB`, `MiB`, `GiB`, `TiB`) or `N%` of

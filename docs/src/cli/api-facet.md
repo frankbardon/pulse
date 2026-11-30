@@ -80,11 +80,21 @@ west
 For columns with very high cardinality on the non-categorical path,
 expect memory proportional to distinct value count.
 
-Rich mode refuses a `set_*`, `vec_*` or `datetime` field, faceted or
-additive, with `SERVICE_VALIDATION` (`facet does not support field
-type <type>`, details `{field, type}`); predict raises the same
-refusal. Simple mode lists a `set_*` field's dictionary (no record
-scan) and refuses a `vec_*` field the same way.
+Rich mode summarises a `set_*` field as `kind: "set"`:
+`set.members` counts the records holding each member (a record counts
+once per member it holds, so the counts can sum past the record
+count), labelled from the dictionary and cut by `discrete_top_k`;
+`set.empty_count` counts empty selections, which are not nulls. A
+`datetime` field is `kind: "numeric"` over epoch seconds, with
+`numeric.min_iso` / `numeric.max_iso` spelling the two bounds in RFC
+3339: on the request `time_zone`'s clock, else the instance default
+zone's, else UTC; a per-row zone (`time_zone_field`, or the cohort's
+default zone field) spells them in UTC. New `kind` values may be
+added, so give an unknown one a default arm. Rich mode refuses a
+`vec_*` field, faceted or additive, with `SERVICE_VALIDATION` (`facet
+does not support field type <type>`, details `{field, type}`); predict
+raises the same refusal. Simple mode lists a `set_*` field's
+dictionary (no record scan) and refuses a `vec_*` field the same way.
 
 ## Exit codes
 

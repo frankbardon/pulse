@@ -390,6 +390,7 @@ pulse: type FacetField field Discrete *pulse/types.FacetDiscrete "json:\"discret
 pulse: type FacetField field Kind string "json:\"kind\""
 pulse: type FacetField field NullCount int64 "json:\"null_count\""
 pulse: type FacetField field Numeric *pulse/types.FacetNumeric "json:\"numeric,omitempty\""
+pulse: type FacetField field Set *pulse/types.FacetSet "json:\"set,omitempty\""
 pulse: type FacetField field TypeName string "json:\"type_name\""
 pulse: type FacetField method (FacetField) MarshalJSON() ([]byte, error)
 pulse: type FacetHistogram = pulse/types.FacetHistogram
@@ -402,8 +403,10 @@ pulse: type FacetNumeric underlying struct
 pulse: type FacetNumeric field Count int64 "json:\"count\""
 pulse: type FacetNumeric field Histogram *pulse/types.FacetHistogram "json:\"histogram,omitempty\""
 pulse: type FacetNumeric field Max float64 "json:\"max\""
+pulse: type FacetNumeric field MaxISO string "json:\"max_iso,omitempty\""
 pulse: type FacetNumeric field Mean float64 "json:\"mean\""
 pulse: type FacetNumeric field Min float64 "json:\"min\""
+pulse: type FacetNumeric field MinISO string "json:\"min_iso,omitempty\""
 pulse: type FacetNumeric field Percentiles map[string]float64 "json:\"percentiles,omitempty\""
 pulse: type FacetNumeric field StdDev float64 "json:\"stddev\""
 pulse: type FacetNumeric field Sum float64 "json:\"sum\""
@@ -5835,6 +5838,7 @@ pulse/types: type FacetField field Discrete *pulse/types.FacetDiscrete "json:\"d
 pulse/types: type FacetField field Kind string "json:\"kind\""
 pulse/types: type FacetField field NullCount int64 "json:\"null_count\""
 pulse/types: type FacetField field Numeric *pulse/types.FacetNumeric "json:\"numeric,omitempty\""
+pulse/types: type FacetField field Set *pulse/types.FacetSet "json:\"set,omitempty\""
 pulse/types: type FacetField field TypeName string "json:\"type_name\""
 pulse/types: type FacetField method (FacetField) MarshalJSON() ([]byte, error)
 pulse/types: type FacetHistogram struct
@@ -5845,8 +5849,10 @@ pulse/types: type FacetNumeric struct
 pulse/types: type FacetNumeric field Count int64 "json:\"count\""
 pulse/types: type FacetNumeric field Histogram *pulse/types.FacetHistogram "json:\"histogram,omitempty\""
 pulse/types: type FacetNumeric field Max float64 "json:\"max\""
+pulse/types: type FacetNumeric field MaxISO string "json:\"max_iso,omitempty\""
 pulse/types: type FacetNumeric field Mean float64 "json:\"mean\""
 pulse/types: type FacetNumeric field Min float64 "json:\"min\""
+pulse/types: type FacetNumeric field MinISO string "json:\"min_iso,omitempty\""
 pulse/types: type FacetNumeric field Percentiles map[string]float64 "json:\"percentiles,omitempty\""
 pulse/types: type FacetNumeric field StdDev float64 "json:\"stddev\""
 pulse/types: type FacetNumeric field Sum float64 "json:\"sum\""
@@ -5877,6 +5883,11 @@ pulse/types: type FacetResult field Overlays []pulse/types.OverlayLayer "json:\"
 pulse/types: type FacetResult field TotalRecords int64 "json:\"total_records\""
 pulse/types: type FacetResult field Warnings []*pulse/types.ResponseWarning "json:\"warnings,omitempty\""
 pulse/types: type FacetResult method (FacetResult) MarshalJSON() ([]byte, error)
+pulse/types: type FacetSet struct
+pulse/types: type FacetSet field DistinctCount int64 "json:\"distinct_count\""
+pulse/types: type FacetSet field EmptyCount int64 "json:\"empty_count\""
+pulse/types: type FacetSet field Members []pulse/types.FacetValueCount "json:\"members\""
+pulse/types: type FacetSet field TruncatedAt int "json:\"truncated_at,omitempty\""
 pulse/types: type FacetValueCount struct
 pulse/types: type FacetValueCount field Count int64 "json:\"count\""
 pulse/types: type FacetValueCount field Value string "json:\"value\""
@@ -7255,4 +7266,4 @@ pulse/types: type Window field Type pulse/types.WindowType "json:\"type\""
 pulse/types: type WindowType string
 pulse/types: type WindowType method (WindowType) Streamable() bool
 
-// golden-hash: 029c07573d60b8d47d39eedf24066b895af1f47b2abee9bfdcbe22b33fedb4ca
+// golden-hash: 39c21e0294e08266b35b3fdb853f2bf72ce348c2f3ff5e5f41d9ca92d7615a8e

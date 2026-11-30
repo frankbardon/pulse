@@ -366,6 +366,14 @@ TODO numbers are roadmap items, not GitHub issues.
   (absent when the slots hold the same levels). Slots sharing no row or
   no column level, the `fixed` mode and every other Compose kind still
   refuse.
+- **`pulse_facet_schema` summarises set and datetime fields** (TODO-817).
+  A `set_*` field is `kind: "set"`: `set.members` counts the records
+  holding each member (once per member a record holds), `empty_count`
+  counts empty selections apart from nulls, and `discrete_top_k` cuts
+  the member list. A `datetime` field is `kind: "numeric"` over epoch
+  seconds, with `min_iso` / `max_iso` in the request's time zone. Both
+  were refused; `vec_*` still is. The population overlays refuse a set
+  field. `FacetField.kind` may gain values, so give it a default arm.
 - **`PULSE_WEIGHT_UNSUPPORTED` `details.reason` is always a token.**
   A permanent refusal's `reason` was its prose sentence; every arm now
   carries a token naming its cause: `unweighted_inputs`,
