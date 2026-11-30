@@ -3,7 +3,8 @@ package descriptor
 import "github.com/frankbardon/pulse/descriptor"
 
 // facetCapability returns the canonical FacetCapability entry. A
-// change updates skills/facet-design.md.
+// change updates skills/facet-design.md (and skills/facet-overlays.md
+// for the FACET-host overlay kinds).
 func facetCapability() descriptor.FacetCapability {
 	return descriptor.FacetCapability{
 		Name:                "facet_schema",

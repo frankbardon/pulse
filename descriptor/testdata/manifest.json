@@ -14616,7 +14616,11 @@
       },
       {
         "name": "facet-design",
-        "description": "FacetSchema endpoint — per-field summaries, histograms, additive contribution counts, streamability tradeoffs, FACET-host overlay kinds against a Population. Per-OVERLAY math in op-overlay-* atomics."
+        "description": "Entry point for the FacetSchema endpoint — per-field summaries by kind (discrete, numeric, set), datetime ISO bounds, histograms, additive contribution counts, streamability tradeoffs, and which focused facet skill answers the population-overlay questions."
+      },
+      {
+        "name": "facet-overlays",
+        "description": "FACET-host overlays — population-comparison layers on a FacetSchema result (FacetRequest.Overlays), the legal kinds and their host arms, the shared Ref.Population contract, the set-host refusal, streamability and warnings. Per-OVERLAY math in op-overlay-* atomics."
       },
       {
         "name": "feature-engineering",
@@ -22237,4 +22241,4 @@
   "errors": [],
   "warnings": []
 }
-// golden-hash: 600746973a37df87eed8bfc9e7fc6207f7a5bb55bb506160dc808a6d423f4f98
+// golden-hash: 4834b5dc09ac2d56d522c922ffd641604eb7d6b9221e37559fd2f46246d01029

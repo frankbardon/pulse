@@ -68,4 +68,4 @@ Few planned tests, false positives costly: `holm`. Screening many cells / pairs:
 
 ## See
 
-[`statistical-testing`](statistical-testing.md) · [`predict-advisories`](predict-advisories.md) · [`overlay-system`](overlay-system.md) · [`compose-requests`](compose-requests.md) · [`process-chain`](process-chain.md) · [`facet-design`](facet-design.md) · [`request-envelope`](request-envelope.md) · [`response-components`](response-components.md) · `pulse_skills_get glossary` (family-wise-error, false-discovery-rate) · `pulse_errors_lookup` for `PULSE_MULTIPLICITY_*`.
+[`statistical-testing`](statistical-testing.md) · [`predict-advisories`](predict-advisories.md) · [`overlay-system`](overlay-system.md) · [`compose-requests`](compose-requests.md) · [`process-chain`](process-chain.md) · [`facet-overlays`](facet-overlays.md) · [`request-envelope`](request-envelope.md) · [`response-components`](response-components.md) · `pulse_skills_get glossary` (family-wise-error, false-discovery-rate) · `pulse_errors_lookup` for `PULSE_MULTIPLICITY_*`.

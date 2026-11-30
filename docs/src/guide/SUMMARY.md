@@ -62,6 +62,7 @@
     - [derived-cohorts](skills/derived-cohorts.md)
     - [expression-language](skills/expression-language.md)
     - [facet-design](skills/facet-design.md)
+    - [facet-overlays](skills/facet-overlays.md)
     - [feature-engineering](skills/feature-engineering.md)
     - [financial-cohorts](skills/financial-cohorts.md)
     - [formula-totals](skills/formula-totals.md)

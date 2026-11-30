@@ -30,6 +30,7 @@ The facet result (no envelope): `fields` keyed by name, each `{kind, type_name, 
 
 ## See
 
-- `facet-design` — full endpoint contract + overlay wiring.
+- `facet-design` — full endpoint contract.
+- `facet-overlays` — FACET-host overlay wiring.
 - `overlay-system` — FACET-host overlay kinds.
 - `tool-facet` — one field's distinct values.

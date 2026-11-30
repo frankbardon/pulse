@@ -34,7 +34,7 @@ Use something else:
 
 ## Host shape
 
-FACET — a discrete field, or a numeric one with `include_histogram: true` (bins compared bin by bin).
+FACET — a discrete field, or a numeric one with `include_histogram: true` (bins compared bin by bin); a `set_*` host → `PULSE_OVERLAY_REF_INCOMPATIBLE_WITH_SHAPE`.
 
 ## Output
 
@@ -54,4 +54,4 @@ SERIES — one entry per host value in payload order (discrete values, or histog
 
 ## See
 
-- Skills: [`overlay-system`](overlay-system.md), [`facet-design`](facet-design.md), [`op-overlay-zscore-vs-pop`](op-overlay-zscore-vs-pop.md), [`op-overlay-chisq-vs-pop`](op-overlay-chisq-vs-pop.md).
+- Skills: [`overlay-system`](overlay-system.md), [`facet-overlays`](facet-overlays.md), [`op-overlay-zscore-vs-pop`](op-overlay-zscore-vs-pop.md), [`op-overlay-chisq-vs-pop`](op-overlay-chisq-vs-pop.md).

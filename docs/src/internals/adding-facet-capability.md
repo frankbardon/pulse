@@ -8,7 +8,7 @@ fields, a new contribution-style accumulator.
 The facet endpoint sits behind `descriptor.FacetCapability` and runs
 through `internal/service/facet_rich.go`. New behaviours land in five files in
 lockstep — request type, accumulator dispatch, capability flag,
-validator, MCP JSON Schema builder — plus the facet-design skill.
+validator, MCP JSON Schema builder — plus the facet skills.
 
 ## 1. Extend the request / result types
 
@@ -59,10 +59,13 @@ the `buildFacetSchemaRequestSchema` function — so the LLM sees the
 new fields in the `pulse_facet_schema` tool surface.
 `TestMCPSchemaBinding_SampleAndFacetFieldEnum` enforces parity.
 
-## 6. Update the facet-design skill
+## 6. Update the facet skills
 
-Update `skills/facet-design.md` with the new behaviour's request
-shape, output shape, and any worked example. When the behaviour
+Update `skills/facet-design.md` (the entry skill: field kinds, request
+and output shape) with the new behaviour's request shape, output shape,
+and any worked example; a change to the FACET-host overlays goes in its
+child, `skills/facet-overlays.md`. Both sit under the 6000-byte design
+budget: split a topic that outgrows it, never trim it. When the behaviour
 warrants a runnable fixture, add it under `internal/examples/facet/` and
 update the example metadata. `TestExamples_*` enforces the fixture
 contract.

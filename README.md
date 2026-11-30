@@ -359,7 +359,8 @@ The pack has two shapes. **Atomic** skills cover one registered surface each, an
 | `compose-requests` | Batched requests against one cohort, parallel Compose |
 | `process-chain` | Source-rooted linear pipelines |
 | `join-design` | Pushdown hash joins |
-| `facet-design` | Per-field summaries and facet overlays |
+| `facet-design` | Per-field summaries: discrete, numeric and set kinds |
+| `facet-overlays` | Facet population-comparison overlays |
 | `overlay-system` | Overlay composition and host wiring |
 | `pairwise-n-sources` | Sample-size vocabulary for pairwise overlays |
 | `response-components` | `Response.Components` — the parts behind every figure |
