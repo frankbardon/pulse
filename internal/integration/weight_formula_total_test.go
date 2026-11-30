@@ -56,7 +56,8 @@ func TestWeight_FormulaTotalMatchesPredict(t *testing.T) {
 					_, rerr := p.Process(ctx, req())
 					ce := requireCode(t, rerr, errors.PULSE_WEIGHT_UNSUPPORTED)
 					if ce.Details["slot"] != "attributes[0]" || ce.Details["function"] != "total" ||
-						ce.Details["reason"] != weighting.FormulaTotalKindReason || ce.Details["kind"] != "probability" {
+						ce.Details["reason"] != "frequency_only" || ce.Details["kind"] != "probability" ||
+						!strings.Contains(ce.Message, weighting.FormulaTotalKindReason) {
 						t.Fatalf("refusal details = %v", ce.Details)
 					}
 					if !strings.Contains(ce.Message, "ATTR_FORMULA calling total()") {

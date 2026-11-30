@@ -105,7 +105,7 @@ With `--no-fail-fast` (the library's `ComposeOptions.CollectErrors`):
   "format_version": "1.1",
   "data": {
     "responses": [ /* one Response per slot, in input order */ ],
-    "overlays":  [ /* one OverlayLayer per ComposedRequest.overlays spec; omitted when no Compose overlays */ ]
+    "overlays":  [ /* one OverlayLayer per ComposedRequest.overlays spec (one per target for a multi_layer kind); omitted when no Compose overlays */ ]
   },
   "errors": [],
   "warnings": []
@@ -118,7 +118,17 @@ synthesized `request_<i+1>`; kept by every `return` preset), with
 `components` as on [`api process`](api-process.md#--json).
 `data.overlays[i]` carries the post-fold Compose-host overlay layer plus
 its per-layer `warnings[]` (`{code, message, details}`); it is omitted
-when the batch has no Compose overlays.
+when the batch has no Compose overlays. Every layer names the spec that
+emitted it: `spec_index` (its index in the request's `overlays`, the
+list `normalized_request` echoes; `0` is written) and `spec_name` (the
+spec's `name`, else its kind). A layer built for one target slot also
+carries `target`, that slot's label: each layer of a kind whose manifest
+`overlays[]` entry has `multi_layer: true` (one layer per target, in
+targets order, named `<name>__<target>` for two or more), and the layer
+of any other kind naming exactly one target. A layer that reads several
+targets at once (`OVERLAY_FORMULA`, `OVERLAY_PROP_Z_PANEL`) has no
+`target`. Pair layers with specs and targets by these fields, never by
+splitting `name`: either part may hold `__`.
 
 Every slot's run-time warnings (`data.responses[i].warnings`) and the
 batch's own (`data.warnings`) are also written to the envelope's

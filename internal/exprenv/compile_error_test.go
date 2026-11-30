@@ -13,17 +13,20 @@ import (
 // TestCompileError: a failed expr-lang compile becomes
 // PULSE_FORMULA_COMPILE_ERROR with expr-lang's reason in the message and
 // in details.compile_error, the source in details.expression, and the
-// compile error kept as the cause.
+// compile error kept as the cause, and the failing phase in
+// details.reason: "parse" for a syntax error, "compile" for a name or
+// type error.
 func TestCompileError(t *testing.T) {
 	t.Parallel()
 
 	schema := prototypeTestSchema()
 	for _, c := range []struct {
-		src, what, reason string
+		src, what, reason, phase string
 	}{
-		{"x >", "filter", "unexpected token EOF"},
-		{"cat > 5", "formula", "invalid operation: >"},
-		{"nosuch + 1", "formula total() argument", "unknown name nosuch"},
+		{"x >", "filter", "unexpected token EOF", ReasonParse},
+		{"(x + 1", "formula", "unexpected token EOF", ReasonParse},
+		{"cat > 5", "formula", "invalid operation: >", ReasonCompile},
+		{"nosuch + 1", "formula total() argument", "unknown name nosuch", ReasonCompile},
 	} {
 		opts := append([]expr.Option{expr.Env(Prototype(schema))}, Options()...)
 		_, cerr := expr.Compile(c.src, opts...)
@@ -37,6 +40,9 @@ func TestCompileError(t *testing.T) {
 		reason, _ := ce.Details["compile_error"].(string)
 		if !strings.Contains(reason, c.reason) || strings.Contains(reason, "\n") {
 			t.Fatalf("%q: compile_error %q, want one line naming %q", c.src, reason, c.reason)
+		}
+		if ce.Details["reason"] != c.phase {
+			t.Fatalf("%q: details.reason %v, want %q", c.src, ce.Details["reason"], c.phase)
 		}
 		if ce.Details["expression"] != c.src {
 			t.Fatalf("%q: expression %v, want the source", c.src, ce.Details["expression"])
@@ -80,6 +86,7 @@ func TestResultRefusal(t *testing.T) {
 			continue
 		}
 		if ce == nil || ce.Code != errors.PULSE_FORMULA_COMPILE_ERROR || ce.Details["compile_error"] != c.want ||
+			ce.Details["reason"] != ReasonCompile ||
 			ce.Message != "compiling filter expression \""+c.src+"\": "+c.want {
 			t.Errorf("%s: %+v, want %q", c.src, ce, c.want)
 		}

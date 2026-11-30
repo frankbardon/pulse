@@ -68,7 +68,8 @@ func TestResolveWeights_ExtensionClasses(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			_, err := ResolveWeights(tc.req, weightSchema(), tc.def, inst)
 			ce := codeOf(t, err)
-			if ce.Code != errors.PULSE_EXTENSION_NOT_WEIGHT_AWARE || ce.Details["slot"] != tc.slot || ce.Details["field"] != "w" {
+			if ce.Code != errors.PULSE_EXTENSION_NOT_WEIGHT_AWARE || ce.Details["slot"] != tc.slot || ce.Details["field"] != "w" ||
+				ce.Details["reason"] != "not_weight_aware" {
 				t.Fatalf("got %s %v", ce.Code, ce.Details)
 			}
 		})

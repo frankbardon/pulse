@@ -60,6 +60,14 @@ because the type signatures alone do not show them.
   minor release (an additive change). A host must tolerate an
   `observe.OperationKind` it does not know, rather than treat it as an
   error.
+- **`pulse.ParseMemoryLimit` is the CLI's `--memory-limit` grammar.**
+  The flag calls it, so the two never diverge: a byte size as
+  `GOMEMLIMIT` spells it (`B`, `KiB`, `MiB`, `GiB`, `TiB`) or `N%` of
+  `pulse.MemoryCeiling()` (physical RAM, lowered to the cgroup v2
+  `memory.max`; refused off darwin and linux). A refusal is `CLI_INPUT`
+  with `details {flag: "memory-limit", value}`. The grammar may only
+  accept more within v1. It never applies the limit; the host calls
+  `debug.SetMemoryLimit`.
 - **Root aliases are sparse by design.** There is no `pulse.ReturnedMarker`;
   `types.ReturnedMarker` is the only spelling, as `types.Return` (which
   `Options.DefaultReturn` takes) has no root alias either. A root alias

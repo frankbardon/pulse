@@ -56,27 +56,27 @@ The response is a `ComposedResponse` object `{responses, overlays}`: `responses[
     {"data": [...], "metadata": {"total_rows": 1000, "filtered_rows": 50}},
     {"data": [...], "metadata": {...}}
   ],
-  "overlays": [ /* one OverlayLayer per Compose overlay spec; key omitted when there are none */ ]
+  "overlays": [ /* a layer per spec (per target if multi_layer); key omitted when none */ ]
 }
 ```
 
 ## Slot labels
 
-Each `Request` takes an optional `label`. An empty label is auto-filled with `request_<index+1>` (1-based) on a clone — the caller's request is never mutated. Each response echoes its final label as `label`. Labels are how a Compose overlay names its `Reference` / `Target` slots: set them explicitly when an overlay refers to a slot.
+Each `Request` takes an optional `label`. An empty label is auto-filled with `request_<index+1>` (1-based) on a clone — the caller's request is never mutated. Each response echoes its final label as `label`. A Compose overlay names its `Reference` / `Target` slots by label: set those labels explicitly.
 
 Two slots resolving to the same final label (duplicates, or a caller label colliding with an auto label) ⇒ `PULSE_COMPOSE_LABEL_COLLISION` before any slot runs.
 
 ## Parallel execution
 
-`pulse.ComposeParallel` with `ComposeOptions{MaxWorkers, PerRequestTimeout, CollectErrors}` runs slots on a bounded pool (`MaxWorkers` 0 ⇒ GOMAXPROCS; 1 ⇒ serial). CLI: `pulse api compose --parallel N` (default 1), `--no-fail-fast`. Zero value fails fast (first error cancels siblings). `CollectErrors` (`--no-fail-fast`) runs every slot, folding failures into one `SERVICE_INTERNAL {failed_indices, first_error}`; never partial slots. Response order always matches request order.
+`pulse.ComposeParallel` with `ComposeOptions{MaxWorkers, PerRequestTimeout, CollectErrors}` runs slots on a bounded pool (`MaxWorkers` 0 ⇒ GOMAXPROCS; 1 ⇒ serial). CLI: `pulse api compose --parallel N` (default 1), `--no-fail-fast`. Zero value fails fast (first error cancels siblings). `CollectErrors` (`--no-fail-fast`) runs every slot, folding failures into one `SERVICE_INTERNAL {failed_indices, first_error}`; never partial slots.
 
 **Located refusals.** A slot's own refusal (an unsupported zone, more than one join) keeps its code and gains `details.request` — the 0-based slot index — serial and parallel alike.
 
 ## Post-slot Compose-overlay fold
 
-`overlays` on a Compose request runs AFTER every slot finalises. The fold reads each slot's finished `crosstab` / `data` / `components` (read-only) and writes one sibling `overlays[i]` layer per spec. **It never mutates a slot's payload or `components`** — overlays are additive decorations keyed to host coordinates (`overlay-system`).
+`overlays` on a Compose request runs AFTER every slot finalises. The fold reads each slot's finished `crosstab` / `data` / `components` (read-only) and writes one sibling `overlays[i]` layer per spec. **It never mutates a slot's payload or `components`** — overlays are additive, keyed to host coordinates (`overlay-system`).
 
-Compose-host overlay kinds resolve `Reference.SlotLabel` / `Target.SlotLabel` against the labels above; find them in the manifest `overlays[]` entries serving `compare_groups` or `benchmark`. The usual refusal is schema divergence (reference and target group or crosstab on different axes): keep compared slots' shapes identical, vary only the filter or cohort. Per-layer diagnostics land on `overlays[i].warnings`.
+Compose-host overlay kinds resolve `Reference.SlotLabel` / `Target.SlotLabel` against the labels above; find them in the manifest `overlays[]` entries serving `compare_groups` or `benchmark`. Usual refusal: schema divergence (slots grouped or crosstabbed on different axes): keep compared slots' shapes identical, vary only the filter or cohort. Layer diagnostics: `overlays[i].warnings`. Layers carry `spec_index`, `spec_name` and, if built for one target, `target`; pair by these, never by splitting `name`.
 
 Library knobs on `OverlaySpec.Options`: `DictPrefixFast` (match slot schemas by byte-equal dictionary PREFIX; only when verified) and `MaxPanelTargets` (default 16; overflow ⇒ `PULSE_OVERLAY_PANEL_TARGETS_OVER_CAP`).
 

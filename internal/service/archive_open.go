@@ -54,8 +54,8 @@ func openArchiveFile(fsys afero.Fs, path string) (*archiveFile, error) {
 	}
 	f, err := fsys.Open(path)
 	if err != nil {
-		return nil, errors.WrapCodedError(err, errors.SERVICE_RESOURCE,
-			fmt.Sprintf("opening shard archive: %s", path))
+		return nil, pathResourceError(err,
+			fmt.Sprintf("opening shard archive: %s", path), path)
 	}
 	a, err := archiveFromFile(f, path)
 	if err != nil {
@@ -70,8 +70,8 @@ func openArchiveFile(fsys afero.Fs, path string) (*archiveFile, error) {
 func archiveFromFile(f afero.File, path string) (*archiveFile, error) {
 	st, err := f.Stat()
 	if err != nil {
-		return nil, errors.WrapCodedError(err, errors.SERVICE_RESOURCE,
-			fmt.Sprintf("sizing shard archive: %s", path))
+		return nil, pathResourceError(err,
+			fmt.Sprintf("sizing shard archive: %s", path), path)
 	}
 	ra := concurrentReaderAt(f)
 	arch, err := encx.OpenArchive(ra, st.Size())

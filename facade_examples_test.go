@@ -40,6 +40,7 @@ var facadeExamples = map[string]string{
 	"ExampleExtensions":           ".",
 	"ExamplePulse_RenderTemplate": ".",
 	"ExampleOptions":              ".",
+	"ExampleParseMemoryLimit":     ".",
 	"ExampleHooks":                "observe",
 	"ExampleServe":                "mcpserve",
 }

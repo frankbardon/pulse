@@ -159,7 +159,7 @@ func TestComposeFormula_OneGrouperUnchanged(t *testing.T) {
 		if err != nil {
 			t.Fatalf("compose: %v", err)
 		}
-		b, err := json.Marshal(resp.Overlays)
+		b, err := json.Marshal(stripComposeStamp(t, resp.Overlays))
 		if err != nil {
 			t.Fatal(err)
 		}

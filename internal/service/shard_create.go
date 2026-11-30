@@ -257,8 +257,8 @@ func (c *createShards) loadShard(i int) ([]byte, error) {
 func readSourceShard(fsys afero.Fs, path string) ([]byte, error) {
 	data, err := afero.ReadFile(fsys, path)
 	if err != nil {
-		return nil, errors.WrapCodedError(err, errors.SERVICE_RESOURCE,
-			fmt.Sprintf("CreateShardArchive: reading shard source %s", path))
+		return nil, pathResourceError(err,
+			fmt.Sprintf("CreateShardArchive: reading shard source %s", path), path)
 	}
 	return data, nil
 }
@@ -269,14 +269,14 @@ func readSourceShard(fsys afero.Fs, path string) ([]byte, error) {
 func peekSourceShard(fsys afero.Fs, path string) (*encoding.Schema, int64, error) {
 	f, err := fsys.Open(path)
 	if err != nil {
-		return nil, 0, errors.WrapCodedError(err, errors.SERVICE_RESOURCE,
-			fmt.Sprintf("CreateShardArchive: reading shard source %s", path))
+		return nil, 0, pathResourceError(err,
+			fmt.Sprintf("CreateShardArchive: reading shard source %s", path), path)
 	}
 	defer f.Close()
 	st, err := f.Stat()
 	if err != nil {
-		return nil, 0, errors.WrapCodedError(err, errors.SERVICE_RESOURCE,
-			fmt.Sprintf("CreateShardArchive: reading shard source %s", path))
+		return nil, 0, pathResourceError(err,
+			fmt.Sprintf("CreateShardArchive: reading shard source %s", path), path)
 	}
 	// Counted ABOVE the buffer: what the schema parse consumed, not what
 	// the buffer pre-fetched.
@@ -303,8 +303,8 @@ func peekSourceShard(fsys afero.Fs, path string) (*encoding.Schema, int64, error
 func streamSourceEntry(w *archiveWriter, fsys afero.Fs, src *createSource) error {
 	f, err := fsys.Open(src.path)
 	if err != nil {
-		return errors.WrapCodedError(err, errors.SERVICE_RESOURCE,
-			fmt.Sprintf("CreateShardArchive: reading shard source %s", src.path))
+		return pathResourceError(err,
+			fmt.Sprintf("CreateShardArchive: reading shard source %s", src.path), src.path)
 	}
 	defer f.Close()
 	ew, err := w.createEntry(src.name)

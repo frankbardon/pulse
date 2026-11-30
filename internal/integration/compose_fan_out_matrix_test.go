@@ -104,7 +104,7 @@ func TestComposeFanOutMatrix_SingleTargetByteIdentical(t *testing.T) {
 	for _, kind := range foMatrixKinds {
 		t.Run(string(kind), func(t *testing.T) {
 			resp := foRun(t, f, foMatrixCompose(f, kind, foMatrixSpec(kind, "B")))
-			got, want := foJSON(t, resp.Overlays), foMatrixSingleTargetGolden[kind]
+			got, want := foJSON(t, stripComposeStamp(t, resp.Overlays)), foMatrixSingleTargetGolden[kind]
 			exact := kind == types.OverlayKindRank
 			if (exact && got != want) || !foSameJSON(t, got, want) {
 				t.Errorf("layers =\n%s\nwant\n%s", got, want)

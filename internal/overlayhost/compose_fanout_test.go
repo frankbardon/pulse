@@ -105,3 +105,29 @@ func TestComposeFanOutCapRefusal(t *testing.T) {
 		t.Errorf("panel kind refused by the fan-out cap: %v", ce)
 	}
 }
+
+func TestStampComposeLayers(t *testing.T) {
+	t.Parallel()
+	fan := &types.ComposeOverlaySpec{Kind: types.OverlayKindTVsRef, Targets: []string{"b", "c"}}
+	layers := make([]types.OverlayLayer, 2)
+	StampComposeLayers(layers, fan, fan.Kind, 0)
+	for k, want := range []string{"b", "c"} {
+		if l := layers[k]; l.SpecIndex == nil || *l.SpecIndex != 0 || l.SpecName != "OVERLAY_T_VS_REF" || l.Target != want {
+			t.Errorf("fan-out layer %d = (%v, %q, %q), want (0, OVERLAY_T_VS_REF, %q)", k, l.SpecIndex, l.SpecName, l.Target, want)
+		}
+	}
+	if layers[0].SpecIndex == layers[1].SpecIndex {
+		t.Error("layers share one SpecIndex pointer")
+	}
+	formula := &types.ComposeOverlaySpec{Name: "f", Kind: types.OverlayKindFormula, Targets: []string{"b", "c"}}
+	if got := ComposeLayerTarget(formula, formula.Kind, 0); got != "" {
+		t.Errorf("multi-target FORMULA target = %q, want none", got)
+	}
+	formula.Targets = formula.Targets[:1]
+	if got := ComposeLayerTarget(formula, formula.Kind, 0); got != "b" {
+		t.Errorf("one-target FORMULA target = %q, want b", got)
+	}
+	if got := ComposeSpecName(formula); got != "f" {
+		t.Errorf("ComposeSpecName = %q, want f", got)
+	}
+}

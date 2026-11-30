@@ -78,6 +78,18 @@ func fanOutJSON(t *testing.T, v any) string {
 	return string(b)
 }
 
+// unstampComposeLayer checks the dispatcher's spec stamp on layer
+// (SpecIndex, SpecName, Target — overlayhost.StampComposeLayers) and
+// returns the layer with it cleared, the bare handler's layer.
+func unstampComposeLayer(t *testing.T, layer types.OverlayLayer, index int, name, target string) types.OverlayLayer {
+	t.Helper()
+	if layer.SpecIndex == nil || *layer.SpecIndex != index || layer.SpecName != name || layer.Target != target {
+		t.Errorf("layer %q stamp = (%v, %q, %q), want (%d, %q, %q)", layer.Name, layer.SpecIndex, layer.SpecName, layer.Target, index, name, target)
+	}
+	layer.SpecIndex, layer.SpecName, layer.Target = nil, "", ""
+	return layer
+}
+
 // TestComposeFanOut_SingleTargetMatchesHandler: through the dispatcher,
 // one target answers exactly the single-target handler's layer and
 // warnings (bar the dispatcher's overlay_index stamp), on every fan-out
@@ -121,7 +133,7 @@ func TestComposeFanOut_SingleTargetMatchesHandler(t *testing.T) {
 				if len(layers) != 1 {
 					t.Fatalf("layers = %d, want 1", len(layers))
 				}
-				if g, w := fanOutJSON(t, layers[0]), fanOutJSON(t, wantLayer); g != w {
+				if g, w := fanOutJSON(t, unstampComposeLayer(t, layers[0], 0, "test", "b")), fanOutJSON(t, wantLayer); g != w {
 					t.Errorf("layer =\n%s\nwant\n%s", g, w)
 				}
 				if g, w := fanOutJSON(t, ws), fanOutJSON(t, wantWs); g != w {
@@ -233,7 +245,7 @@ func TestComposeFanOut_WeightedHostPerLayer(t *testing.T) {
 					if err != nil {
 						t.Fatal(err)
 					}
-					got := layers[i]
+					got := unstampComposeLayer(t, layers[i], 0, "w", target)
 					got.Name = want.Name
 					if g, w := fanOutJSON(t, got), fanOutJSON(t, want); g != w {
 						t.Errorf("target %s layer =\n%s\nwant\n%s", target, g, w)

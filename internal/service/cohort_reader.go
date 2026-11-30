@@ -104,14 +104,14 @@ func (c *Cohort) OpenRecordReader() (*CohortRecordReader, error) {
 func openReaderFile(fsys afero.Fs, path string) (afero.File, int64, io.ReaderAt, error) {
 	f, err := fsys.Open(path)
 	if err != nil {
-		return nil, 0, nil, errors.WrapCodedError(err, errors.SERVICE_RESOURCE,
-			"opening cohort file for record reads: "+path)
+		return nil, 0, nil, pathResourceError(err,
+			"opening cohort file for record reads: "+path, path)
 	}
 	st, err := f.Stat()
 	if err != nil {
 		_ = f.Close()
-		return nil, 0, nil, errors.WrapCodedError(err, errors.SERVICE_RESOURCE,
-			"sizing cohort file for record reads: "+path)
+		return nil, 0, nil, pathResourceError(err,
+			"sizing cohort file for record reads: "+path, path)
 	}
 	return f, st.Size(), concurrentReaderAt(f), nil
 }

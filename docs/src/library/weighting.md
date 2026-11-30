@@ -273,7 +273,8 @@ centroids and the within-cluster sums of squares are those of the
 expanded rows, and a cluster's `size` is its total weight (`count` stays
 the raw row count). A row with a zero or invalid weight is assigned to
 its nearest centroid but does not move the fit. A probability weight is
-refused permanently (`PULSE_WEIGHT_UNSUPPORTED`, with `details.reason`).
+refused permanently (`PULSE_WEIGHT_UNSUPPORTED`, `details.reason`
+`frequency_only`; the message says why).
 
 **Refused operators.** The permanently refused row has no standard
 weighted form (or, for the post-tests, Tukey HSD and the trend test,
@@ -281,14 +282,30 @@ reads aggregated result rows that carry no row weights), so it is
 refused rather than silently computed unweighted beside weighted
 figures. To run one of those operators in a weighted request, give its
 slot `"weight": null`; on an instance with a `DefaultWeight`, each such
-slot needs that opt-out. `PULSE_WEIGHT_UNSUPPORTED` says why in its
-`details`: `reason` for a permanent refusal, `alternative` when a
-weighted twin exists (the pairwise two-means z points at
-`OVERLAY_PAIRWISE_WEIGHTED_TWO_MEANS_Z`), and `kind` with
+slot needs that opt-out. `PULSE_WEIGHT_UNSUPPORTED` explains the refusal
+in its message, and its `details` carry `alternative` when a weighted
+twin exists (the pairwise two-means z points at
+`OVERLAY_PAIRWISE_WEIGHTED_TWO_MEANS_Z`) and `kind` with
 `supported_kinds: ["frequency"]` when a frequency-only operator meets a
 probability weight. A weight-aware aggregator over a `decimal128` field
 is also `PULSE_WEIGHT_UNSUPPORTED`, because the decimal path has no
 weighted form.
+
+Every `PULSE_WEIGHT_UNSUPPORTED` carries a stable `details.reason`
+token naming its cause, so a client can match on `code` and `reason`
+rather than on message text:
+
+| `reason` | Cause |
+|---|---|
+| `unweighted_inputs` | The operator reads rows that carry no row weights: every post-test, Tukey HSD and the trend test (aggregated result rows), the pairwise two-means z (an unweighted Welford triple), and a weighted overlay on a facet (unweighted counts). |
+| `no_reference_weighted_form` | No weighted form that reference software reproduces: Shapiro-Wilk, repeated-measures ANOVA, `ATTR_PERCENTILE`, the pairwise probit t. |
+| `weighted_bootstrap` | A bootstrap resample (a regression's `resample: bootstrap`, `MAT_SEM`'s `params.resample`): replicate-weight territory with no standard form. |
+| `weighted_model_selection` | A regression `selection` modifier: an information criterion has no standard form under weights. |
+| `frequency_only` | A frequency-only operator (or a frequency-only read of a crosstab cell) under a probability weight; `kind` and `supported_kinds` name the kinds. |
+| `decimal_value_field` | An aggregation over a `decimal128` field (`value_field`). |
+| `no_weighted_form` | The operator has no weighted form in this build. |
+
+The set is closed: a new cause adds a token, never prose.
 
 **What the effective sample size does and does not do.** Every weighted
 test, regression, confidence bound and inferential overlay reads one
@@ -469,5 +486,6 @@ read records get the row weight from `extend.Record.Weight()`. A WeightAware ext
 both weight kinds: there is no per-kind declaration, so an extension
 with no probability-weighted form reads the kind off its slot spec and
 refuses itself. Undeclared ones are skipped or refused
-(`PULSE_EXTENSION_NOT_WEIGHT_AWARE`). The recipe is in
+(`PULSE_EXTENSION_NOT_WEIGHT_AWARE`, `details.reason`
+`not_weight_aware`). The recipe is in
 [Extension Points](../internals/extension-points.md).

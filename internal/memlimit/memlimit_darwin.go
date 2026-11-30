@@ -1,6 +1,6 @@
 //go:build darwin
 
-package cli
+package memlimit
 
 import "golang.org/x/sys/unix"
 

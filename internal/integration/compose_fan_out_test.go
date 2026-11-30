@@ -152,7 +152,7 @@ func TestComposeFanOut_SingleTargetByteIdentical(t *testing.T) {
 	for _, kind := range foSeriesKinds {
 		t.Run(string(kind), func(t *testing.T) {
 			resp := foRun(t, f, foCompose(f, foSpec(kind, "M")))
-			got, want := foJSON(t, resp.Overlays), foSingleTargetGolden[kind]
+			got, want := foJSON(t, stripComposeStamp(t, resp.Overlays)), foSingleTargetGolden[kind]
 			exact := kind == types.OverlayKindIndexVsRef || kind == types.OverlayKindDeltaVsRef
 			if (exact && got != want) || !foSameJSON(t, got, want) {
 				t.Errorf("layers =\n%s\nwant\n%s", got, want)

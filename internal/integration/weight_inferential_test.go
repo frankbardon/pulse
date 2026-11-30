@@ -113,12 +113,14 @@ func inferentialRefusalRequests(t *testing.T, cohort string, w types.SlotWeight)
 }
 
 // permanentRefusalKeys are the inferentialRefusalRequests keys refused
-// PERMANENTLY: the refusal carries details.reason and states it.
-var permanentRefusalKeys = map[string]bool{
-	"TEST_SHAPIRO_WILK": true, "TEST_ANOVA_RM": true, "ATTR_PERCENTILE": true,
-	"post/TEST_TREND": true, "post/TEST_TUKEY_HSD": true, "post/TEST_ANOVA_WELCH": true,
-	"modifier/resample": true, "modifier/selection": true,
-	"overlay/OVERLAY_PAIRWISE_PROBIT_T": true,
+// PERMANENTLY, with the details.reason token each carries (its prose
+// stays in the message).
+var permanentRefusalKeys = map[string]string{
+	"TEST_SHAPIRO_WILK": "no_reference_weighted_form", "TEST_ANOVA_RM": "no_reference_weighted_form",
+	"ATTR_PERCENTILE": "no_reference_weighted_form",
+	"post/TEST_TREND": "unweighted_inputs", "post/TEST_TUKEY_HSD": "unweighted_inputs", "post/TEST_ANOVA_WELCH": "unweighted_inputs",
+	"modifier/resample": "weighted_bootstrap", "modifier/selection": "weighted_model_selection",
+	"overlay/OVERLAY_PAIRWISE_PROBIT_T": "no_reference_weighted_form",
 }
 
 // TestWeight_DefaultInstanceWeightsTTest: since E1-S2 an instance with

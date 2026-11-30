@@ -276,7 +276,7 @@ var codeMetadata = map[Code]Metadata{
 		},
 	},
 	SERVICE_RESOURCE: {
-		Message: "A cohort (a .pulse file or shard archive) or a file Pulse writes beside it could not be opened, read or written.",
+		Message: "A cohort (a .pulse file or shard archive) or a file Pulse writes beside it could not be opened, read or written. When a cohort, a shard archive or a shard source file cannot be opened (missing, unreadable), details.path names that file, the same string the message names: the path as the caller gave it, relative to the instance's data directory; for an anchored path (archive.pulse#shard.pulse) it is the archive. Predict, inspect and the run agree.",
 		Fixups: []Fixup{
 			{
 				Action: FixupReplaceField,
@@ -2879,7 +2879,7 @@ var codeMetadata = map[Code]Metadata{
 		},
 	},
 	PULSE_FORMULA_COMPILE_ERROR: {
-		Message: "A formula or filter expression (or a total() argument) does not compile: a syntax error, an unknown name or function, or an operation the operand types do not support — a categorical field binds as its string label, a decimal128 as an exact decimal, a set as its label list, every other field as a float64, a null as nil. The compile runs once, at build, or on the first record when the expression names a feature output or an earlier attribute label. The message carries expr-lang's reason; details.compile_error holds the reason (with its line:column) and details.expression the source.",
+		Message: "A formula or filter expression (or a total() argument) does not compile: a syntax error, an unknown name or function, or an operation the operand types do not support — a categorical field binds as its string label, a decimal128 as an exact decimal, a set as its label list, every other field as a float64, a null as nil. The compile runs once, at build, or on the first record when the expression names a feature output or an earlier attribute label. The message carries expr-lang's reason; details.compile_error holds the reason (with its line:column), details.expression the source, and details.reason the failing phase: `parse` (the expression is not valid syntax) or `compile` (it parses, but a name, function, operand type or result type is refused).",
 		Fixups: []Fixup{
 			{
 				Action:   FixupReplaceField,
@@ -3737,7 +3737,7 @@ var codeMetadata = map[Code]Metadata{
 		},
 	},
 	PULSE_OVERLAY_REF_INCOMPATIBLE_WITH_SHAPE: {
-		Message: "An overlay's ref does not match the host shape its kind requires. The index-vs-margin overlay, for example, needs a ref.margin with a known axis (row / column / grand) AND a matrix host (a request with a crosstab).",
+		Message: "An overlay's ref does not match the host shape its kind requires. The index-vs-margin overlay, for example, needs a ref.margin with a known axis (row / column / grand) AND a matrix host (a request with a crosstab). When the host itself is missing (a request with no crosstab and no grouped aggregations), `reason` names the host the kind needs: `matrix_host_required` (a crosstab), `series_host_required` (a grouped Process result) or `series_or_crosstab_host_required` (a prior-period kind: either, the crosstab with no column grouper).",
 		Fixups: []Fixup{
 			{
 				Action:   FixupReplaceField,
@@ -5146,7 +5146,7 @@ var codeMetadata = map[Code]Metadata{
 		},
 	},
 	PULSE_WEIGHT_UNSUPPORTED: {
-		Message: "A row weight is in force on a slot whose operator cannot honour it, so the request is refused rather than answered unweighted or wrongly weighted. Three cases: the operator has a weighted form only under weight kind `frequency` (integer replication counts) and the weight in force is kind `probability` — `kind` names the kind in force and `supported_kinds` the kinds the operator accepts; the operator has no standard weighted form at all — a post-test (it reads aggregated rows), a regression resample or selection modifier, certain tests, attributes and overlays — and `reason` says why (`alternative` names a weighted twin where one exists); or the operator has no weighted form in this build. An aggregation over a decimal128 field is refused too, with the decimal column under `value_field`: the decimal path has no weighted form. An instance default weight refuses these slots exactly like an explicit one: each must opt out. The slot is under `slot`, its operator under `operator` and the weight column under `field`; the weight may come from the slot, the request or the instance default.",
+		Message: "A row weight is in force on a slot whose operator cannot honour it, so the request is refused rather than answered unweighted or wrongly weighted. Three cases: the operator has a weighted form only under weight kind `frequency` (integer replication counts) and the weight in force is kind `probability` — `kind` names the kind in force and `supported_kinds` the kinds the operator accepts; the operator has no standard weighted form at all — a post-test (it reads aggregated rows), a regression resample or selection modifier, certain tests, attributes and overlays — and the message says why (`alternative` names a weighted twin where one exists); or the operator has no weighted form in this build. An aggregation over a decimal128 field is refused too, with the decimal column under `value_field`: the decimal path has no weighted form. An instance default weight refuses these slots exactly like an explicit one: each must opt out. The slot is under `slot`, its operator under `operator` and the weight column under `field`; the weight may come from the slot, the request or the instance default. Every arm carries a stable `reason` token naming its cause, from a closed set: `unweighted_inputs` (the operator reads rows that carry no row weights: a post-test, the Tukey HSD and trend tests, the pairwise two-means z, a weighted facet overlay), `no_reference_weighted_form` (no weighted form reference software reproduces: the Shapiro-Wilk test, repeated-measures ANOVA, the percentile-rank attribute, the pairwise probit t), `weighted_bootstrap` (a regression or structural-equation-model bootstrap resample), `weighted_model_selection` (a regression selection modifier), `frequency_only` (a frequency-only operator, or a frequency-only read of a crosstab cell, under a probability weight), `decimal_value_field` (an aggregation over a decimal128 field) or `no_weighted_form` (no weighted form in this build); the human explanation is in the message.",
 		Fixups: []Fixup{
 			{
 				Action:   FixupSetDefault,
@@ -5173,7 +5173,7 @@ var codeMetadata = map[Code]Metadata{
 		},
 	},
 	PULSE_EXTENSION_NOT_WEIGHT_AWARE: {
-		Message: "A row weight reached an embedder-registered operator whose registration does not declare that it consumes weights, so it would have silently run unweighted: an explicit slot or request `weight` on an aggregator (an inherited instance default is skipped on an aggregator instead), or any weight in force — the instance default included — on an attribute, test or matrix operator. The slot is under `slot`, the operator under `operator` and the weight column under `field`.",
+		Message: "A row weight reached an embedder-registered operator whose registration does not declare that it consumes weights, so it would have silently run unweighted: an explicit slot or request `weight` on an aggregator (an inherited instance default is skipped on an aggregator instead), or any weight in force — the instance default included — on an attribute, test or matrix operator. The slot is under `slot`, the operator under `operator`, the weight column under `field`, and `reason` is `not_weight_aware`.",
 		Fixups: []Fixup{
 			{
 				Action:   FixupSetDefault,

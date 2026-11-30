@@ -278,6 +278,9 @@ func TestExtensions_OverlayWeightRefusalMatchesPredict(t *testing.T) {
 			if got := pr.Errors[0].Details["operator"]; got != string(overlayPGridKind) {
 				t.Errorf("details.operator = %v", got)
 			}
+			if got := pr.Errors[0].Details["reason"]; got != "not_weight_aware" {
+				t.Errorf("details.reason = %v, want not_weight_aware", got)
+			}
 		})
 	}
 	t.Run("opt_out", func(t *testing.T) {
@@ -317,6 +320,9 @@ func TestExtensions_OverlayWeightRefusalMatchesPredict(t *testing.T) {
 		sameRefusal(t, "compose", env.Errors[0], err, perr.PULSE_EXTENSION_NOT_WEIGHT_AWARE)
 		if got := env.Errors[0].Details["host"]; got != "requests[1].crosstab.cell" {
 			t.Errorf("details.host = %v", got)
+		}
+		if got := env.Errors[0].Details["reason"]; got != "not_weight_aware" {
+			t.Errorf("details.reason = %v, want not_weight_aware", got)
 		}
 	})
 }

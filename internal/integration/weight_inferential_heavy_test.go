@@ -10,6 +10,7 @@ import (
 
 	"github.com/frankbardon/pulse"
 	"github.com/frankbardon/pulse/errors"
+	"github.com/frankbardon/pulse/internal/weighting"
 	"github.com/frankbardon/pulse/types"
 )
 
@@ -19,8 +20,11 @@ import (
 // the refused Inferential overlays — is refused PULSE_WEIGHT_UNSUPPORTED at runtime
 // and predict with the same code, message and details, under the
 // instance default, a request weight and a slot weight alike; a
-// permanent refusal states its reason (details.reason), a pending one
-// says it has no weighted form yet, and none names the roadmap. The
+// permanent refusal states its reason (the prose in the message, its
+// cause's token in details.reason), a pending one says it has no
+// weighted form yet and carries the stable details.reason
+// "no_weighted_form" — every reason a token of the closed set
+// weighting.UnsupportedReasons — and none names the roadmap. The
 // slot's `weight: null` opts out on both sides (an instance with
 // Options.DefaultWeight still runs TEST_T).
 func TestWeight_InferentialRefusalsMatchPredict(t *testing.T) {
@@ -58,10 +62,13 @@ func TestWeight_InferentialRefusalsMatchPredict(t *testing.T) {
 					t.Fatalf("details = %v", ce.Details)
 				}
 				reason, _ := ce.Details["reason"].(string)
+				token, permanent := permanentRefusalKeys[key]
 				switch {
-				case permanentRefusalKeys[key] && (reason == "" || !strings.Contains(ce.Message, "cannot be weighted: "+reason)):
-					t.Fatalf("permanent refusal without its reason: %s %v", ce.Message, ce.Details)
-				case !permanentRefusalKeys[key] && (reason != "" || !strings.Contains(ce.Message, "has no weighted form yet")):
+				case !weighting.IsUnsupportedReason(reason):
+					t.Fatalf("reason %q is not a token of the closed set: %s %v", reason, ce.Message, ce.Details)
+				case permanent && (reason != token || !strings.Contains(ce.Message, " cannot be weighted: ")):
+					t.Fatalf("permanent refusal: want reason %q and the prose in the message: %s %v", token, ce.Message, ce.Details)
+				case !permanent && (reason != "no_weighted_form" || !strings.Contains(ce.Message, "has no weighted form yet")):
 					t.Fatalf("pending refusal: %s %v", ce.Message, ce.Details)
 				case strings.Contains(ce.Message, "U12") || strings.Contains(ce.Message, "not implemented"):
 					t.Fatalf("refusal names the roadmap: %s", ce.Message)

@@ -156,6 +156,9 @@ func assertFormulaCompileParity(t *testing.T, p *pulse.Pulse, data []byte, mk fu
 	if pe.Details["compile_error"] == "" || pe.Details["expression"] == "" {
 		t.Fatalf("details lack compile_error / expression: %v", pe.Details)
 	}
+	if r := pe.Details["reason"]; r != "parse" && r != "compile" {
+		t.Fatalf("details.reason = %v, want parse or compile", r)
+	}
 }
 
 // TestFormulaCompile_EveryPredictRoot: the compile runs on the Compose

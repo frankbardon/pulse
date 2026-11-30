@@ -55,8 +55,10 @@ func (p *Pulse) CohortArtifacts(ctx context.Context, cohort string) ([]string, e
 		return nil, err
 	}
 	if _, err := p.fsys.Stat(cohort); err != nil {
-		return nil, errors.WrapCodedError(err, errors.SERVICE_RESOURCE,
+		ce := errors.WrapCodedError(err, errors.SERVICE_RESOURCE,
 			fmt.Sprintf("cohort artifacts: cohort not found: %s", cohort))
+		ce.Details = map[string]any{"path": cohort}
+		return nil, ce
 	}
 
 	dir := filepath.Dir(cohort)

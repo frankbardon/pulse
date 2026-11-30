@@ -106,8 +106,11 @@ type weightSlot struct {
 	// that is otherwise classed by the table: every post-test (it reads
 	// aggregated rows), a regression carrying a bootstrap resample
 	// or a selection modifier (a jackknife is weighted: JK1) and a
-	// MAT_SEM bootstrap (params.resample).
-	reason string
+	// MAT_SEM bootstrap (params.resample): the prose its message
+	// states, and reasonToken its details.reason
+	// (weighting.UnsupportedReasons).
+	reason      string
+	reasonToken string
 }
 
 // Slot-level permanent refusal reasons (weightSlot.reason).
@@ -122,11 +125,11 @@ const (
 
 // overlayWeighting is one overlay kind's weight class: the kinds it
 // honours a weight under (ClassAware: both; ClassFrequencyOnly:
-// frequency), or a permanent refusal with its reason and, where one
-// exists, the weighted twin the refusal points at.
+// frequency), or a permanent refusal with its reason (token and prose)
+// and, where one exists, the weighted twin the refusal points at.
 type overlayWeighting struct {
 	class  weighting.Class
-	reason string
+	reason weighting.Refusal
 	twin   types.OverlayKind
 }
 
@@ -175,10 +178,10 @@ var overlayWeightClasses = map[types.OverlayKind]overlayWeighting{
 	types.OverlayKindZVsPrior:     {class: weighting.ClassAware},
 	types.OverlayKindPropZVsPrior: {class: weighting.ClassAware},
 	types.OverlayKindPairwiseTwoMeansZ: {class: weighting.ClassRefuse,
-		reason: "its unweighted Welford triple cannot carry a weighted variance; its weighted twin computes the weighted z",
+		reason: weighting.Refusal{Token: weighting.ReasonUnweightedInputs, Prose: "its unweighted Welford triple cannot carry a weighted variance; its weighted twin computes the weighted z"},
 		twin:   types.OverlayKindPairwiseWeightedTwoMeansZ},
 	types.OverlayKindPairwiseProbitT: {class: weighting.ClassRefuse,
-		reason: "the probit-transformed proportion t is a market-research convention with no reference weighted form"},
+		reason: weighting.Refusal{Token: weighting.ReasonNoReferenceWeightedForm, Prose: "the probit-transformed proportion t is a market-research convention with no reference weighted form"}},
 }
 
 // overlayWeightClass classes an overlay kind: its overlayWeightClasses
@@ -203,23 +206,24 @@ func OverlayWeightKinds(kind types.OverlayKind) []types.WeightKind {
 }
 
 // permanentReason is why the slot's operator is refused permanently
-// under a weight, "" when it is not: a slot-level reason (a post-test,
-// a regression modifier) first, then the overlay table, then the
-// operator table.
-func permanentReason(s weightSlot) string {
+// under a weight — its details.reason token and its message prose —
+// zero when it is not: a slot-level reason (a post-test, a regression
+// modifier) first, then the overlay table, then the operator table.
+func permanentReason(s weightSlot) weighting.Refusal {
 	switch {
 	case s.reason != "":
-		return s.reason
+		return weighting.Refusal{Token: s.reasonToken, Prose: s.reason}
 	case s.overlay:
 		return overlayWeightClasses[types.OverlayKind(s.operator)].reason
 	}
-	return weighting.RefusalReason(s.operator)
+	return weighting.Refusal{Token: weighting.RefusalToken(s.operator), Prose: weighting.RefusalReason(s.operator)}
 }
 
 // OperatorWeightRefusal is the reason a built-in operator in a request's
 // own slot (not a post-test or regression modifier, which carry their
-// slot's reason) is refused PERMANENTLY under any weight — the
-// details.reason its PULSE_WEIGHT_UNSUPPORTED states — and false when it
+// slot's reason) is refused PERMANENTLY under any weight — the prose
+// its PULSE_WEIGHT_UNSUPPORTED message states (details.reason carries
+// the token, weighting.RefusalToken) — and false when it
 // is not permanently refused. It lets read-only renderers (docgen's
 // validation page) quote the engine's own reason instead of a copy.
 func OperatorWeightRefusal(op string) (string, bool) {
@@ -231,8 +235,9 @@ func OperatorWeightRefusal(op string) (string, bool) {
 }
 
 // PostTestWeightRefusal is the reason every post-test slot is refused
-// PERMANENTLY under any weight (the details.reason a weighted
-// post_tests[] entry's PULSE_WEIGHT_UNSUPPORTED states), whatever its
+// PERMANENTLY under any weight (the prose a weighted post_tests[]
+// entry's PULSE_WEIGHT_UNSUPPORTED message states; its details.reason
+// is weighting.ReasonUnweightedInputs), whatever its
 // operator: a post-test reads the aggregated result rows. Read-only
 // renderers quote it for a post-test-only operator (TEST_TREND,
 // TEST_TUKEY_HSD).
@@ -240,17 +245,20 @@ func PostTestWeightRefusal() string { return reasonPostTest }
 
 // refusalHead is the shared head of a refused slot's
 // PULSE_WEIGHT_UNSUPPORTED: "<slot>: <op> ..." naming the permanent
-// reason or the pending gap, its details ({slot, operator, field}, plus
-// `reason` when permanent and `alternative` for an overlay with a
-// weighted twin the instance offers), and the alternative's prose
-// suffix ("" when none).
+// reason's prose or the pending gap, its details ({slot, operator,
+// field}, plus `reason` — the permanent reason's token, or
+// [ReasonNoWeightedForm] for the pending gap — and `alternative` for an
+// overlay with a weighted twin the instance offers), and the
+// alternative's prose suffix ("" when none).
 func refusalHead(s weightSlot, field string, inst *InstanceSnapshot) (head string, details map[string]any, alt string) {
 	details = map[string]any{"slot": s.slot, "operator": s.operator, "field": field}
-	reason := permanentReason(s)
-	if reason == "" {
+	r := permanentReason(s)
+	if r.Prose == "" {
+		details["reason"] = ReasonNoWeightedForm
 		return fmt.Sprintf("%s: %s has no weighted form yet", s.slot, s.operator), details, ""
 	}
-	details["reason"] = reason
+	reason := r.Prose
+	details["reason"] = r.Token
 	if twin := overlayWeightClasses[types.OverlayKind(s.operator)].twin; s.overlay && twin != "" && !inst.Hidden(string(twin)) {
 		details["alternative"] = string(twin)
 		alt = fmt.Sprintf(", or use %s for the weighted comparison", twin)
@@ -268,11 +276,12 @@ func weightUnsupported(s weightSlot, field string, inst *InstanceSnapshot) error
 }
 
 // kindOnlyHead is the head and details of a frequency-only slot
-// refused under a weight of another kind.
+// refused under a weight of another kind (details.reason
+// [weighting.ReasonFrequencyOnly]).
 func kindOnlyHead(s weightSlot, field string, kind types.WeightKind) (string, map[string]any) {
 	op := s.operator
 	details := map[string]any{"slot": s.slot, "operator": s.operator, "field": field, "kind": string(kind),
-		"supported_kinds": []string{string(types.WeightKindFrequency)}}
+		"supported_kinds": []string{string(types.WeightKindFrequency)}, "reason": weighting.ReasonFrequencyOnly}
 	if s.specMethod != "" {
 		op += " (params.method " + strconv.Quote(s.specMethod) + ")"
 		details["method"] = s.specMethod
@@ -304,17 +313,28 @@ func weightKindUnsupported(s weightSlot, spec *types.WeightSpec) error {
 		reason = weighting.ObservationKindReason
 	}
 	if reason != "" && !s.hidden {
-		// A permanent kind refusal states why (GROUP_KMEANS).
+		// A permanent kind refusal states why in its message
+		// (GROUP_KMEANS).
 		head += " (" + reason + ")"
-		details["reason"] = reason
 	}
 	return errors.NewCodedErrorWithDetails(errors.PULSE_WEIGHT_UNSUPPORTED,
 		head+"; use a frequency weight (integer replication counts) or opt the slot out with \"weight\": null to run it unweighted", details)
 }
 
+// The stable details.reason tokens of the two weight refusals whose
+// other details ({slot, operator, field}) coincide: the pending
+// PULSE_WEIGHT_UNSUPPORTED gap (a built-in with no weighted form in this
+// build; every other arm carries its own token from
+// weighting.UnsupportedReasons) and PULSE_EXTENSION_NOT_WEIGHT_AWARE.
+const (
+	ReasonNoWeightedForm = weighting.ReasonNoWeightedForm
+	ReasonNotWeightAware = "not_weight_aware"
+)
+
 // extensionNotWeightAware is the PULSE_EXTENSION_NOT_WEIGHT_AWARE
 // refusal of a weight in force on an extension operator whose
-// registration does not declare WeightAware.
+// registration does not declare WeightAware: details {slot, operator,
+// field, reason: [ReasonNotWeightAware]}.
 func extensionNotWeightAware(s weightSlot, field string, explicit bool) error {
 	var why string
 	switch {
@@ -327,7 +347,7 @@ func extensionNotWeightAware(s weightSlot, field string, explicit bool) error {
 	}
 	return errors.NewCodedErrorWithDetails(errors.PULSE_EXTENSION_NOT_WEIGHT_AWARE,
 		fmt.Sprintf("%s: extension operator %s does not declare WeightAware; %s", s.slot, s.operator, why),
-		map[string]any{"slot": s.slot, "operator": s.operator, "field": field})
+		map[string]any{"slot": s.slot, "operator": s.operator, "field": field, "reason": ReasonNotWeightAware})
 }
 
 // aggValueFields lists the columns a weighted aggregation multiplies by
@@ -362,7 +382,8 @@ func aggValueFields(a *types.Aggregation) []string {
 
 // decimalWeightRefusal refuses an applied weight on a slot whose value
 // field is decimal128: the decimal aggregation path has no weighted
-// form. A nil schema judges nothing.
+// form (details.reason [weighting.ReasonDecimalValueField]). A nil
+// schema judges nothing.
 func decimalWeightRefusal(schema *encoding.Schema, s weightSlot, spec *types.WeightSpec) error {
 	if schema == nil {
 		return nil
@@ -374,7 +395,8 @@ func decimalWeightRefusal(schema *encoding.Schema, s weightSlot, spec *types.Wei
 		}
 		return errors.NewCodedErrorWithDetails(errors.PULSE_WEIGHT_UNSUPPORTED,
 			fmt.Sprintf("%s: %s over decimal128 field %q has no weighted form; opt the slot out with \"weight\": null to run it unweighted", s.slot, s.operator, name),
-			map[string]any{"slot": s.slot, "operator": s.operator, "field": spec.Field, "value_field": name, "type": f.Type.String()})
+			map[string]any{"slot": s.slot, "operator": s.operator, "field": spec.Field, "value_field": name, "type": f.Type.String(),
+				"reason": weighting.ReasonDecimalValueField})
 	}
 	return nil
 }
@@ -477,7 +499,7 @@ func weightSlots(req *types.Request, inst *InstanceSnapshot) []weightSlot {
 			add(fmt.Sprintf("post_tests[%d]", i), string(t.Type), t.Weight)
 			ext(extCategoryTest)
 			if slots[len(slots)-1].extCategory == "" {
-				slots[len(slots)-1].reason = reasonPostTest
+				slots[len(slots)-1].reason, slots[len(slots)-1].reasonToken = reasonPostTest, weighting.ReasonUnweightedInputs
 			}
 		}
 	}
@@ -490,9 +512,9 @@ func weightSlots(req *types.Request, inst *InstanceSnapshot) []weightSlot {
 				// The jackknife is weighted (JK1: each replicate refits
 				// the remaining rows with their own weights); a bootstrap
 				// stays refused.
-				slots[len(slots)-1].reason = reasonResample
+				slots[len(slots)-1].reason, slots[len(slots)-1].reasonToken = reasonResample, weighting.ReasonWeightedBootstrap
 			case r.Selection != "":
-				slots[len(slots)-1].reason = reasonSelection
+				slots[len(slots)-1].reason, slots[len(slots)-1].reasonToken = reasonSelection, weighting.ReasonWeightedModelSelection
 			}
 		}
 	}
@@ -548,7 +570,7 @@ func weightSlots(req *types.Request, inst *InstanceSnapshot) []weightSlot {
 		// (a hidden bootstrap's params.resample is refused as an unknown
 		// key before weights resolve: TestSEM_HiddenBootstrapUnderWeight).
 		if vectors.SpecSEMResample(m) != "" {
-			slots[len(slots)-1].reason = reasonSEMBootstrap
+			slots[len(slots)-1].reason, slots[len(slots)-1].reasonToken = reasonSEMBootstrap, weighting.ReasonWeightedBootstrap
 		}
 		// A GROUP_KMEANS between is frequency-only
 		// (weighting.DistanceClassOf).
@@ -642,7 +664,8 @@ func slotOwnWeight(s weightSlot) (spec *types.WeightSpec, null, set bool, err er
 //     an explicit (slot or request) weight — a WIN_* slot has no slot
 //     weight, so only the request weight is explicit there; refused
 //     (ClassRefuse — a pending inferential operator, or a permanent
-//     refusal carrying details.reason: weighting.RefusalReason, every
+//     refusal carrying a details.reason token (weighting.RefusalToken;
+//     its prose, weighting.RefusalReason, in the message), every
 //     built-in post-test, a regression with a bootstrap resample or a
 //     selection modifier, a MAT_SEM params.resample) ⇒ PULSE_WEIGHT_UNSUPPORTED under any weight, the
 //     instance default included; frequency-only ⇒ applied under kind
@@ -930,9 +953,9 @@ func CrosstabCellWeightBasis(req *types.Request, defaultWeight *types.WeightSpec
 // (labels already defaulted); the runtime (Service.applyComposeOverlays)
 // and ValidateComposeWithOptions both call it with the RAW slots, so
 // they refuse identically. Details: {slot: overlays[i], operator,
-// field, host: requests[j].<slot>}, plus `reason` (and `alternative`)
-// for a permanent refusal and `kind` / `supported_kinds` for a
-// frequency-only one. An extension overlay kind is classed by its
+// field, host: requests[j].<slot>}, plus a `reason` token (and
+// `alternative` for a permanent refusal) and `kind` / `supported_kinds`
+// for a frequency-only one. An extension overlay kind is classed by its
 // registration: WeightAware ⇒ never refused; not ⇒
 // PULSE_EXTENSION_NOT_WEIGHT_AWARE {slot, operator, field, host} under
 // any kind.
@@ -994,7 +1017,7 @@ func composeOverlayWeightRefusal(i int, spec *types.ComposeOverlaySpec, requests
 		)
 		if registered {
 			msg = fmt.Sprintf("%s: extension operator %s does not declare WeightAware; %s; an extension overlay is refused under any weight in force, the instance default included; set \"weight\": null on that slot to compare unweighted figures", s.slot, kind, hostProse)
-			details = map[string]any{"slot": s.slot, "operator": kind, "field": field, "host": host}
+			details = map[string]any{"slot": s.slot, "operator": kind, "field": field, "host": host, "reason": ReasonNotWeightAware}
 			return errors.NewCodedErrorWithDetails(errors.PULSE_EXTENSION_NOT_WEIGHT_AWARE, msg, details)
 		}
 		if overlayWeightClass(kind) == weighting.ClassFrequencyOnly {

@@ -35,7 +35,7 @@ Legend: `yes` documented; **gap** required and missing; blank optional and missi
 
 | Row kind | Rows | Gaps |
 |---|---:|---:|
-| [Go API symbols](#go-api-symbols) | 2853 | 0 |
+| [Go API symbols](#go-api-symbols) | 2863 | 0 |
 | [Options fields](#options-fields) | 36 | 0 |
 | [Request slots](#request-slots) | 31 | 0 |
 | [Response slots](#response-slots) | 12 | 0 |
@@ -224,6 +224,7 @@ Legend: `yes` documented; **gap** required and missing; blank optional and missi
 | `pulse.MaterializeResult` |  |  | yes |
 | `pulse.MatrixOpRegistration` | yes |  | yes |
 | `pulse.MemberSet` |  |  | yes |
+| `pulse.MemoryCeiling` | yes |  | yes |
 | `pulse.New` | yes | yes | yes |
 | `pulse.NumericRangeSpec` | yes |  | yes |
 | `pulse.Options` | yes | yes | yes |
@@ -231,6 +232,7 @@ Legend: `yes` documented; **gap** required and missing; blank optional and missi
 | `pulse.ParamMeta` | yes |  | yes |
 | `pulse.ParseFeatureProfile` | yes |  | yes |
 | `pulse.ParseLookupTableFile` | yes |  | yes |
+| `pulse.ParseMemoryLimit` | yes |  | yes |
 | `pulse.ParseRangeTableFile` | yes |  | yes |
 | `pulse.Population` | yes |  | yes |
 | `pulse.PostFitRegistration` | yes |  | yes |
@@ -651,6 +653,14 @@ Legend: `yes` documented; **gap** required and missing; blank optional and missi
 | `descriptor.SlotReads` | yes |  | yes |
 | `descriptor.SuggestedWeight` |  |  | yes |
 | `descriptor.Suggestion` |  |  | yes |
+| `descriptor.SuggestionCodeCategoricalAggregation` |  |  | yes |
+| `descriptor.SuggestionCodeDateAsCategory` |  |  | yes |
+| `descriptor.SuggestionCodeDecimalAggregation` |  |  | yes |
+| `descriptor.SuggestionCodeFieldTypo` | yes |  | yes |
+| `descriptor.SuggestionCodeMissingOrderBy` |  |  | yes |
+| `descriptor.SuggestionCodeMissingPercentile` |  |  | yes |
+| `descriptor.SuggestionCodeNoStreamablePeer` |  |  | yes |
+| `descriptor.SuggestionCodeStreamableSubstitute` |  |  | yes |
 | `descriptor.SweepAxisSummary` |  |  | yes |
 | `descriptor.SweepSummary` |  |  | yes |
 | `descriptor.SweepSummary.MarshalJSON` |  |  | yes |

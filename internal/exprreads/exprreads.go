@@ -25,7 +25,7 @@ import (
 
 // Read returns what src reads. A src that does not parse returns a
 // zero-length read set and PULSE_FORMULA_COMPILE_ERROR (details
-// compile_error, expression) — the code a compile of it raises — never a
+// compile_error, expression, reason "parse") — the code a compile of it raises — never a
 // panic.
 func Read(src string) (descriptor.ExprReads, *errors.CodedError) {
 	empty := descriptor.ExprReads{Vars: []string{}, Params: []string{}, Funcs: []string{}}
@@ -34,7 +34,7 @@ func Read(src string) (descriptor.ExprReads, *errors.CodedError) {
 		return empty, &errors.CodedError{
 			Code:    errors.PULSE_FORMULA_COMPILE_ERROR,
 			Message: "parsing expression " + strconv.Quote(src) + ": " + reason,
-			Details: map[string]any{"compile_error": reason, "expression": src},
+			Details: map[string]any{"compile_error": reason, "expression": src, "reason": exprenv.ReasonParse},
 			Cause:   err,
 		}
 	}

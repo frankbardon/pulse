@@ -5,12 +5,14 @@ import (
 	"context"
 	"encoding/json"
 	"reflect"
+	"strings"
 	"testing"
 
 	"github.com/frankbardon/pulse"
 	"github.com/frankbardon/pulse/descriptor"
 	"github.com/frankbardon/pulse/errors"
 	descx "github.com/frankbardon/pulse/internal/descriptor"
+	"github.com/frankbardon/pulse/internal/weighting"
 	"github.com/frankbardon/pulse/types"
 	"github.com/spf13/afero"
 )
@@ -112,6 +114,89 @@ func TestWeight_PredictMatchesRuntime(t *testing.T) {
 			if w := env.Data.(*descriptor.PredictResult).Weights; len(w) != 1 {
 				t.Fatalf("Weights = %+v, want one slot", w)
 			}
+		})
+	}
+}
+
+// TestWeight_PendingReasonPredictMatchesRuntime: a weight on a built-in
+// with no weighted form in this build (REG_MMM_HILL) is
+// PULSE_WEIGHT_UNSUPPORTED with details.reason "no_weighted_form" — the
+// token that tells it apart from PULSE_EXTENSION_NOT_WEIGHT_AWARE's
+// "not_weight_aware", whose other details coincide — on both predict
+// and the runtime.
+func TestWeight_PendingReasonPredictMatchesRuntime(t *testing.T) {
+	t.Parallel()
+
+	fs, cohort := zoneCohort(t)
+	p := weightPulse(t, fs, nil)
+	mk := func() *types.Request {
+		return &types.Request{
+			Cohort:      &types.Cohort{Filename: cohort},
+			Weight:      &types.WeightSpec{Field: "n"},
+			Regressions: []*types.RegressionSpec{{Type: types.REG_MMM_HILL, Target: "n"}},
+		}
+	}
+	_, rerr := p.Process(context.Background(), mk())
+	ce := requireCode(t, rerr, errors.PULSE_WEIGHT_UNSUPPORTED)
+	if ce.Details["reason"] != "no_weighted_form" || ce.Details["operator"] != string(types.REG_MMM_HILL) {
+		t.Fatalf("details = %v, want reason no_weighted_form on REG_MMM_HILL", ce.Details)
+	}
+	sameEntry(t, predictEnvelope(t, p, fs, cohort, mk()), rerr)
+}
+
+// TestWeight_PermanentReasonTokensPredictMatchRuntime: a permanent
+// PULSE_WEIGHT_UNSUPPORTED carries its cause's stable details.reason
+// token (weighting.UnsupportedReasons; spelt out here), not prose — the
+// prose stays in the message — and predict raises the identical entry:
+// a test with no reference weighted form, a post-test reading
+// unweighted aggregated rows, a regression bootstrap, a regression
+// selection modifier and a frequency-only test under a probability
+// weight.
+func TestWeight_PermanentReasonTokensPredictMatchRuntime(t *testing.T) {
+	t.Parallel()
+
+	fs, cohort := zoneCohort(t)
+	p := weightPulse(t, fs, nil)
+	coh := func() *types.Cohort { return &types.Cohort{Filename: cohort} }
+	cases := map[string]struct {
+		mk    func() *types.Request
+		token string
+		prose string
+	}{
+		"no reference form": {func() *types.Request {
+			return &types.Request{Cohort: coh(), Weight: &types.WeightSpec{Field: "n"},
+				Tests: []*types.Test{{Type: types.TEST_SHAPIRO_WILK, Field: "n"}}}
+		}, "no_reference_weighted_form", weighting.RefusalReason(string(types.TEST_SHAPIRO_WILK))},
+		"post-test": {func() *types.Request {
+			return &types.Request{Cohort: coh(), Weight: &types.WeightSpec{Field: "n"},
+				Groups:       []*types.Group{{Type: types.GROUP_CATEGORY, Field: "cat"}},
+				Aggregations: []*types.Aggregation{{Type: types.AGG_AVERAGE, Field: "n", Label: "m", Weight: types.NullSlotWeight()}},
+				PostTests:    []*types.Test{{Type: types.TEST_TREND, Field: "m", SplitBy: "cat", OrderBy: []types.OrderKey{{Field: "m"}}}}}
+		}, "unweighted_inputs", descx.PostTestWeightRefusal()},
+		"regression bootstrap": {func() *types.Request {
+			return &types.Request{Cohort: coh(), Weight: &types.WeightSpec{Field: "n"},
+				Regressions: []*types.RegressionSpec{{Type: types.REG_OLS, Name: "r", Target: "n", Predictors: []string{"n"}, Resample: "bootstrap", BootstrapIters: 20}}}
+		}, "weighted_bootstrap", "a weighted bootstrap"},
+		"regression selection": {func() *types.Request {
+			return &types.Request{Cohort: coh(), Weight: &types.WeightSpec{Field: "n"},
+				Regressions: []*types.RegressionSpec{{Type: types.REG_OLS, Name: "r", Target: "n", Predictors: []string{"n"}, Selection: "forward", Criterion: "aic"}}}
+		}, "weighted_model_selection", "an information criterion"},
+		"frequency only": {func() *types.Request {
+			return &types.Request{Cohort: coh(), Weight: &types.WeightSpec{Field: "n", Kind: types.WeightKindProbability},
+				Tests: []*types.Test{{Type: types.TEST_MANN_WHITNEY_U, Field: "n", SplitBy: "cat"}}}
+		}, "frequency_only", `kind "probability"`},
+	}
+	for name, c := range cases {
+		t.Run(name, func(t *testing.T) {
+			_, rerr := p.Process(context.Background(), c.mk())
+			ce := requireCode(t, rerr, errors.PULSE_WEIGHT_UNSUPPORTED)
+			if ce.Details["reason"] != c.token || !weighting.IsUnsupportedReason(c.token) {
+				t.Fatalf("details = %v, want reason %q", ce.Details, c.token)
+			}
+			if !strings.Contains(ce.Message, c.prose) {
+				t.Fatalf("message %q lost its prose %q", ce.Message, c.prose)
+			}
+			sameEntry(t, predictEnvelope(t, p, fs, cohort, c.mk()), rerr)
 		})
 	}
 }

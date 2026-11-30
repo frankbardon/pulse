@@ -337,8 +337,8 @@ func (s *Service) ResolveCanonicalSchema(_ context.Context, src string) (*encodi
 
 	f, err := fsys.Open(src)
 	if err != nil {
-		return nil, errors.WrapCodedError(err, errors.SERVICE_RESOURCE,
-			fmt.Sprintf("opening cohort file: %s", src))
+		return nil, pathResourceError(err,
+			fmt.Sprintf("opening cohort file: %s", src), src)
 	}
 	defer f.Close()
 	return readSchemaFromReader(bufio.NewReader(f))
@@ -423,8 +423,8 @@ func (s *Service) filterToFileRun(ctx context.Context, src, dst string, plan fil
 
 	f, err := fsys.Open(src)
 	if err != nil {
-		return 0, false, errors.WrapCodedError(err, errors.SERVICE_RESOURCE,
-			fmt.Sprintf("opening cohort file: %s", src))
+		return 0, false, pathResourceError(err,
+			fmt.Sprintf("opening cohort file: %s", src), src)
 	}
 	release := closeOnce(f.Close)
 	defer release()

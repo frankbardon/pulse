@@ -1,12 +1,12 @@
 //go:build linux
 
-package cli
+package memlimit
 
 import "golang.org/x/sys/unix"
 
 // hostPhysicalMemory reads the installed RAM (sysinfo totalram × unit)
-// for the --memory-limit N% form. It is the host's (or VM's) RAM, not a
-// container cgroup limit — memoryCeiling lowers it to cgroup v2
+// for the N% form of the memory-limit grammar. It is the host's (or VM's) RAM, not a
+// container cgroup limit — ceilingOf lowers it to cgroup v2
 // memory.max.
 func hostPhysicalMemory() (uint64, error) {
 	var si unix.Sysinfo_t

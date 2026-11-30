@@ -101,15 +101,54 @@ func ComposeLayerSpecs(specs []types.ComposeOverlaySpec, route func(types.Overla
 	return spec, target
 }
 
+// ComposeSpecName is a Compose spec's resolved name: its Name, else
+// its kind — the base every layer it emits is named from and the
+// OverlayLayer.SpecName each one carries.
+func ComposeSpecName(spec *types.ComposeOverlaySpec) string {
+	if spec.Name != "" {
+		return spec.Name
+	}
+	return string(spec.Kind)
+}
+
+// ComposeLayerTarget is the OverlayLayer.Target of the layer at offset
+// (its position among the layers spec emitted) for a spec of route: the
+// offset-th target of a multi-layer kind, the only target of any other
+// kind naming exactly one, else "" (the layer reads several targets).
+func ComposeLayerTarget(spec *types.ComposeOverlaySpec, route types.OverlayKind, offset int) string {
+	if ComposeMultiLayerKind(route) {
+		if offset >= 0 && offset < len(spec.Targets) {
+			return spec.Targets[offset]
+		}
+		return ""
+	}
+	if len(spec.Targets) == 1 {
+		return spec.Targets[0]
+	}
+	return ""
+}
+
+// StampComposeLayers writes the spec metadata onto layers, the
+// OverlayLayer entries spec (at index in ComposedRequest.Overlays)
+// emitted, in emission order: SpecIndex, SpecName and Target
+// (ComposeLayerTarget). The runtime Compose dispatcher calls it once
+// per spec; positions line up with ComposeLayerSpecs.
+func StampComposeLayers(layers []types.OverlayLayer, spec *types.ComposeOverlaySpec, route types.OverlayKind, index int) {
+	name := ComposeSpecName(spec)
+	for k := range layers {
+		at := index
+		layers[k].SpecIndex = &at
+		layers[k].SpecName = name
+		layers[k].Target = ComposeLayerTarget(spec, route, k)
+	}
+}
+
 // ComposeFanOutLayerName is the Name of a fan-out layer for target
 // label among n targets: the spec's Name (else its kind) for one
 // target — byte-identical to the single-target layer — and
 // `<name>__<target label>` (the panel convention) for two or more.
 func ComposeFanOutLayerName(spec *types.ComposeOverlaySpec, targetLabel string, n int) string {
-	base := spec.Name
-	if base == "" {
-		base = string(spec.Kind)
-	}
+	base := ComposeSpecName(spec)
 	if n <= 1 {
 		return base
 	}

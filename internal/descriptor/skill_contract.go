@@ -319,7 +319,7 @@ func builtinWeight(op string, window bool) contractWeight {
 func overlayContractWeight(kind types.OverlayKind) contractWeight {
 	w := contractWeight{set: true, class: overlayWeightClass(string(kind))}
 	if e, ok := overlayWeightClasses[kind]; ok {
-		w.reason, w.twin = e.reason, string(e.twin)
+		w.reason, w.twin = e.reason.Prose, string(e.twin)
 	}
 	return w
 }

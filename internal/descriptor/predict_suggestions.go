@@ -136,6 +136,7 @@ func appendTypoSuggestions(out []descriptor.Suggestion, req *types.Request, sche
 		}
 		out = append(out, descriptor.Suggestion{
 			Path:       path,
+			Code:       descriptor.SuggestionCodeFieldTypo,
 			Reason:     "field " + supplied + " is not in the schema; closest names by edit distance",
 			Current:    supplied,
 			Proposed:   proposed,
@@ -204,6 +205,7 @@ func appendOperatorTypeSuggestions(out []descriptor.Suggestion, req *types.Reque
 			)
 			out = append(out, descriptor.Suggestion{
 				Path:       path,
+				Code:       descriptor.SuggestionCodeCategoricalAggregation,
 				Reason:     "numeric aggregation does not apply to a categorical field (its dictionary index); use a categorical-friendly aggregator",
 				Current:    string(agg.Type),
 				Proposed:   proposed,
@@ -223,6 +225,7 @@ func appendOperatorTypeSuggestions(out []descriptor.Suggestion, req *types.Reque
 			)
 			out = append(out, descriptor.Suggestion{
 				Path:       path,
+				Code:       descriptor.SuggestionCodeDecimalAggregation,
 				Reason:     reasonFromCode(errors.PULSE_AGG_NOT_MEANINGFUL_FOR_DECIMAL, "aggregation has no decimal128 implementation; pick from the decimal-supported aggregators", inst),
 				Current:    string(agg.Type),
 				Proposed:   proposed,
@@ -267,6 +270,7 @@ func appendDateMisuseSuggestions(out []descriptor.Suggestion, req *types.Request
 		}
 		out = append(out, descriptor.Suggestion{
 			Path:       []string{"groups", strconv.Itoa(i), "type"},
+			Code:       descriptor.SuggestionCodeDateAsCategory,
 			Reason:     "GROUP_CATEGORY on a date field bucketizes by exact epoch value; use GROUP_DATE with a calendar component (year, quarter, month, ...) for a useful grouping",
 			Current:    string(grp.Type),
 			Proposed:   []any{string(types.GROUP_DATE)},
@@ -301,6 +305,7 @@ func appendMissingParamSuggestions(out []descriptor.Suggestion, req *types.Reque
 		}
 		out = append(out, descriptor.Suggestion{
 			Path:       []string{"windows", strconv.Itoa(i), "order_by"},
+			Code:       descriptor.SuggestionCodeMissingOrderBy,
 			Reason:     "window " + string(w.Type) + " requires at least one OrderBy key; pick a date or numeric field",
 			Current:    nil,
 			Proposed:   proposed,
@@ -318,6 +323,7 @@ func appendMissingParamSuggestions(out []descriptor.Suggestion, req *types.Reque
 		}
 		out = append(out, descriptor.Suggestion{
 			Path:       []string{"aggregations", strconv.Itoa(i), "params", "percentile"},
+			Code:       descriptor.SuggestionCodeMissingPercentile,
 			Reason:     "AGG_PERCENTILE requires a percentile parameter in [0, 100]; common choices follow",
 			Current:    nil,
 			Proposed:   append([]any(nil), commonPercentiles...),
@@ -368,6 +374,7 @@ func appendStreamabilitySuggestions(out []descriptor.Suggestion, req *types.Requ
 			// operator is buffered).
 			out = append(out, descriptor.Suggestion{
 				Path:       path,
+				Code:       descriptor.SuggestionCodeNoStreamablePeer,
 				Reason:     "operator " + current + " forces the buffered path; no streamable peer is available",
 				Current:    current,
 				Proposed:   nil,
@@ -378,6 +385,7 @@ func appendStreamabilitySuggestions(out []descriptor.Suggestion, req *types.Requ
 		if alt.Replacement == "" {
 			out = append(out, descriptor.Suggestion{
 				Path:       path,
+				Code:       descriptor.SuggestionCodeNoStreamablePeer,
 				Reason:     "operator " + current + " forces the buffered path; no streamable peer is available",
 				Current:    current,
 				Proposed:   nil,
@@ -387,6 +395,7 @@ func appendStreamabilitySuggestions(out []descriptor.Suggestion, req *types.Requ
 		}
 		out = append(out, descriptor.Suggestion{
 			Path:       path,
+			Code:       descriptor.SuggestionCodeStreamableSubstitute,
 			Reason:     "operator " + current + " forces the buffered path; closest streamable substitute is the " + alt.Category + " " + alt.Replacement,
 			Current:    current,
 			Proposed:   []any{alt.Replacement},

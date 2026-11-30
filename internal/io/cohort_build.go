@@ -357,7 +357,7 @@ func checkAppendTarget(fsys afero.Fs, target, archive, shard string, opts Cohort
 	}
 	f, err := fsys.Open(archive)
 	if err != nil {
-		return errors.WrapCodedError(err, errors.SERVICE_RESOURCE, fmt.Sprintf("opening archive %s", archive))
+		return pathResourceError(err, fmt.Sprintf("opening archive %s", archive), archive)
 	}
 	defer func() { _ = f.Close() }()
 	if isArch, err := encx.IsArchive(f, st.Size()); err != nil || !isArch {

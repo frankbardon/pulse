@@ -107,18 +107,30 @@ func scalarHost(route types.OverlayKind, grouped bool) (shape types.OverlayShape
 	return rule.host, rule.dual, true
 }
 
+// The HostRequiredRefusal details.reason values: the Process host the
+// refused kind needs.
+const (
+	HostReasonMatrix           = "matrix_host_required"             // a crosstab
+	HostReasonSeries           = "series_host_required"             // a grouped Process result
+	HostReasonSeriesOrCrosstab = "series_or_crosstab_host_required" // a prior-period kind: either
+)
+
 // HostRequiredRefusal is the refusal of the Request.Overlays spec at
 // index whose kind's Process host is absent: PULSE_OVERLAY_REF_INCOMPATIBLE_WITH_SHAPE,
 //
 //   - a MATRIX kind: "overlay K requires a MATRIX host (Request.Crosstab);
-//     none present", details {index, kind}, plus axis (Ref.Margin.Axis)
-//     for an axis-margin kind;
+//     none present", details {index, kind, reason: "matrix_host_required"},
+//     plus axis (Ref.Margin.Axis) for an axis-margin kind;
 //   - a SERIES kind: "overlay K requires a SERIES host (grouped Process
 //     result: Request.Groups and Request.Aggregations non-empty,
-//     Request.Crosstab nil)", details {index, kind};
+//     Request.Crosstab nil)", details {index, kind,
+//     reason: "series_host_required"};
 //   - OVERLAY_SHARE_OF_TOTAL on a request with groups (its SERIES
 //     dispatch): "overlay K SERIES dispatch requires a SERIES host (…)",
-//     details {index, kind, host: "series"}.
+//     details {index, kind, host: "series", reason: "series_host_required"};
+//   - a prior-period kind: "overlay K requires a SERIES host (…) or a
+//     crosstab with no column grouper", details {index, kind,
+//     reason: "series_or_crosstab_host_required"}.
 //
 // route keys the decision (nil for a kind without a rule — the empty
 // route of a hidden kind included); spec.Kind is what message and
@@ -133,10 +145,12 @@ func HostRequiredRefusal(spec *types.OverlaySpec, route types.OverlayKind, group
 	kind := string(spec.Kind)
 	details := map[string]any{"index": index, "kind": kind}
 	if scalarRules[route].prior {
+		details["reason"] = HostReasonSeriesOrCrosstab
 		return errors.NewCodedErrorWithDetails(errors.PULSE_OVERLAY_REF_INCOMPATIBLE_WITH_SHAPE,
 			"overlay "+kind+" requires a SERIES host (grouped Process result: groups and aggregations non-empty, no crosstab) or a crosstab with no column grouper", details)
 	}
 	if shape == types.OverlayShapeSeries {
+		details["reason"] = HostReasonSeries
 		msg := "overlay " + kind + " requires a SERIES host (grouped Process result: groups and aggregations non-empty, no crosstab)"
 		if dual {
 			msg = "overlay " + kind + " SERIES dispatch requires a SERIES host (grouped Process result: groups and aggregations non-empty, no crosstab)"
@@ -144,6 +158,7 @@ func HostRequiredRefusal(spec *types.OverlaySpec, route types.OverlayKind, group
 		}
 		return errors.NewCodedErrorWithDetails(errors.PULSE_OVERLAY_REF_INCOMPATIBLE_WITH_SHAPE, msg, details)
 	}
+	details["reason"] = HostReasonMatrix
 	if specRules[route].ref == refMargin && spec.Ref.Margin != nil {
 		details["axis"] = string(spec.Ref.Margin.Axis)
 	}

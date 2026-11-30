@@ -74,4 +74,10 @@ Inferential overlays join a request's `multiplicity` correction
 - Reading a layer: [Reading overlay results](../guide/reading/overlay.md).
 - Compose-level overlays across slots:
   [Compose Banners](compose-banner.md) and the `compose-requests` skill.
+  A `ComposedResponse.Overlays` layer carries `SpecIndex`, `SpecName`
+  and, when built for one target, `Target`
+  ([`api compose`](../cli/api-compose.md#--json)); the manifest's
+  `overlays[].multi_layer` marks the kinds that emit one layer per
+  target. `Response.Overlays` layers leave the three unset: they are
+  index-aligned with `Request.Overlays`.
 - Writing your own kind: [Adding an Overlay](../internals/adding-overlay.md).

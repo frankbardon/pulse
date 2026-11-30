@@ -226,7 +226,8 @@ func NBasisRefusal(nBasis string, basis Basis) string {
 // class check cannot see because no weight reaches the overlay slot
 // itself (the cell carries its own slot weight, or the overlay opted
 // out with `weight: null` while the cell kept the request weight).
-// slot is the overlay's slot ("overlays[i]"). The predict validator and
+// slot is the overlay's slot ("overlays[i]"); details.reason is
+// ReasonFrequencyOnly. The predict validator and
 // the overlay runtime both raise it, so the two arms refuse with one
 // message and one details map.
 func FrequencyOnlyHostRefusal(slot, operator string) (string, map[string]any) {
@@ -234,7 +235,8 @@ func FrequencyOnlyHostRefusal(slot, operator string) (string, map[string]any) {
 		"\", and its host crosstab cell is weighted under kind \"" + string(types.WeightKindProbability) +
 		"\"; use a frequency weight (integer replication counts) on the crosstab cell or set \"weight\": null on it to run it unweighted"
 	return msg, map[string]any{"slot": slot, "operator": operator, "host": "crosstab.cell",
-		"kind": string(types.WeightKindProbability), "supported_kinds": []string{string(types.WeightKindFrequency)}}
+		"kind": string(types.WeightKindProbability), "supported_kinds": []string{string(types.WeightKindFrequency)},
+		"reason": ReasonFrequencyOnly}
 }
 
 // ScalesByHostFloor reports whether an overlay kind reads its host's

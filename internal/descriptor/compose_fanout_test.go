@@ -44,3 +44,23 @@ func TestComposeFanOutKinds_CapabilityNotesFanOut(t *testing.T) {
 		}
 	}
 }
+
+// TestManifestOverlayMultiLayer: the manifest overlay entry's
+// multi_layer is the runtime's own rule (overlayhost.ComposeMultiLayerKind
+// — the fan-out kinds and OVERLAY_PANEL_INDEX_VS_REF), so a client reads
+// which kinds emit one layer per target instead of copying the list.
+func TestManifestOverlayMultiLayer(t *testing.T) {
+	t.Parallel()
+	n := 0
+	for _, c := range OverlayCapabilities() {
+		if c.MultiLayer != overlayhost.ComposeMultiLayerKind(c.Kind) {
+			t.Errorf("%s multi_layer = %v, want %v", c.Kind, c.MultiLayer, !c.MultiLayer)
+		}
+		if c.MultiLayer {
+			n++
+		}
+	}
+	if want := len(overlayhost.ComposeFanOutKinds()) + 1; n != want {
+		t.Errorf("%d multi_layer kinds, want %d (fan-out kinds + the panel)", n, want)
+	}
+}

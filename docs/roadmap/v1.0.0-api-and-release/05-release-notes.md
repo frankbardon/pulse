@@ -333,9 +333,39 @@ TODO numbers are roadmap items, not GitHub issues.
   validated at `pulse.New`.
 - **Extension filterer `FieldInputs`** (TODO-778) receives the slot's
   params on both sides, including `params.fit_on`.
+- **`pulse.ParseMemoryLimit` and `pulse.MemoryCeiling`** (GH #453)
+  export the CLI's `--memory-limit` grammar, which the flag now calls:
+  a byte size or `N%` of the memory ceiling (RAM lowered to the cgroup
+  v2 `memory.max`). A refusal is `CLI_INPUT`. The host still applies
+  the result with `debug.SetMemoryLimit`.
 
 ### Wire and manifest
 
+- **Compose overlay layers name their spec and target** (GH #447). Every
+  `ComposedResponse.overlays` layer carries `spec_index` and
+  `spec_name`, and `target` when it was built for one target slot; the
+  manifest's `overlays[].multi_layer` marks the kinds that emit one
+  layer per target. Layer `name`s are unchanged.
+- **`details.reason` on three refusals** (GH #448). The missing-host
+  overlay refusal carries `matrix_host_required`,
+  `series_host_required` or `series_or_crosstab_host_required`;
+  `PULSE_EXTENSION_NOT_WEIGHT_AWARE` carries `not_weight_aware` and a
+  pending `PULSE_WEIGHT_UNSUPPORTED` carries `no_weighted_form`;
+  `PULSE_FORMULA_COMPILE_ERROR` carries `parse` or `compile`. Codes and
+  messages are unchanged.
+- **`PULSE_WEIGHT_UNSUPPORTED` `details.reason` is always a token.**
+  A permanent refusal's `reason` was its prose sentence; every arm now
+  carries a token naming its cause: `unweighted_inputs`,
+  `no_reference_weighted_form`, `weighted_bootstrap`,
+  `weighted_model_selection`, `frequency_only` (the frequency-only arm,
+  which had no `reason` or a prose one), `decimal_value_field` or
+  `no_weighted_form`. The explanation stays in the message.
+- **`details.path` on cohort open failures and `code` on predict
+  suggestions** (GH #448). A `SERVICE_RESOURCE` from opening a cohort,
+  a shard archive or a shard source names the file under
+  `details.path`; every predict suggestion carries a stable snake_case
+  `code` (`field_typo`, `missing_order_by`, `streamable_substitute`,
+  …; the `descriptor.SuggestionCode*` constants).
 - **Manifest `tests[].requires` and `post_tests[].requires`** list wire
   keys (`field`, `split_by`, …), not Go names (TODO-783).
 - **Manifest `overlays[].ref_kinds`** lists the `ref` arms' wire keys

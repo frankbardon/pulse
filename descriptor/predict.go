@@ -938,6 +938,11 @@ type SlotPair struct {
 // concrete proposal applies (e.g. ATTR_PERCENTILE has no streamable
 // peer); the caller should treat empty Proposed as advisory.
 //
+// Code is the suggestion's kind: a stable snake_case identifier, one
+// of the SuggestionCode* constants, that never changes when the Reason
+// prose is reworded. Match on Code — to pick localized copy or an
+// action — never on Reason. Every suggestion predict emits carries one.
+//
 // Confidence is a static heuristic in [0, 1]: 0.9 for high-certainty
 // single-candidate swaps and Levenshtein distance 1; 0.7 for distance
 // 2; 0.6 for multi-candidate type-class swaps; 0.5 for missing-param
@@ -945,11 +950,44 @@ type SlotPair struct {
 // streamability substitutes.
 type Suggestion struct {
 	Path       []string `json:"path"`
+	Code       string   `json:"code,omitempty"`
 	Reason     string   `json:"reason"`
 	Current    any      `json:"current,omitempty"`
 	Proposed   []any    `json:"proposed,omitempty"`
 	Confidence float64  `json:"confidence"`
 }
+
+// Suggestion.Code values: one per kind of suggestion predict emits.
+// The values are snake_case and stable; a new kind adds a constant.
+const (
+	// SuggestionCodeFieldTypo: a field reference not in the schema;
+	// Proposed lists the closest field names by edit distance.
+	SuggestionCodeFieldTypo = "field_typo"
+	// SuggestionCodeCategoricalAggregation: a numeric aggregation on a
+	// categorical field; Proposed lists categorical-friendly
+	// aggregators.
+	SuggestionCodeCategoricalAggregation = "categorical_aggregation"
+	// SuggestionCodeDecimalAggregation: an aggregation with no
+	// decimal128 implementation on a decimal field; Proposed lists the
+	// decimal-supported aggregators.
+	SuggestionCodeDecimalAggregation = "decimal_aggregation"
+	// SuggestionCodeDateAsCategory: GROUP_CATEGORY on a date field;
+	// Proposed is GROUP_DATE.
+	SuggestionCodeDateAsCategory = "date_as_category"
+	// SuggestionCodeMissingOrderBy: a window that needs order_by has
+	// none; Proposed lists the date and numeric fields.
+	SuggestionCodeMissingOrderBy = "missing_order_by"
+	// SuggestionCodeMissingPercentile: AGG_PERCENTILE without its
+	// percentile parameter; Proposed lists common quantiles.
+	SuggestionCodeMissingPercentile = "missing_percentile"
+	// SuggestionCodeStreamableSubstitute: an operator forces the
+	// buffered path and a streamable substitute exists; Proposed names
+	// it.
+	SuggestionCodeStreamableSubstitute = "streamable_substitute"
+	// SuggestionCodeNoStreamablePeer: an operator forces the buffered
+	// path and no streamable substitute exists; Proposed is empty.
+	SuggestionCodeNoStreamablePeer = "no_streamable_peer"
+)
 
 // UnionMemberPredict is one member of a predicted Request.Union.
 type UnionMemberPredict struct {

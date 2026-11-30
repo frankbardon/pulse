@@ -810,6 +810,7 @@ pulse: type MatrixOpRegistration field WeightAware bool
 pulse: type MemberSet interface
 pulse: type MemberSet imethod Kind() string
 pulse: type MemberSet imethod Len() int
+pulse: func MemoryCeiling() (int64, error)
 pulse: func New(opts pulse.Options) (*pulse.Pulse, error)
 pulse: type NumericRangeSpec struct
 pulse: type NumericRangeSpec field End *float64 "json:\"end,omitempty\""
@@ -882,6 +883,7 @@ pulse: type ParamMeta field Name string "json:\"name\""
 pulse: type ParamMeta field Required bool "json:\"required,omitempty\""
 pulse: func ParseFeatureProfile(data []byte) (*pulse.FeatureProfile, error)
 pulse: func ParseLookupTableFile(name string, data []byte) (pulse.LookupTable, error)
+pulse: func ParseMemoryLimit(s string) (int64, error)
 pulse: func ParseRangeTableFile(name string, data []byte) (pulse.RangeTable, error)
 pulse: type Population struct
 pulse: type Population field File []byte
@@ -2168,6 +2170,7 @@ pulse/descriptor: type OverlayCapability field Fields []string "json:\"fields,om
 pulse/descriptor: type OverlayCapability field Inferential bool "json:\"inferential,omitempty\""
 pulse/descriptor: type OverlayCapability field Intents []string "json:\"intents,omitempty\""
 pulse/descriptor: type OverlayCapability field Kind pulse/types.OverlayKind "json:\"kind\""
+pulse/descriptor: type OverlayCapability field MultiLayer bool "json:\"multi_layer,omitempty\""
 pulse/descriptor: type OverlayCapability field Params []pulse/descriptor.Param "json:\"params,omitempty\""
 pulse/descriptor: type OverlayCapability field Parts []pulse/descriptor.OverlayPart "json:\"parts,omitempty\""
 pulse/descriptor: type OverlayCapability field RefKinds []string "json:\"ref_kinds\""
@@ -2432,11 +2435,20 @@ pulse/descriptor: type SuggestedWeight field Field string "json:\"field\""
 pulse/descriptor: type SuggestedWeight field Kind string "json:\"kind\""
 pulse/descriptor: type SuggestedWeight field Source string "json:\"source\""
 pulse/descriptor: type Suggestion struct
+pulse/descriptor: type Suggestion field Code string "json:\"code,omitempty\""
 pulse/descriptor: type Suggestion field Confidence float64 "json:\"confidence\""
 pulse/descriptor: type Suggestion field Current any "json:\"current,omitempty\""
 pulse/descriptor: type Suggestion field Path []string "json:\"path\""
 pulse/descriptor: type Suggestion field Proposed []any "json:\"proposed,omitempty\""
 pulse/descriptor: type Suggestion field Reason string "json:\"reason\""
+pulse/descriptor: const SuggestionCodeCategoricalAggregation untyped string = "categorical_aggregation"
+pulse/descriptor: const SuggestionCodeDateAsCategory untyped string = "date_as_category"
+pulse/descriptor: const SuggestionCodeDecimalAggregation untyped string = "decimal_aggregation"
+pulse/descriptor: const SuggestionCodeFieldTypo untyped string = "field_typo"
+pulse/descriptor: const SuggestionCodeMissingOrderBy untyped string = "missing_order_by"
+pulse/descriptor: const SuggestionCodeMissingPercentile untyped string = "missing_percentile"
+pulse/descriptor: const SuggestionCodeNoStreamablePeer untyped string = "no_streamable_peer"
+pulse/descriptor: const SuggestionCodeStreamableSubstitute untyped string = "streamable_substitute"
 pulse/descriptor: type SweepAxisSummary struct
 pulse/descriptor: type SweepAxisSummary field Count int "json:\"count\""
 pulse/descriptor: type SweepAxisSummary field Name string "json:\"name\""
@@ -6462,7 +6474,10 @@ pulse/types: type OverlayLayer field Name string "json:\"name\""
 pulse/types: type OverlayLayer field Payload pulse/types.OverlayPayload "json:\"payload\""
 pulse/types: type OverlayLayer field Ref pulse/types.OverlayRef "json:\"ref\""
 pulse/types: type OverlayLayer field Scope pulse/types.OverlayScope "json:\"scope\""
+pulse/types: type OverlayLayer field SpecIndex *int "json:\"spec_index,omitempty\""
+pulse/types: type OverlayLayer field SpecName string "json:\"spec_name,omitempty\""
 pulse/types: type OverlayLayer field Summary *pulse/types.OverlaySummary "json:\"summary,omitempty\""
+pulse/types: type OverlayLayer field Target string "json:\"target,omitempty\""
 pulse/types: type OverlayLayer field Warnings []pulse/types.OverlayWarning "json:\"warnings,omitempty\""
 pulse/types: type OverlayLayer method (OverlayLayer) MarshalJSON() ([]byte, error)
 pulse/types: type OverlayMarginRef struct
@@ -7232,4 +7247,4 @@ pulse/types: type Window field Type pulse/types.WindowType "json:\"type\""
 pulse/types: type WindowType string
 pulse/types: type WindowType method (WindowType) Streamable() bool
 
-// golden-hash: 201ae141dd63bee7fad58ae112861b31ee68abe4513d1fcc597249841eca37a3
+// golden-hash: 915a9d613801454c844d8141321f590325dfd6ce16adba5051dc2597f23424a3
