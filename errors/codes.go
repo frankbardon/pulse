@@ -3258,10 +3258,14 @@ const (
 	// placeholders (`{{axis}}`, {"$var": "axis"}) for the for_each
 	// expansion, so a same-named template variable would make every such
 	// placeholder ambiguous; the declaration is refused rather than one
-	// reading silently winning. Raised at declaration validation (an
-	// author error, like PULSE_TEMPLATE_INVALID). Details carry the
-	// template under DetailTemplate, the shared name under
-	// DetailVariable, and the axis name's body path under "path".
+	// reading silently winning. A `$each` block's `as` binding follows the
+	// same rule: it may not share a name with a declared variable, an
+	// enclosing for_each / sweep axis or an enclosing `$each` binding, nor
+	// may an axis inside its body share the binding's name. Raised at
+	// declaration validation (an author error, like
+	// PULSE_TEMPLATE_INVALID). Details carry the template under
+	// DetailTemplate, the shared name under DetailVariable, and the axis
+	// name's (or the `as` key's) body path under "path".
 	PULSE_TEMPLATE_AXIS_COLLISION Code = "PULSE_TEMPLATE_AXIS_COLLISION"
 
 	// PULSE_TEMPLATE_EXPR_SPLICE indicates a template body carries a
@@ -3280,6 +3284,16 @@ const (
 	// DetailTemplate, the variable or axis name under DetailVariable, the
 	// body path under "path" and the slot name under "slot".
 	PULSE_TEMPLATE_EXPR_SPLICE Code = "PULSE_TEMPLATE_EXPR_SPLICE"
+
+	// PULSE_TEMPLATE_EACH_LIMIT indicates a render's `$each` blocks would
+	// expand to more elements than the fixed cap
+	// (template.MaxEachElements), counted across every block in the
+	// render with nested blocks counted per outer item. Raised at render,
+	// before the over-cap block expands. Details carry the template under
+	// DetailTemplate, the list variable under DetailVariable, the block's
+	// body path under "path", the cap under "limit" and the element count
+	// the block would have reached under "elements".
+	PULSE_TEMPLATE_EACH_LIMIT Code = "PULSE_TEMPLATE_EACH_LIMIT"
 
 	// PULSE_SPSS_DICT_INVALID indicates an SPSS `.sav` dictionary is
 	// structurally malformed: the file does not open with the `$FL2` /
@@ -5334,6 +5348,7 @@ var allCodes = []Code{
 	PULSE_TEMPLATE_RENDER_INVALID,
 	PULSE_TEMPLATE_AXIS_COLLISION,
 	PULSE_TEMPLATE_EXPR_SPLICE,
+	PULSE_TEMPLATE_EACH_LIMIT,
 	PULSE_SPSS_DICT_INVALID,
 	PULSE_SPSS_DICT_TRUNCATED,
 	PULSE_SPSS_FILE_EMPTY,

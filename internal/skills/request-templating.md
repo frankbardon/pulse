@@ -1,6 +1,6 @@
 ---
 name: request-templating
-description: Stored parameterised JSON requests — the {target, variables, body} wrapper, $var / {{}} / $when substitution, the variable types, directory discovery, hot reload, and the PULSE_TEMPLATE_* family. Not expr-lang.
+description: Stored parameterised JSON requests — the {target, variables, body} wrapper, $var / {{}} / $when / $each substitution, the variable types, directory discovery, hot reload, and the PULSE_TEMPLATE_* family. Not expr-lang.
 kind: design
 type: guide
 applies_to: process, compose, sample, facet, predict
@@ -12,7 +12,7 @@ requires: [capability:templates]
 
 Stored JSON rendering into a **validated typed request** — shape fixed once, caller supplies variables. Execution-free.
 
-**Not expr-lang.** `$var` / `{{}}` / `$when` substitute before decode; expressions run on *row fields* (`expression-language`). `{{}}` in an expression string (`expression`, `holdout`, overlay `params.formula`, feature `params.fit_on`, window `params.expression`, an `expression: true` param) is `_EXPR_SPLICE` at load, axis tokens too; whole `$var`, `{{{{` are legal.
+**Not expr-lang.** `$var` / `{{}}` / `$when` / `$each` substitute before decode; expressions run on *row fields* (`expression-language`). `{{}}` in an expression string (`expression`, `holdout`, overlay `params.formula`, feature `params.fit_on`, window `params.expression`, an `expression: true` param) is `_EXPR_SPLICE` at load, axis tokens too; whole `$var`, `{{{{` are legal.
 <!-- feature: capability:params -->
 Use a param: `"params":{"x":{"$var":"x"}}` + `params.x` (`request-params`).
 <!-- /feature -->
@@ -21,20 +21,9 @@ Use a param: `"params":{"x":{"$var":"x"}}` + `params.x` (`request-params`).
 
 `{"name"?, "description"?, "target", "variables"[], "body"}`; unknown top-level keys rejected. `target` ∈ `request`<!-- feature: capability:compose --> | `composed`<!-- /feature --><!-- feature: capability:process_chain --> | `chain`<!-- /feature --><!-- feature: capability:facet --> | `facet`<!-- /feature --><!-- feature: capability:sample --> | `sample`<!-- /feature --> (lowercase) picks the strict-decode root — required, never inferred. `name` derives from the file path; a disagreeing `name` key is rejected. `body` is a non-empty object, **not** runnable as-is.
 
-## Substitution — three forms
+## Substitution
 
-| Form | Rule |
-|---|---|
-| `{"$var":"bucket"}` | Marker **iff** `$var` is the only key and its value a non-empty string; replaced whole, **type-preserving** — `{"interval":{"$var":"bucket"}}` → `{"interval":10}`, never `"10"`. `{"$var":"x","other":1}` is literal data. |
-| `"{{name}}"` | Text inside a **string value** only; `{{ name }}` works, `{{{{` escapes `{{`. `list`/`period` have no text form → `_VAR_TYPE`. `{{` in an object **key** is rejected. |
-| `{"$when":"segs",…}` | Survives iff the variable resolved — **presence, not truthiness**: drops only when unsupplied AND undefaulted; supplied `""`/`[]`/`0`/`false` KEEPS it. Key stripped either way. Guards run **before** descent: markers in a dropped block never raise. Array drops compact the slice; root-level `$when` errors. |
-
-<!-- feature: capability:for_each -->
-A `for_each` item's axis placeholders pass through to its expansion (`item-fan-out`).
-<!-- /feature -->
-<!-- feature: capability:compose_sweep -->
-A `sweep`'s axis placeholders pass through in its `request`, `overlays`, `label` only (`compose-sweeps`).
-<!-- /feature -->
+Four forms — `{"$var":"x"}` slot marker (whole, type-preserving), `"{{x}}"` string sugar, `{"$when":"x",…}` presence guard, `{"$each":"list","as":"x","body":…}` repeated array element — and the axis scoping beside them: `template-substitution`.
 
 ## Variable types
 
@@ -92,7 +81,7 @@ Facade: `ListTemplates` (non-nil `[]Summary`), `GetTemplate`, `RenderTemplate` (
 
 A bad **declared default** is an author error → `PULSE_TEMPLATE_INVALID` (checked semantically at declaration: enum membership, date parse, period XOR); a bad **caller value** → `_VAR_TYPE` / `_VAR_ENUM`. Same split on names: `$var`/`{{}}`/`$when` naming an **undeclared** variable is an author error caught at validation (`_INVALID`); a **declared but unresolved** reference is render-time `_UNRESOLVED`.
 
-Also `_NOT_FOUND`, `_TARGET_UNKNOWN` (absent/unknown target), `_TARGET_MISMATCH` (`RenderTemplateRequest` on a non-`request` template), `_VAR_MISSING` (required, nothing resolved), `_VAR_UNKNOWN` (supplied, undeclared — never ignored), `_RENDER_INVALID` (strict decode failed, incl. a top-level slot this instance does not offer), `_AXIS_COLLISION` (a variable shares an item or sweep axis's name), `_EXPR_SPLICE`. Details carry `template` + `variable`; `pulse errors lookup CODE` is authoritative.
+Also `_NOT_FOUND`, `_TARGET_UNKNOWN` (absent/unknown target), `_TARGET_MISMATCH` (`RenderTemplateRequest` on a non-`request` template), `_VAR_MISSING` (required, nothing resolved), `_VAR_UNKNOWN` (supplied, undeclared — never ignored), `_RENDER_INVALID` (strict decode failed, incl. a top-level slot this instance does not offer), `_AXIS_COLLISION` (a variable, axis or `$each` binding shares a name), `_EXPR_SPLICE`, `_EACH_LIMIT` (`$each` cap). Details carry `template` + `variable`; `pulse errors lookup CODE` is authoritative.
 
 ## What render does NOT do
 
@@ -100,4 +89,4 @@ Render **never opens a cohort**: shape only; fields, types, operators, streamabi
 
 ## See
 
-`request-envelope` (body slot map) · `expression-language` (expr-lang over row fields).
+`template-substitution` (body syntax) · `request-envelope` (body slot map) · `expression-language` (expr-lang over row fields).

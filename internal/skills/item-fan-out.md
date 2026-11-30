@@ -74,6 +74,9 @@ A Compose `optimize` block fans out too, right after the `base` merge: its `name
 ## Templates, MCP and Explain
 
 - In a stored request template (`request-templating`) the renderer leaves a `for_each` item's own `{{axis}}` and `{"$var": "axis"}` untouched for the expansion — no escape needed; an axis token inside an expression is refused at load (`PULSE_TEMPLATE_EXPR_SPLICE`). Template variables still substitute beside them and inside `for_each` itself, so `"values": {"$var": "decays"}` takes an axis list from a `list` variable. Axis names must be literal; a template variable named like an axis is refused at load (`PULSE_TEMPLATE_AXIS_COLLISION`).
+<!-- feature: capability:templates -->
+- `for_each` or a template `$each` (`template-substitution`)? `$each` repeats any array element at render, so the engine never sees it; `for_each` fans one window, feature, attribute, aggregation or matrix item out after render, with `zip` / `product` modes and a predict `for_each` report, in a request written with or without a template.
+<!-- /feature -->
 - A cohort-bound MCP tool schema lets an item WITH `for_each` spell its field, type, `partition_by` / `order_by` keys and other enum-bound strings as `{{axis}}` placeholders; an item without one keeps the strict enums.
 - Explain describes the expanded items (each naming its column or result) and states each fan-out.
 

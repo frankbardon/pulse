@@ -130,11 +130,11 @@ fell back to its declared default and spliced in as the **number**
 value supplied, no default — was dropped entirely, with the array
 compacted so no `null` hole was left behind.
 
-## Substitution — three forms, and nothing else
+## Substitution — four forms, and nothing else
 
 There is no expression language in a template body. A body is a
-request with holes in it, not a program. The whole grammar is three
-forms.
+request with holes in it, not a program. The whole grammar is four
+forms: slot markers, string sugar, `$when` guards and `$each` blocks.
 
 ### Slot markers — `{"$var": "name"}`
 
@@ -215,6 +215,78 @@ error.
 A surviving *unguarded* marker naming a variable that resolved to
 nothing is `PULSE_TEMPLATE_UNRESOLVED`. A marker never silently
 vanishes — optionality is spelled `$when`, always.
+
+### Repeated elements — `{"$each": "list", "as": "x", "body": ...}`
+
+A `$each` block standing as an **array element** expands, at render
+time, to one rendered copy of `body` per item of a `list` variable, in
+list order. Inside `body`, the `as` name is bound to the current item:
+`{"$var": "x"}` splices it type-preserving and `{{x}}` interpolates
+its text, exactly as for a scalar variable.
+
+```json
+{
+  "variables": [{"name": "metrics", "type": "list", "items": "field"}],
+  "body": {
+    "aggregations": [
+      {"type": "AGG_COUNT", "label": "n"},
+      {"$each": "metrics", "as": "m",
+       "body": {"type": "AGG_SUM", "field": {"$var": "m"}, "label": "sum_{{m}}"}}
+    ]
+  }
+}
+```
+
+Rendered with `{"metrics": ["spend", "reach"]}`, `aggregations` holds
+three elements: the count, then `AGG_SUM` over `spend` and over
+`reach`. Literal siblings keep their places, and several blocks may
+share one array. It works in any array slot — `filterers`, `groups`,
+`aggregations`, crosstab axes, a `FILTER_INCLUDE` `values` list —
+because nothing downstream ever sees the block: the engine receives an
+ordinary request.
+
+The rules, shared by declaration validation and the render walk:
+
+- **Array elements only.** `$each` is a reserved key: any object
+  carrying it is a block, and a block anywhere else — an object value,
+  the root body, another block's `body` — is `PULSE_TEMPLATE_INVALID`
+  at `pulse.New()`. To fill a whole array, make the block its only
+  element.
+- **The block is closed.** It holds `$each`, `as`, `body` and an
+  optional `$when`; any other key is `PULSE_TEMPLATE_INVALID`. `$each`
+  names a declared `list` variable; `as` is a non-empty literal name;
+  `body` is any JSON value except `null`.
+- **Items are scalars.** A list's items are always scalars (lists do
+  not nest), so an item is a string, number, boolean or date.
+- **Empty is zero.** An empty list yields zero elements. An unresolved
+  list is `PULSE_TEMPLATE_UNRESOLVED`, unless the block carries a
+  `$when` — `{"$each": "metrics", "$when": "metrics", ...}` drops the
+  whole expansion instead.
+- **Guards inside work.** A `$when` inside `body` is evaluated per
+  element; a dropped body contributes no element.
+- **Names never collide.** An `as` name sharing its name with a
+  declared variable, an enclosing `for_each` / `sweep` axis or an
+  enclosing block's binding — or a `for_each` / `sweep` axis inside the
+  body named like the binding — is `PULSE_TEMPLATE_AXIS_COLLISION`.
+- **Never inside an expression.** A `{{x}}` binding token in an
+  expression string is `PULSE_TEMPLATE_EXPR_SPLICE`, as a variable's
+  is. A whole-value `{"$var": "x"}` marker may still supply the
+  expression.
+- **Capped.** One render expands at most 10,000 elements across all
+  its blocks, a nested block counted once per outer item
+  (`template.MaxEachElements`); past it, `PULSE_TEMPLATE_EACH_LIMIT`.
+  Splicing a list whole with `{"$var": "list"}` is not capped.
+
+Blocks nest: a block whose `body` holds an array with another block in
+it expands as a cross product, outer item outermost.
+
+**`$each` or `for_each`?** `$each` repeats at render time, in any
+array, and the engine never sees it. `for_each` (below) is a request
+feature that fans one window, feature, attribute, aggregation or matrix
+item out over parameter axes after render, with `zip` / `product`
+modes, and works in a request written without a template. Inside a
+template, a list variable can feed a `for_each` axis's `values`
+directly.
 
 ### Items that fan out — `for_each`
 
@@ -523,7 +595,7 @@ render-time `PULSE_TEMPLATE_UNRESOLVED`.
 | Code | Raised when | What the author or caller should do |
 |---|---|---|
 | `PULSE_TEMPLATE_NOT_FOUND` | the requested name is not registered — including every name on an engine with no template directories | Check the derived name (path relative to its own root, minus `.json`); check the roots are configured and reachable. |
-| `PULSE_TEMPLATE_INVALID` | a document failed declaration validation: malformed JSON, unknown wrapper key, non-object body, duplicate variable name, uninterpretable declaration, bad declared default, marker naming an undeclared variable, or `name` disagreeing with the path | Fix the document. This is always an **author** fault, and at startup it is fatal. |
+| `PULSE_TEMPLATE_INVALID` | a document failed declaration validation: malformed JSON, unknown wrapper key, non-object body, duplicate variable name, uninterpretable declaration, bad declared default, marker naming an undeclared variable, a malformed or misplaced `$each` block, or `name` disagreeing with the path | Fix the document. This is always an **author** fault, and at startup it is fatal. |
 | `PULSE_TEMPLATE_TARGET_UNKNOWN` | `target` is absent or not one of the five roots | Set `target` to one of the lowercase wire spellings (`request`, `composed`, `chain`, `facet`, `sample`). |
 | `PULSE_TEMPLATE_TARGET_MISMATCH` | `RenderTemplateRequest` is called on a template declaring some other (perfectly valid) target | The template is fine; the *method* is the mismatch: call `RenderTemplate` and read the pointer named in the message. Details carry `target` and `expected_target`. |
 | `PULSE_TEMPLATE_VAR_MISSING` | a `required` variable resolved to nothing — no supplied value, no default | Supply the variable, or give the declaration a default. |
@@ -532,8 +604,9 @@ render-time `PULSE_TEMPLATE_UNRESOLVED`.
 | `PULSE_TEMPLATE_VAR_ENUM` | a supplied value is not a member of an `enum`'s `values` set | Membership is exact and case-sensitive; the details carry the permitted set. |
 | `PULSE_TEMPLATE_UNRESOLVED` | an unguarded marker survived substitution — declared, but nothing resolved | Supply the variable, give it a default, or wrap the block in `$when`. Rendering hard-fails rather than emit a request carrying a literal marker string. |
 | `PULSE_TEMPLATE_RENDER_INVALID` | substitution succeeded but the rendered JSON failed **strict decode** into the target request type | Usually an unknown field, or a substituted value landing in a slot whose type it does not fit. |
-| `PULSE_TEMPLATE_AXIS_COLLISION` | a declared variable shares its name with an axis of a `for_each` item or a `sweep` in the body | Rename the variable or the axis. An **author** fault, raised at declaration validation like `PULSE_TEMPLATE_INVALID`. |
-| `PULSE_TEMPLATE_EXPR_SPLICE` | a `{{name}}` token — a variable's, or a `for_each` / `sweep` axis's — sits inside an expression string (`expression`, `holdout`, an overlay's `params.formula`, a feature's `params.fit_on`, an expression-capable param) | Pass the value as a request parameter — `"params": {"x": {"$var": "x"}}` and `params.x` in the expression — or supply the whole expression with a `{"$var": ...}` marker. An **author** fault, raised at declaration validation. |
+| `PULSE_TEMPLATE_AXIS_COLLISION` | a declared variable shares its name with an axis of a `for_each` item or a `sweep` in the body, or a `$each` binding shares its name with a declared variable, an axis or another binding in scope | Rename one of the two. An **author** fault, raised at declaration validation like `PULSE_TEMPLATE_INVALID`. |
+| `PULSE_TEMPLATE_EXPR_SPLICE` | a `{{name}}` token — a variable's, a `for_each` / `sweep` axis's, or a `$each` binding's — sits inside an expression string (`expression`, `holdout`, an overlay's `params.formula`, a feature's `params.fit_on`, an expression-capable param) | Pass the value as a request parameter — `"params": {"x": {"$var": "x"}}` and `params.x` in the expression — or supply the whole expression with a `{"$var": ...}` marker. An **author** fault, raised at declaration validation. |
+| `PULSE_TEMPLATE_EACH_LIMIT` | one render's `$each` blocks would expand to more than 10,000 elements (nested blocks counted per outer item) | Supply a shorter list, or stop nesting blocks into a cross product. Details carry `limit` and `elements`. |
 
 Every JSON request Pulse decodes is strict; a template keeps its own
 code. An unknown key fails `PULSE_TEMPLATE_RENDER_INVALID` with

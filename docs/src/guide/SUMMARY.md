@@ -379,6 +379,7 @@
     - [synth-shape-fit](skills/synth-shape-fit.md)
     - [synth-structural-rules](skills/synth-structural-rules.md)
     - [synthetic-data](skills/synthetic-data.md)
+    - [template-substitution](skills/template-substitution.md)
     - [test-variant-options](skills/test-variant-options.md)
     - [time-zones](skills/time-zones.md)
     - [time-zones-export](skills/time-zones-export.md)

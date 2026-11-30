@@ -12578,7 +12578,7 @@
         ]
       }
     ],
-    "error_codes_count": 482,
+    "error_codes_count": 483,
     "error_domains": [
       "CLI",
       "DATA",
@@ -13002,6 +13002,7 @@
       "PULSE_SYNTH_RULE_VALUE_INVALID",
       "PULSE_SYNTH_SOURCE_REQUIRED",
       "PULSE_TEMPLATE_AXIS_COLLISION",
+      "PULSE_TEMPLATE_EACH_LIMIT",
       "PULSE_TEMPLATE_EXPR_SPLICE",
       "PULSE_TEMPLATE_INVALID",
       "PULSE_TEMPLATE_NOT_FOUND",
@@ -15681,7 +15682,7 @@
       },
       {
         "name": "request-templating",
-        "description": "Stored parameterised JSON requests — the {target, variables, body} wrapper, $var / {{}} / $when substitution, the variable types, directory discovery, hot reload, and the PULSE_TEMPLATE_* family. Not expr-lang."
+        "description": "Stored parameterised JSON requests — the {target, variables, body} wrapper, $var / {{}} / $when / $each substitution, the variable types, directory discovery, hot reload, and the PULSE_TEMPLATE_* family. Not expr-lang."
       },
       {
         "name": "response-components",
@@ -15886,6 +15887,10 @@
       {
         "name": "synthetic-data",
         "description": "Entry point for synthetic data — `pulse synth from-schema` vs `pulse synth from-profile` (CLI + library; no MCP tool), the spec shape, the distribution registry, the determinism rule, and which focused synth skill answers each question."
+      },
+      {
+        "name": "template-substitution",
+        "description": "Request-template body syntax — the four substitution forms ($var slot markers, {{}} string sugar, $when guards, $each repeated array elements), their scoping beside for_each / sweep axes, and the refusals each raises. Entry skill: request-templating."
       },
       {
         "name": "test-variant-options",
@@ -22254,4 +22259,4 @@
   "errors": [],
   "warnings": []
 }
-// golden-hash: 13759326d30980b7489128f80e855b0479d8f876c850f45133ebc71f0970caf5
+// golden-hash: 34a65d3f31d8f95ddad3431313b7f560a8f6ab78309c9d9a33797e88fb22beb9

@@ -403,6 +403,16 @@ TODO numbers are roadmap items, not GitHub issues.
   order and the `return` digest are unchanged; predict echoes the
   switch, a Compose-level `return` refuses it, and without it the
   response is byte-identical.
+- **`$each` repeats an array element in a request template**
+  (TODO-754). `{"$each": "segs", "as": "s", "body": ...}` standing
+  as an array element renders to one copy of `body` per item of the
+  list variable `segs`, with `s` bound to the item (`{"$var": "s"}`,
+  `{{s}}`); an empty list gives none. It works in any array slot and
+  the engine never sees it. A misplaced or malformed block is refused
+  `PULSE_TEMPLATE_INVALID` at load, a binding named like a variable or
+  axis `PULSE_TEMPLATE_AXIS_COLLISION`, and a render past 10,000
+  expanded elements the new `PULSE_TEMPLATE_EACH_LIMIT`. Templates
+  without `$each` render byte-identically.
 - **`PULSE_WEIGHT_UNSUPPORTED` `details.reason` is always a token.**
   A permanent refusal's `reason` was its prose sentence; every arm now
   carries a token naming its cause: `unweighted_inputs`,

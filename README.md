@@ -367,6 +367,7 @@ The pack has two shapes. **Atomic** skills cover one registered surface each, an
 | `label-display` | Display labels at output time |
 | `streaming-and-watching` | Request hashing, streaming, `Watch`, derived cohorts |
 | `request-templating` | Stored parameterised requests |
+| `template-substitution` | Template body syntax: `$var`, `{{}}`, `$when`, `$each` |
 | `financial-cohorts` | `decimal128` money semantics |
 | `spss-cohorts` | SPSS `.sav` / `.zsav` import and `.sav` writing |
 | `synthetic-data` | `synth from-schema` / `from-profile` entry point; routes to the focused `synth-*` skills (capture, marginals, set fields, correlations, conflicts, fidelity report, determinism) |

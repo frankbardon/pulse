@@ -4514,12 +4514,12 @@ var codeMetadata = map[Code]Metadata{
 	},
 
 	PULSE_TEMPLATE_AXIS_COLLISION: {
-		Message: "The template declares a variable with the same name as an axis of a for_each item or a Compose sweep in its body. Inside that item (or the sweep's request, overlays and label) the renderer leaves the axis placeholders for the for_each or sweep expansion, so a same-named template variable would make each such placeholder ambiguous.",
+		Message: "The template declares a variable with the same name as an axis of a for_each item or a Compose sweep in its body, or a `$each` block binds an `as` name already in use (a declared variable, an enclosing for_each or sweep axis, an enclosing `$each` binding, or an axis inside the block's body). Inside that scope the placeholders `{{name}}` and `{\"$var\": \"name\"}` would be ambiguous, so the template is refused when it is loaded.",
 		Fixups: []Fixup{
 			{
 				Action: FixupReplaceField,
 				Path:   []string{"variables", "*"},
-				Hint:   "Rename either the template variable or the for_each or sweep axis named in the error details so the two no longer share a name, and update the placeholders that refer to the renamed one.",
+				Hint:   "Rename either the template variable, the for_each or sweep axis, or the `$each` binding named in the error details (details.path points at the axis name or the `as` key) so the two no longer share a name, and update the placeholders that refer to the renamed one.",
 			},
 		},
 	},
@@ -4534,6 +4534,17 @@ var codeMetadata = map[Code]Metadata{
 					"params":    map[string]any{"from_wave": map[string]any{"$var": "from_wave"}},
 					"filterers": []any{map[string]any{"type": "FILTER_EXPRESSION", "expression": "wave == params.from_wave"}},
 				}},
+			},
+		},
+	},
+
+	PULSE_TEMPLATE_EACH_LIMIT: {
+		Message: "The template's `$each` blocks would expand to more array elements in one render than the fixed cap allows (details.limit; nested blocks count once per outer item). The cap stops a long list or a nested cross product from building an unbounded request.",
+		Fixups: []Fixup{
+			{
+				Action: FixupReplaceField,
+				Path:   []string{"variables", "*"},
+				Hint:   "Supply a shorter value for the list variable named in the error details, or restructure the template so blocks do not nest into a cross product. A list that only fills one array slot can be spliced whole with a `{\"$var\": \"name\"}` marker, which is not capped.",
 			},
 		},
 	},

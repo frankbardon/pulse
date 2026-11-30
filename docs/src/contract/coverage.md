@@ -46,7 +46,7 @@ Legend: `yes` documented; **gap** required and missing; blank optional and missi
 | [MCP resources](#mcp-resources) | 3 | 0 |
 | [Operators](#operators) | 218 | 0 |
 | [Field types](#field-types) | 22 | 0 |
-| [Error codes](#error-codes) | 482 | 0 |
+| [Error codes](#error-codes) | 483 | 0 |
 | [Environment variables](#environment-variables) | 10 | 0 |
 
 ## Go API symbols
@@ -4109,6 +4109,7 @@ Legend: `yes` documented; **gap** required and missing; blank optional and missi
 | `PULSE_SYNTH_RULE_VALUE_INVALID` | yes | yes |
 | `PULSE_SYNTH_SOURCE_REQUIRED` | yes | yes |
 | `PULSE_TEMPLATE_AXIS_COLLISION` | yes | yes |
+| `PULSE_TEMPLATE_EACH_LIMIT` | yes |  |
 | `PULSE_TEMPLATE_EXPR_SPLICE` | yes | yes |
 | `PULSE_TEMPLATE_INVALID` | yes | yes |
 | `PULSE_TEMPLATE_NOT_FOUND` | yes |  |
