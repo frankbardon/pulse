@@ -5,7 +5,8 @@ an AI client, or as a library inside a larger binary.
 
 Pulse is one Go binary with no installer, config file or daemon. Every
 deployment is some shape of "put the binary somewhere, set
-`PULSE_DATA_DIR`, run it" ([Installation](../getting-started/installation.md)).
+`PULSE_DATA_DIR`, run it" ([Installation](../getting-started/installation.md)),
+or a container image that already carries both ([Mode 4](#mode-4-container-image)).
 
 > **LLM agents using MCP:** the `session-bootstrap` skill (via
 > `pulse_skills_get`) covers the session. This page covers the operator
@@ -53,6 +54,69 @@ custom `afero.Fs` and `PULSE_DATA_DIR` is not read. Start at the
 [Embedder Walkthrough](../library/embedder-walkthrough.md); serving MCP
 from your own binary is [Serving MCP](../library/mcp-serving.md).
 
+## Mode 4: Container image
+
+Each release from `v1.0.0-rc.1` on publishes a multi-arch image
+(linux/amd64, linux/arm64) to GHCR:
+
+```bash
+docker pull ghcr.io/frankbardon/pulse:v1.0.0
+```
+
+`:<tag>` names one release; `:latest` follows the newest tag without
+`-`, so a pre-release never moves it. The image carries the same binary
+as the release archive `pulse_<version>_linux_<arch>.tar.gz`, on a
+digest-pinned `gcr.io/distroless/static` base (no shell; CA
+certificates and the zone database included). It runs as the non-root
+user `65532`, its entrypoint is `pulse`, and `PULSE_DATA_DIR=/data` is a
+volume and the working directory. Every argument after the image name
+is a `pulse` command:
+
+```bash
+docker volume create pulse-data
+docker run --rm -v pulse-data:/data -v "$PWD":/in:ro \
+  ghcr.io/frankbardon/pulse:v1.0.0 import csv -i /in/sales.csv -o sales.pulse
+docker run --rm -v pulse-data:/data ghcr.io/frankbardon/pulse:v1.0.0 cohort inspect sales.pulse
+```
+
+**MCP.** `pulse mcp` speaks over stdio, so the host launches the
+container with `-i` (keep stdin open) and no `-t` (a TTY corrupts the
+JSON-RPC stream):
+
+```json
+{
+  "mcpServers": {
+    "pulse": {
+      "command": "docker",
+      "args": ["run", "-i", "--rm", "-v", "pulse-data:/data",
+               "ghcr.io/frankbardon/pulse:v1.0.0", "mcp"]
+    }
+  }
+}
+```
+
+**The data volume.** A named volume starts as the image's `/data`,
+which the image's user owns, so imports and materialized outputs can be
+written. A bind mount keeps the host directory's ownership: make it
+writable by uid `65532`, or run as your own user
+(`--user "$(id -u):$(id -g)"`). Add `--read-only` to the container
+when the volume is the only place Pulse should write. `pulse_import`
+reads source files only inside its jail, the working directory (`/data`
+here), so mount sources under the volume rather than beside it when
+agents import over MCP.
+
+**Verify the image** before you deploy it. The release workflow attests
+the pushed digest:
+
+```bash
+gh attestation verify oci://ghcr.io/frankbardon/pulse:v1.0.0 --repo frankbardon/pulse
+```
+
+Pin the digest it verified (`ghcr.io/frankbardon/pulse@sha256:…`)
+rather than the tag where the deployment allows. `make image` builds the
+same image locally from `make dist` output, without pushing ([Release
+snapshot](../contributing/local-ci.md#release-snapshot)).
+
 ## Production hardening
 
 - **Filesystem.** `pulse mcp` reads every cohort under the data
@@ -92,7 +156,8 @@ tagged commit ([Verify a download's provenance](../getting-started/installation.
 A deployment pipeline can run that command as a gate. Each archive's
 SPDX JSON SBOM (`<archive>.spdx.json`) lists the Go modules compiled
 into the binary, for a vulnerability scanner or a license audit. SBOMs
-and attestations start with `v1.0.0-rc.1`. A `go install` build has
+and attestations start with `v1.0.0-rc.1`. The container image carries
+its own attestation ([Mode 4](#mode-4-container-image)). A `go install` build has
 neither: it is built on your machine from the module proxy, which
 checks module content against the Go checksum database instead.
 

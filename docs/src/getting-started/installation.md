@@ -66,6 +66,20 @@ read from its embedded build info; feed it to a vulnerability scanner
 or a license audit. SBOMs and attestations start with `v1.0.0-rc.1`;
 earlier tags carry archives and checksums only.
 
+## Run the container image
+
+Releases from `v1.0.0-rc.1` on also publish a multi-arch image
+(linux/amd64, linux/arm64) holding the same binary:
+
+```bash
+docker run --rm ghcr.io/frankbardon/pulse:v1.0.0 --version
+```
+
+`:latest` follows the newest release that is not a pre-release. The
+image runs as a non-root user with `PULSE_DATA_DIR=/data`; volumes, MCP
+under `docker run -i` and image verification are on
+[Deployment](../ops/deployment.md#mode-4-container-image).
+
 ## Install with `go install`
 
 With a Go toolchain at the version `go.mod` names (1.26.1 today):

@@ -199,3 +199,60 @@ jobs:
           case "$TAG" in
             *-*) gh release edit "$TAG" --prerelease --repo "$GITHUB_REPOSITORY" ;;
           esac
+
+  # Pushes the container image (Dockerfile, `make image`) for linux/amd64
+  # and linux/arm64 to GHCR once the release is published: the image
+  # repackages this run's dist-linux-* archives, so it runs the release
+  # binary. It always pushes :<tag>, and :latest only for a tag without
+  # `-` (never a pre-release). It attests the pushed digest (provenance
+  # stored beside the image in the registry; no storage record, which
+  # only an organization-owned repository can create). The only job with
+  # `packages: write`. TestRepoReleaseImage_Gated (internal/tools/citest)
+  # pins the gating and the tag rule.
+  image:
+    needs: [release, vulncheck]
+    if: ${{ !cancelled() && needs.release.result == 'success' && needs.vulncheck.result == 'success' }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+      id-token: write
+      attestations: write
+    env:
+      IMAGE: ghcr.io/frankbardon/pulse
+      TAG: ${{ github.ref_name }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: dist-linux-*
+          path: dist
+          merge-multiple: true
+
+      - uses: docker/setup-buildx-action@v4
+
+      - uses: docker/login-action@v4
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ github.token }}
+
+      - name: Build and push the image
+        id: push
+        run: |
+          tags="-t $IMAGE:$TAG"
+          case "$TAG" in
+            *-*) ;;
+            *) tags="$tags -t $IMAGE:latest" ;;
+          esac
+          make image VERSION="$TAG" IMAGE_FLAGS="--push $tags --metadata-file image-metadata.json"
+          echo "digest=$(jq -r '."containerimage.digest"' image-metadata.json)" >> "$GITHUB_OUTPUT"
+
+      - name: Attest the image
+        uses: actions/attest-build-provenance@v4
+        with:
+          subject-name: ${{ env.IMAGE }}
+          subject-digest: ${{ steps.push.outputs.digest }}
+          push-to-registry: true
+          create-storage-record: false

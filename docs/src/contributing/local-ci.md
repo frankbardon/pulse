@@ -408,6 +408,31 @@ never takes Latest. The `apidiff` job is skipped under a release's
 (`internal/tools/citest`) pin the attestations, their scopes and the
 syft pin.
 
+After the publish, the `image` job (`needs: [release, vulncheck]`, the
+only job with `packages: write`) pushes the container image to GHCR. It
+runs `make image` over this run's `dist-linux-amd64` and
+`dist-linux-arm64` archives, so the image holds the release binary,
+pushes `ghcr.io/frankbardon/pulse:<tag>` (plus `:latest` only for a
+tag without `-`), and attests the pushed digest
+(`actions/attest-build-provenance`, `push-to-registry: true`).
+`TestRepoReleaseImage_Gated` pins its gating and the tag rule;
+`TestRepoImage_DockerfileTracksRelease` holds the `Dockerfile` to
+`release-dist.sh`'s linux archive name, a digest-pinned distroless base
+and its non-root `pulse` runtime. **One-time owner step:** a GHCR
+package starts private. Before `v1.0.0-rc.1`, after the first push, set
+the `pulse` package's visibility to public (the repository's
+Packages, Package settings, Change visibility), or `docker pull` needs
+a login.
+
+`make image VERSION=<tag>` builds the same image locally from the
+linux archives `make dist` left in `dist/`, as a multi-platform OCI
+tarball (`bin/pulse_<tag>_image.oci.tar`); it never pushes. The OCI
+exporter needs a buildx builder with the `docker-container` driver
+(`docker buildx create --name pulse-oci --driver docker-container`, then
+`BUILDX_BUILDER=pulse-oci make image ...`) or Docker's containerd image
+store. To run one platform, load it instead:
+`make image VERSION=<tag> IMAGE_PLATFORMS=linux/arm64 IMAGE_FLAGS="--load -t pulse:dev"`.
+
 ### Release snapshot
 
 `release-snapshot.yml` is a dry run of the release, dispatched by hand
@@ -420,11 +445,15 @@ gh workflow run release-snapshot.yml --ref <branch>
 It calls `release-build.yml`, the tag's own build path, under the
 version `v0.0.0-snapshot.<12-char sha>`, and leaves the six archives,
 `checksums.txt` and the SBOMs as the `release-assets` workflow artifact
-for seven days (`gh run download <run-id> -n release-assets`). It
-cannot publish: every permission in it and in `release-build.yml` is
-read, so the token can neither create nor upload to a release, and with
-no `id-token` it cannot attest. Attestations are therefore proved only
-by a real tag. `TestRepoReleaseSnapshot_CannotPublish`
+for seven days (`gh run download <run-id> -n release-assets`). Its
+`image` job runs `make image` over the snapshot's `dist-linux-*`
+archives (artifact `image-oci`, the multi-platform OCI tarball), then
+loads each platform and checks that `pulse --version` prints the
+snapshot version (arm64 under QEMU). It cannot publish: every
+permission in it and in `release-build.yml` is read, so the token can
+neither create nor upload to a release nor push an image, and with no
+`id-token` it cannot attest. Attestations and the push are therefore
+proved only by a real tag. `TestRepoReleaseSnapshot_CannotPublish`
 (`internal/tools/citest`) holds both workflows to dispatch / call
 triggers only, no write scope and no publish, attest or push verb, and
 checks that `release.yml` builds through the same workflow. It is not a

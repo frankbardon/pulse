@@ -608,6 +608,15 @@ TODO numbers are roadmap items, not GitHub issues.
   download with `gh attestation verify <file> --repo frankbardon/pulse`.
   A failed attestation blocks the release. `checksums.txt` still
   covers the archives only.
+- **A container image on GHCR** (TODO-683).
+  `ghcr.io/frankbardon/pulse:<version>` (linux/amd64, linux/arm64) holds
+  the release's linux binary on a distroless base, runs as a non-root
+  user with `PULSE_DATA_DIR=/data` as a volume, and takes a `pulse`
+  command as its arguments (`docker run -i --rm -v pulse-data:/data
+  ghcr.io/frankbardon/pulse:<version> mcp` for an MCP host). `:latest`
+  follows the newest release that is not a pre-release. The image is
+  attested; check it with `gh attestation verify
+  oci://ghcr.io/frankbardon/pulse:<version> --repo frankbardon/pulse`.
 
 ## Every migration section
 

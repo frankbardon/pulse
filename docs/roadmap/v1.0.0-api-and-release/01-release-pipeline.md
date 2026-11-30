@@ -49,6 +49,7 @@
 - Each archive contains the `pulse` binary plus `LICENSE`, `THIRD_PARTY_NOTICES.md` and `README.md`.
 - A `checksums.txt` file (SHA-256) is attached.
 - SBOMs and provenance (decided in v1-backlog E3-S4, TODO #681; was an optional follow-up): one SPDX JSON SBOM per archive (`<archive>.spdx.json`, syft at a pinned version, `release-dist.sh --sbom-only`), and GitHub artifact attestations (keyless, OIDC + Sigstore) instead of cosign: build provenance over the archives and `checksums.txt`, plus one SBOM attestation per archive. A separate `attest` job holds the only OIDC scopes; a failed attestation blocks the publish. `release-snapshot.yml` dry-runs the same build path (`release-build.yml`) on a branch without publishing. First live at `v1.0.0-rc.1`.
+- Container image (decided in v1-backlog E3-S5, TODO #683): `ghcr.io/frankbardon/pulse`, linux/amd64 + linux/arm64, the release's linux binary repackaged onto a digest-pinned distroless static base (`Dockerfile`, `make image`), pushed by a separate `image` job after the release with `:latest` only for a non-pre-release tag, and attested. Owner step before rc.1: set the GHCR package public.
 
 **Publish:**
 - Upload to the GitHub Release that `flow-finalize` created (`gh release upload --clobber`). If none exists, create one with GitHub's generated notes.

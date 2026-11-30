@@ -1,0 +1,4 @@
+# The image (Dockerfile) reads only the linux release archives from
+# dist/; everything else stays out of the build context.
+*
+!dist/pulse_*_linux_*.tar.gz

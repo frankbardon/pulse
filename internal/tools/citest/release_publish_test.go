@@ -65,7 +65,9 @@ func withValue(l, k string) (string, bool) {
 // checksums.txt; every archive gets an SBOM attestation whose predicate
 // is that archive's SBOM; nothing softens an attestation step; and every
 // publishing (`contents: write`) job needs every attesting job to have
-// succeeded, so a failed attestation blocks the release.
+// succeeded, so a failed attestation blocks the release. An attesting job
+// that itself needs the publisher (the image, pushed after the release)
+// is exempt from that last rule.
 func releaseAttestProblems(src string, tails []string, sbomSuffix string) []string {
 	jobs := parseJobs(src)
 	var probs []string
@@ -140,6 +142,9 @@ func releaseAttestProblems(src string, tails []string, sbomSuffix string) []stri
 		}
 		cond, _ := j.key("if")
 		for _, a := range attesters {
+			if slices.Contains(a.needs(), j.name) {
+				continue // attests what this job published (the image)
+			}
 			if !slices.Contains(j.needs(), a.name) {
 				probs = append(probs, releaseWorkflow+": "+j.name+" publishes but does not need "+a.name+"; a failed attestation would not block it")
 			} else if !strings.Contains(cond, "needs."+a.name+".result == 'success'") {

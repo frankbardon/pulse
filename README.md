@@ -433,6 +433,7 @@ make docs     # Regenerate the Analysis Guide (docs/src/guide) and build mdBook
 make doc-checks  # fast documentation checks (links, snippets, CLI flags page, removed names, coverage matrix); CI's docs job
 make linkcheck-external  # HEAD-check every http(s) link in the docs (network, manual only)
 make dist     # 6-platform release archives (binary + completions/) + checksums.txt in ./dist (VERSION=v1.2.3); DIST_FLAGS=--sbom-only then adds one SPDX SBOM per archive (needs syft)
+make image    # release container image (linux/amd64 + linux/arm64) from make dist's linux archives, as an OCI tarball; needs docker buildx, never pushes
 make sites ARGS="op MAT_PCA"  # change-site checklist (op / new-op / slot) for contributors
 make clean    # Remove artifacts
 ```

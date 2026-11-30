@@ -229,7 +229,9 @@ for target in $TARGETS; do
 	if [ "$goos" = "windows" ]; then
 		(cd "$stage" && zip -q "$OUTDIR_ABS/$name.zip" "$bin" LICENSE THIRD_PARTY_NOTICES.md README.md $COMPLETION_FILES)
 	else
-		tar -czf "$OUTDIR_ABS/$name.tar.gz" -C "$stage" "$bin" LICENSE THIRD_PARTY_NOTICES.md README.md $COMPLETION_FILES
+		# COPYFILE_DISABLE keeps macOS bsdtar from adding AppleDouble ._*
+		# entries (extended attributes); GNU tar ignores it.
+		COPYFILE_DISABLE=1 tar -czf "$OUTDIR_ABS/$name.tar.gz" -C "$stage" "$bin" LICENSE THIRD_PARTY_NOTICES.md README.md $COMPLETION_FILES
 	fi
 done
 

@@ -7,9 +7,12 @@ name: Release snapshot
 # It runs the tag's build path (release-build.yml) under a snapshot
 # version, v0.0.0-snapshot.<12-char sha>, and leaves the six archives,
 # checksums.txt and the SBOMs as workflow artifacts (release-assets) for
-# a week. It cannot publish: every permission is read, so the token can
-# neither create a release nor upload to one, and with no id-token it
-# cannot attest. The guard step refuses a tag ref, which is release.yml's
+# a week. Its image job builds the container image (Dockerfile, `make
+# image`) for linux/amd64 and linux/arm64 from the dist-linux-* archives
+# as an OCI layout tarball (artifact image-oci), never pushed, and
+# smoke-runs `pulse --version` on each platform. It cannot publish: every
+# permission is read, so the token can neither create a release, upload
+# to one nor push to a registry, and with no id-token it cannot attest. The guard step refuses a tag ref, which is release.yml's
 # job. TestRepoReleaseSnapshot_CannotPublish (internal/tools/citest)
 # pins this shape.
 on:
@@ -47,3 +50,50 @@ jobs:
     with:
       version: ${{ needs.version.outputs.version }}
       retention-days: 7
+
+  # The multi-arch image release.yml would push, built without pushing.
+  # The archives are this run's dist-linux-* artifacts, so the image
+  # runs the snapshot's own binary; the smoke step checks its version.
+  image:
+    needs: [version, build]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    env:
+      VERSION: ${{ needs.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: dist-linux-*
+          path: dist
+          merge-multiple: true
+
+      # QEMU runs the arm64 image on the amd64 runner (the build itself
+      # runs nothing, so only the smoke step needs it).
+      - uses: docker/setup-qemu-action@v4
+
+      - uses: docker/setup-buildx-action@v4
+
+      - name: Build the image (OCI layout, linux/amd64 + linux/arm64)
+        run: make image VERSION="$VERSION" IMAGE_OCI="image/pulse_${VERSION}_image.oci.tar"
+
+      - name: Smoke-run pulse --version on each platform
+        run: |
+          for arch in amd64 arm64; do
+            make image VERSION="$VERSION" IMAGE_PLATFORMS="linux/$arch" IMAGE_FLAGS="--load -t pulse-snapshot:$arch"
+            out="$(docker run --rm --platform "linux/$arch" "pulse-snapshot:$arch" --version)"
+            echo "linux/$arch: $out"
+            if [ "$out" != "pulse version $VERSION" ]; then
+              echo "release-snapshot: linux/$arch image printed '$out', want 'pulse version $VERSION'" >&2
+              exit 1
+            fi
+          done
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: image-oci
+          path: image/*.oci.tar
+          if-no-files-found: error
+          retention-days: 7
