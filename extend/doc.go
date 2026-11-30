@@ -66,6 +66,12 @@
 // probes aggregator, grouper and attribute factories and rejects a
 // mismatch with PULSE_EXTENSION_STREAMABLE_MISMATCH.
 //
+// A sibling may also declare an ordering rather than a faster path: a
+// grouper value implementing KeyRanker emits its buckets by rank on
+// every arm instead of in string order. Its rank must derive from the
+// key and the grouper's configuration only, because the engine ranks
+// keys on fresh instances built from the same spec.
+//
 // # Matrix operators
 //
 // A MAT_* extension (MatrixOperator, built by a MatrixFactory) is

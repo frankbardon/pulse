@@ -35,7 +35,7 @@ Legend: `yes` documented; **gap** required and missing; blank optional and missi
 
 | Row kind | Rows | Gaps |
 |---|---:|---:|
-| [Go API symbols](#go-api-symbols) | 2863 | 0 |
+| [Go API symbols](#go-api-symbols) | 2864 | 0 |
 | [Options fields](#options-fields) | 36 | 0 |
 | [Request slots](#request-slots) | 31 | 0 |
 | [Response slots](#response-slots) | 12 | 0 |
@@ -1476,6 +1476,7 @@ Legend: `yes` documented; **gap** required and missing; blank optional and missi
 | `extend.FittedRegression` | yes |  | yes |
 | `extend.Grouper` | yes |  | yes |
 | `extend.GrouperFactory` |  |  | yes |
+| `extend.KeyRanker` | yes |  | yes |
 | `extend.MarginalEffect` | yes |  | yes |
 | `extend.MarginsOutput` |  |  | yes |
 | `extend.MarginsRegression` | yes |  | yes |

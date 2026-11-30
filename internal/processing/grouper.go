@@ -186,15 +186,30 @@ type keyOrderGate interface {
 	keyOrdered() bool
 }
 
+// KeyRankSource is keyOrderer's exported twin for a grouper the engine
+// did not build: the root adapter of an extension grouper implements it
+// and forwards the embedder's extend.KeyRanker. KeyRankFunc returns the
+// rank (keyRank's contract: from the key and the configuration alone)
+// or nil when the adapted value declares none — nil is no key order,
+// the alphabetical path, byte-identically.
+type KeyRankSource interface {
+	KeyRankFunc() func(key string) (float64, bool)
+}
+
 // keyOrderFilter returns g's intrinsic key order as an ordering-only
-// filter, or nil when g does not implement keyOrderer (nil g included)
-// or its keyOrderGate is off.
+// filter, or nil when g implements neither keyOrderer nor a non-nil
+// KeyRankSource (nil g included) or its keyOrderGate is off.
 func keyOrderFilter(g Grouper) *includeFilter {
 	if gate, ok := g.(keyOrderGate); ok && !gate.keyOrdered() {
 		return nil
 	}
 	if ko, ok := g.(keyOrderer); ok {
 		return &includeFilter{rank: ko.keyRank}
+	}
+	if src, ok := g.(KeyRankSource); ok {
+		if rank := src.KeyRankFunc(); rank != nil {
+			return &includeFilter{rank: rank}
+		}
 	}
 	return nil
 }
@@ -304,8 +319,8 @@ func stringsAxisKey(tuple []string) types.AxisKey {
 // includeFilterOf extracts the emission order of a grouper's buckets —
 // its fitted emission order (emissionOrderer) first, then an active
 // include list (IncludeOrdered), then its intrinsic key order
-// (keyOrderer) — returning nil for a grouper with none of them
-// (extension groupers fall through to sort.Strings via orderKeysByInclude).
+// (keyOrderer, or an extension grouper's KeyRankSource) — returning nil
+// for a grouper with none of them (sort.Strings via orderKeysByInclude).
 func includeFilterOf(g Grouper) *includeFilter {
 	if eo, ok := g.(emissionOrderer); ok {
 		return eo.emissionOrder()

@@ -338,6 +338,11 @@ TODO numbers are roadmap items, not GitHub issues.
   a byte size or `N%` of the memory ceiling (RAM lowered to the cgroup
   v2 `memory.max`). A refusal is `CLI_INPUT`. The host still applies
   the result with `debug.SetMemoryLimit`.
+- **`extend.KeyRanker`** (TODO-816) lets an extension grouper declare
+  its key order, as the built-in numeric groupers do: implement
+  `KeyRank(key string) (float64, bool)` and its buckets emit by rank on
+  every arm instead of as strings (`"2"` before `"10"`). The rank must
+  depend only on the key and the grouper's configuration.
 
 ### Wire and manifest
 

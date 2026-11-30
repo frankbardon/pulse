@@ -650,6 +650,17 @@ type grpMeta struct {
 
 func (g grpMeta) Components() (map[string]any, error) { return g.emit(g.inner) }
 
+// KeyRankFunc is processing.KeyRankSource: the embedder's
+// extend.KeyRanker.KeyRank when the value implements it, else nil (no
+// key order — string order, byte-identically). On grpCore, so every
+// adapted wrapper forwards it without doubling the capability switch.
+func (g grpCore) KeyRankFunc() func(key string) (float64, bool) {
+	if kr, ok := g.inner.(extend.KeyRanker); ok {
+		return kr.KeyRank
+	}
+	return nil
+}
+
 // extendInner exposes the embedder's own value. Every grouper wrapper
 // embeds grpCore, so grpMerge can unwrap its merge partner.
 func (g grpCore) extendInner() extend.Grouper { return g.inner }

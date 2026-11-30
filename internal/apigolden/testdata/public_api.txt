@@ -3395,6 +3395,8 @@ pulse/extend: type FittedRegression field Type pulse/types.RegressionType
 pulse/extend: type Grouper interface
 pulse/extend: type Grouper imethod Group(rows pulse/extend.Rows, field string) (map[string][]int, error)
 pulse/extend: type GrouperFactory func(spec *pulse/types.Group, schema *pulse/encoding.Schema) (pulse/extend.Grouper, error)
+pulse/extend: type KeyRanker interface
+pulse/extend: type KeyRanker imethod KeyRank(key string) (rank float64, ok bool)
 pulse/extend: type MarginalEffect struct
 pulse/extend: type MarginalEffect field Estimate float64
 pulse/extend: type MarginalEffect field Outcome string
@@ -7247,4 +7249,4 @@ pulse/types: type Window field Type pulse/types.WindowType "json:\"type\""
 pulse/types: type WindowType string
 pulse/types: type WindowType method (WindowType) Streamable() bool
 
-// golden-hash: 915a9d613801454c844d8141321f590325dfd6ce16adba5051dc2597f23424a3
+// golden-hash: e2b1c11556789bdc43c8b7ab51494ec6320af64a8189b7973396839c89f3c311
