@@ -21,6 +21,23 @@ func LocalWall(sec int64, z *Zone) int64 {
 	return sec + int64(z.Offset(sec))
 }
 
+// LocalWallAmbiguous returns LocalWall(sec, z) together with whether that
+// reading is one a fall-back transition shows twice — the reading a clock
+// in z gives at sec is also the reading it gives at another instant an
+// offset step away, so the wall clock alone cannot say which instant it
+// was. A writer that stores the bare reading (the `.sav` DATETIME has no
+// offset slot) counts these. A nil or UTC-equivalent zone is never
+// ambiguous. A spring-forward gap never arises here: every instant has a
+// reading.
+func LocalWallAmbiguous(sec int64, z *Zone) (wall int64, ambiguous bool) {
+	wall = LocalWall(sec, z)
+	if z == nil || z.IsUTC() {
+		return wall, false
+	}
+	_, kind, _ := ResolveLocal(wall, z, AmbiguityEarlier)
+	return wall, kind == LocalAmbiguous
+}
+
 // ElapsedDays returns (to - from) seconds as fractional days. The
 // division is the only operation, so the result is the same on every
 // architecture.

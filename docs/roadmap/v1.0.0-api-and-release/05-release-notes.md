@@ -374,6 +374,17 @@ TODO numbers are roadmap items, not GitHub issues.
   seconds, with `min_iso` / `max_iso` in the request's time zone. Both
   were refused; `vec_*` still is. The population overlays refuse a set
   field. `FacetField.kind` may gain values, so give it a default arm.
+- **`pulse export spss --tz` writes the local wall clock** (TODO-751).
+  A non-UTC zone was refused `PULSE_SPSS_EXPORT_UNSUPPORTED`; a `.sav`
+  DATETIME has no offset slot, so the export now writes each
+  `datetime`'s naive local reading (`date` never moves) and the
+  manifest labels spss `export.formats[].time_zone` `local_wall_clock`,
+  a new value beside `local_offset`. Re-import with
+  `pulse import spss --source-tz <zone>`. A value in a fall-back hour,
+  which the clock shows twice, warns the new
+  `PULSE_SPSS_WALL_CLOCK_AMBIGUOUS` (field and count) and re-imports
+  only under `--dst-policy earlier|later`. No zone, or UTC, is
+  byte-identical.
 - **`PULSE_WEIGHT_UNSUPPORTED` `details.reason` is always a token.**
   A permanent refusal's `reason` was its prose sentence; every arm now
   carries a token naming its cause: `unweighted_inputs`,

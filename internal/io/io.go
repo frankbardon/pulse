@@ -583,8 +583,11 @@ type ExportJob struct {
 	// the UTF8 datetime columns of arrow / parquet) carries the local
 	// literal. The `.sav` writer encodes from raw storage, where a
 	// DATETIME is a naive wall-clock count with no offset slot, so it
-	// refuses a non-UTC zone with PULSE_SPSS_EXPORT_UNSUPPORTED rather
-	// than silently ignore or lossily apply it.
+	// writes each instant's LOCAL wall-clock reading (manifest label
+	// `local_wall_clock`); re-import it with `--source-tz` naming the same
+	// zone. A fall-back hour's two instants read the same there, so a
+	// value in it is warned PULSE_SPSS_WALL_CLOCK_AMBIGUOUS (field and
+	// count), never refused.
 	TimeZone string
 	// Strict turns a cohort writer's "this value was not stored exactly"
 	// warning into Run's error, so nothing is written: the `.sav` writer's

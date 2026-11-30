@@ -324,8 +324,8 @@ var utcIdentityExports = []pio.Format{pio.FormatCSV, pio.FormatTSV, pio.FormatND
 
 // TestUTCZoneIsIdentity_Export: naming "UTC" or "Etc/UTC" on an export
 // writes bytes identical to naming no zone; the Europe/Berlin control
-// proves the fixture notices an applied zone on every row-stream format
-// (spss refuses a non-UTC zone instead).
+// proves the fixture notices an applied zone on every format (spss
+// writes the local wall clock).
 func TestUTCZoneIsIdentity_Export(t *testing.T) {
 	t.Parallel()
 
@@ -358,12 +358,6 @@ func TestUTCZoneIsIdentity_Export(t *testing.T) {
 		}
 		t.Run(f.String()+"/control-Europe/Berlin", func(t *testing.T) {
 			got, err := export(t, f, berlinZone)
-			if f == pio.FormatSPSS {
-				if err == nil {
-					t.Fatal("spss exported under a non-UTC zone")
-				}
-				return
-			}
 			if err != nil {
 				t.Fatal(err)
 			}

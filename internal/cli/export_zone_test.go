@@ -18,9 +18,9 @@ func runExportCLI(args ...string) error {
 }
 
 // TestExport_TZFlag: --tz renders datetimes as local offset literals on
-// a text export, leaves the default UTC output alone, is refused by the
-// .sav writer and by export predict --format spss, and an unknown zone
-// is PULSE_TIMEZONE_UNKNOWN on both leaves.
+// a text export, leaves the default UTC output alone, writes the local
+// wall clock into a .sav (accepted by export predict --format spss too),
+// and an unknown zone is PULSE_TIMEZONE_UNKNOWN on both leaves.
 func TestExport_TZFlag(t *testing.T) {
 	t.Parallel()
 
@@ -55,12 +55,18 @@ func TestExport_TZFlag(t *testing.T) {
 		t.Fatalf("--tz moved a date column:\n%s", read(local))
 	}
 
-	err = runExportCLI("spss", "-i", cohort, "-o", filepath.Join(dir, "x.sav"), "--tz", "Europe/Berlin")
-	wantCode(t, err, perrors.PULSE_SPSS_EXPORT_UNSUPPORTED)
-	err = runExportCLI("predict", "-i", cohort, "--format", "spss", "--tz", "Europe/Berlin")
-	wantCode(t, err, perrors.PULSE_SPSS_EXPORT_UNSUPPORTED)
-	if err := runExportCLI("spss", "-i", cohort, "-o", filepath.Join(dir, "utc.sav"), "--tz", "UTC"); err != nil {
+	berlin, utc := filepath.Join(dir, "x.sav"), filepath.Join(dir, "utc.sav")
+	if err := runExportCLI("spss", "-i", cohort, "-o", berlin, "--tz", "Europe/Berlin"); err != nil {
+		t.Fatalf("--tz Europe/Berlin on spss: %v", err)
+	}
+	if err := runExportCLI("predict", "-i", cohort, "--format", "spss", "--tz", "Europe/Berlin"); err != nil {
+		t.Fatalf("export predict --format spss --tz Europe/Berlin: %v", err)
+	}
+	if err := runExportCLI("spss", "-i", cohort, "-o", utc, "--tz", "UTC"); err != nil {
 		t.Fatalf("--tz UTC on spss: %v", err)
+	}
+	if read(berlin) == read(utc) {
+		t.Fatal("--tz Europe/Berlin on spss wrote the UTC file; the local wall clock was not applied")
 	}
 
 	err = runExportCLI("csv", "-i", cohort, "-o", filepath.Join(dir, "bad.csv"), "--tz", "+05:30")

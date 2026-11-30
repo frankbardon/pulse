@@ -206,6 +206,17 @@ type DataEncoder struct {
 	// far, in first-seen column order. See [DataEncoder.Warnings].
 	inexact      map[int]*inexactRun
 	inexactOrder []int
+
+	// zone is the export's non-UTC render zone (CohortSource.TimeZone), nil
+	// for the UTC path. Under it a `datetime` is written as its LOCAL
+	// wall-clock reading. See [DataEncoder.SetZone].
+	zone *temporal.Zone
+
+	// ambiguous records, per plan column, the `datetime` values whose local
+	// reading a fall-back hour shows twice, in first-seen column order. See
+	// [DataEncoder.Warnings].
+	ambiguous      map[int]*inexactRun
+	ambiguousOrder []int
 }
 
 // inexactRun is one variable's u64 values past 2^53: how many, and the first.
@@ -414,7 +425,19 @@ func (e *DataEncoder) writeColumn(col *ColumnPlan, c Case) error {
 		return e.putNumeric(col, c, float64(temporal.DayToUnixFloat(v.Num))+float64(spssEpochOffsetSeconds))
 
 	case EncodeDateTimeSeconds:
-		return e.putNumeric(col, c, v.Num+float64(spssEpochOffsetSeconds))
+		sec := v.Num
+		if e.zone != nil && !v.Null {
+			// A `.sav` DATETIME has no offset slot, so a zoned export
+			// writes the instant's LOCAL reading. The repeated hour of a
+			// fall-back reads the same for two instants: counted, warned,
+			// written (PULSE_SPSS_WALL_CLOCK_AMBIGUOUS).
+			wall, amb := temporal.LocalWallAmbiguous(int64(v.Num), e.zone)
+			if amb {
+				e.noteAmbiguous(col, int64(v.Num))
+			}
+			sec = float64(wall)
+		}
+		return e.putNumeric(col, c, sec+float64(spssEpochOffsetSeconds))
 
 	case EncodeCategoricalCode:
 		if v.Null {
@@ -518,9 +541,39 @@ func (e *DataEncoder) noteInexact(col *ColumnPlan, v uint64) error {
 	return nil
 }
 
+// SetZone makes a `datetime` variable carry each instant's wall-clock
+// reading in z rather than its UTC reading (ExportJob.TimeZone / --tz). A
+// nil or UTC-equivalent zone leaves the encode byte-identical. date
+// variables never move: a calendar day has no clock.
+func (e *DataEncoder) SetZone(z *temporal.Zone) {
+	if z != nil && z.IsUTC() {
+		z = nil
+	}
+	e.zone = z
+}
+
+// noteAmbiguous records one `datetime` value whose local reading a fall-back
+// hour shows twice. Never a refusal, not even under strict: every value is
+// written, and re-import under a DST policy picks one of the two instants.
+func (e *DataEncoder) noteAmbiguous(col *ColumnPlan, sec int64) {
+	at := int(col.Index)
+	run, ok := e.ambiguous[at]
+	if !ok {
+		if e.ambiguous == nil {
+			e.ambiguous = make(map[int]*inexactRun)
+		}
+		run = &inexactRun{firstRow: e.cases + 1}
+		e.ambiguous[at] = run
+		e.ambiguousOrder = append(e.ambiguousOrder, at)
+	}
+	run.count++
+}
+
 // Warnings returns one PULSE_SPSS_INTEGER_INEXACT per variable that was
-// handed a u64 past 2^53, in the order the variables first met one. Nil when
-// none was (and always under strict, which refuses the first instead).
+// handed a u64 past 2^53, in the order the variables first met one (none
+// under strict, which refuses the first instead), then one
+// PULSE_SPSS_WALL_CLOCK_AMBIGUOUS per `datetime` variable a zoned export
+// wrote a repeated fall-back reading into. Nil when there is neither.
 func (e *DataEncoder) Warnings() []*errors.CodedError {
 	var out []*errors.CodedError
 	for _, at := range e.inexactOrder {
@@ -530,7 +583,30 @@ func (e *DataEncoder) Warnings() []*errors.CodedError {
 		}
 		out = append(out, inexactIntegerError(col, e.schema.Fields[col.Field].Name, e.inexact[at]))
 	}
+	for _, at := range e.ambiguousOrder {
+		col := e.columnAt(at)
+		if col == nil {
+			continue
+		}
+		out = append(out, wallClockAmbiguousWarning(col, e.schema.Fields[col.Field].Name, e.zone.Name(), e.ambiguous[at]))
+	}
 	return out
+}
+
+// wallClockAmbiguousWarning is one variable's PULSE_SPSS_WALL_CLOCK_AMBIGUOUS.
+func wallClockAmbiguousWarning(col *ColumnPlan, field, zone string, run *inexactRun) *errors.CodedError {
+	return errors.NewCodedErrorWithDetails(errors.PULSE_SPSS_WALL_CLOCK_AMBIGUOUS,
+		"spss: the datetime field "+strconv.Quote(field)+" holds "+strconv.FormatInt(run.count, 10)+
+			" value(s) in a fall-back hour "+zone+" shows twice (first at row "+strconv.FormatInt(run.firstRow, 10)+
+			"); the variable "+strconv.Quote(col.Name)+" stores the naive local reading, which is the same for both "+
+			"instants of that hour, so re-import with --source-tz "+zone+" needs --dst-policy earlier or later to read them",
+		map[string]any{
+			errors.DetailSPSSVariable: col.Name,
+			errors.DetailSPSSField:    field,
+			errors.DetailSPSSCount:    run.count,
+			errors.DetailSPSSFirstRow: run.firstRow,
+			errors.DetailTimeZone:     zone,
+		})
 }
 
 // columnAt finds the plan column with the given Index.

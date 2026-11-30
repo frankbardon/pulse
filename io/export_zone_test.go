@@ -236,27 +236,138 @@ func TestExport_UTCTimeZoneIsByteIdentical(t *testing.T) {
 	}
 }
 
-// TestExport_SPSSRefusesNonUTCZone: the .sav writer encodes raw storage
-// into naive wall-clock DATETIMEs with no offset slot, so a non-UTC zone
-// is refused — by Run and by Predict, with the same code.
-func TestExport_SPSSRefusesNonUTCZone(t *testing.T) {
-	t.Parallel()
+// berlinFallBack reports whether instant sec reads 02:xx on Berlin's
+// 2026-10-25 clock — the hour the fall-back shows twice.
+func berlinFallBack(t *testing.T, sec int64) bool {
+	t.Helper()
+	l := time.Unix(sec, 0).In(loc(t, "Europe/Berlin"))
+	return l.Month() == time.October && l.Day() == 25 && l.Hour() == 2
+}
 
-	fs, _ := zoneExportCohort(t)
+// exportSPSSZone exports zone.pulse to .sav under tz and returns the
+// bytes and the report.
+func exportSPSSZone(t *testing.T, fs afero.Fs, tz string) ([]byte, *pio.ExportReport) {
+	t.Helper()
 	w, _ := pio.NewWriterToBuffer(pio.FormatSPSS, pio.WriterOptions{})
 	job := pio.NewExportJob("zone.pulse", w)
 	job.FS = fs
-	job.TimeZone = "Asia/Kolkata"
-	_, runErr := job.Run(context.Background())
-	_, predErr := job.Predict(context.Background())
-	for verb, err := range map[string]error{"Run": runErr, "Predict": predErr} {
-		var ce *perrors.CodedError
-		if !stderrors.As(err, &ce) || ce.Code != perrors.PULSE_SPSS_EXPORT_UNSUPPORTED {
-			t.Fatalf("%s: err = %v, want PULSE_SPSS_EXPORT_UNSUPPORTED", verb, err)
+	job.TimeZone = tz
+	rep, err := job.Run(context.Background())
+	if err != nil {
+		t.Fatalf("export spss tz=%q: %v", tz, err)
+	}
+	if err := w.Close(); err != nil {
+		t.Fatal(err)
+	}
+	return w.Bytes(), rep
+}
+
+// TestExport_SPSSWritesLocalWallClock: a zoned .sav export writes every
+// `datetime` as its naive LOCAL reading (a DATETIME has no offset slot),
+// leaves `date` alone, and warns PULSE_SPSS_WALL_CLOCK_AMBIGUOUS once for
+// the field, with the count and first row of the values in Berlin's
+// repeated fall-back hour. Kolkata has no fall-back and warns nothing.
+// Predict no longer refuses, in step with Run.
+func TestExport_SPSSWritesLocalWallClock(t *testing.T) {
+	t.Parallel()
+
+	fs, instants := zoneExportCohort(t)
+	base, _ := exportSPSSZone(t, fs, "")
+	for _, zone := range []string{"Europe/Berlin", "Asia/Kolkata"} {
+		out, rep := exportSPSSZone(t, fs, zone)
+		ts := columnOf(t, pio.FormatSPSS, out, "ts")
+		wantCount, wantFirst := int64(0), int64(0)
+		for i, cell := range ts {
+			if want := time.Unix(instants[i], 0).In(loc(t, zone)).Format("2006-01-02T15:04:05"); cell != want {
+				t.Fatalf("%s row %d: .sav reads %s, want the local wall clock %s", zone, i, cell, want)
+			}
+			if zone == "Europe/Berlin" && berlinFallBack(t, instants[i]) {
+				if wantCount == 0 {
+					wantFirst = int64(i + 1)
+				}
+				wantCount++
+			}
 		}
-		if ce.Details[perrors.DetailTimeZone] != "Asia/Kolkata" || ce.Details["option"] != "--tz" {
-			t.Fatalf("%s: details = %v", verb, ce.Details)
+		if d := columnOf(t, pio.FormatSPSS, out, "d"); strings.Join(d, ",") != strings.Join(columnOf(t, pio.FormatSPSS, base, "d"), ",") {
+			t.Fatalf("%s: date column moved under a zone", zone)
 		}
+		var amb []*perrors.CodedError
+		for _, w := range rep.TargetWarnings {
+			if w.Code == perrors.PULSE_SPSS_WALL_CLOCK_AMBIGUOUS {
+				amb = append(amb, w)
+			}
+		}
+		if wantCount == 0 {
+			if len(amb) != 0 {
+				t.Fatalf("%s: warned %v with no repeated hour", zone, amb)
+			}
+		} else {
+			if len(amb) != 1 {
+				t.Fatalf("%s: %d ambiguity warnings, want 1: %v", zone, len(amb), rep.TargetWarnings)
+			}
+			d := amb[0].Details
+			if d[perrors.DetailSPSSField] != "ts" || d[perrors.DetailSPSSCount] != wantCount ||
+				d[perrors.DetailSPSSFirstRow] != wantFirst || d[perrors.DetailTimeZone] != zone {
+				t.Fatalf("%s: details = %v, want field ts, count %d, first_row %d", zone, d, wantCount, wantFirst)
+			}
+		}
+
+		w, _ := pio.NewWriterToBuffer(pio.FormatSPSS, pio.WriterOptions{})
+		job := pio.NewExportJob("zone.pulse", w)
+		job.FS = fs
+		job.TimeZone = zone
+		if _, err := job.Predict(context.Background()); err != nil {
+			t.Fatalf("%s: Predict refused what Run writes: %v", zone, err)
+		}
+	}
+}
+
+// TestExport_SPSSLocalWallClockRoundTrips: a Berlin .sav re-imported with
+// the same source zone recovers every instant outside the repeated
+// fall-back hour; inside it, --dst-policy earlier reads the first
+// occurrence (CEST), so the CEST half is exact and the CET half lands an
+// hour early — the loss PULSE_SPSS_WALL_CLOCK_AMBIGUOUS names.
+func TestExport_SPSSLocalWallClockRoundTrips(t *testing.T) {
+	t.Parallel()
+
+	fs, instants := zoneExportCohort(t)
+	sav, _ := exportSPSSZone(t, fs, "Europe/Berlin")
+	r, err := pio.NewReaderFromBytes(pio.FormatSPSS, sav, pio.ReaderOptions{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	rfs := afero.NewMemMapFs()
+	imp := pio.NewImportJob(r, "re.pulse")
+	imp.FS = rfs
+	imp.SourceTZ = "Europe/Berlin"
+	imp.DSTPolicy = pio.DSTPolicyEarlier
+	if _, err := imp.Run(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	w, _ := pio.NewWriterToBuffer(pio.FormatCSV, pio.WriterOptions{})
+	job := pio.NewExportJob("re.pulse", w)
+	job.FS = rfs
+	if _, err := job.Run(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	_ = w.Close()
+	back := columnOf(t, pio.FormatCSV, w.Bytes(), "ts")
+	shifted := 0
+	for i, cell := range back {
+		got, err := time.Parse(time.RFC3339, cell)
+		if err != nil {
+			t.Fatal(err)
+		}
+		switch {
+		case got.Unix() == instants[i]:
+		case berlinFallBack(t, instants[i]) && got.Unix() == instants[i]-3600:
+			shifted++
+		default:
+			t.Fatalf("row %d re-imported as %s, want %s", i, cell, time.Unix(instants[i], 0).UTC().Format(time.RFC3339))
+		}
+	}
+	if shifted != 4 {
+		t.Fatalf("%d fall-back values read an hour early, want the 4 CET quarter hours", shifted)
 	}
 }
 
@@ -313,8 +424,9 @@ func TestExport_UnknownTimeZoneRefused(t *testing.T) {
 
 // TestManifestExportCapability_TimeZone pins the manifest's per-format
 // time_zone label against what each real writer does with a Berlin
-// export: "local_offset" formats read back offset literals, "refused"
-// formats fail the export.
+// export: "local_offset" formats read back offset literals,
+// "local_wall_clock" formats the naive local reading, "refused" formats
+// fail the export.
 func TestManifestExportCapability_TimeZone(t *testing.T) {
 	t.Parallel()
 
@@ -338,6 +450,14 @@ func TestManifestExportCapability_TimeZone(t *testing.T) {
 			_ = w.Close()
 			if cell := columnOf(t, f, w.Bytes(), "ts")[0]; !strings.HasSuffix(cell, "+01:00") {
 				t.Fatalf("%s: labelled local_offset but rendered %q", fc.Name, cell)
+			}
+		case "local_wall_clock":
+			if runErr != nil {
+				t.Fatalf("%s: %v", fc.Name, runErr)
+			}
+			_ = w.Close()
+			if cell := columnOf(t, f, w.Bytes(), "ts")[0]; cell != "2026-03-28T23:00:00" {
+				t.Fatalf("%s: labelled local_wall_clock but wrote %q, want the naive Berlin reading", fc.Name, cell)
 			}
 		case "refused":
 			if runErr == nil {

@@ -3240,6 +3240,7 @@ pulse/errors: const PULSE_SPSS_TYPE_NOT_RESTORED pulse/errors.Code = "PULSE_SPSS
 pulse/errors: const PULSE_SPSS_VALUE_COLLISION pulse/errors.Code = "PULSE_SPSS_VALUE_COLLISION"
 pulse/errors: const PULSE_SPSS_VALUE_LABELS_DROPPED pulse/errors.Code = "PULSE_SPSS_VALUE_LABELS_DROPPED"
 pulse/errors: const PULSE_SPSS_VERY_LONG_STRING_INVALID pulse/errors.Code = "PULSE_SPSS_VERY_LONG_STRING_INVALID"
+pulse/errors: const PULSE_SPSS_WALL_CLOCK_AMBIGUOUS pulse/errors.Code = "PULSE_SPSS_WALL_CLOCK_AMBIGUOUS"
 pulse/errors: const PULSE_SPSS_WIDTH_OVERFLOW pulse/errors.Code = "PULSE_SPSS_WIDTH_OVERFLOW"
 pulse/errors: const PULSE_SPSS_ZSAV_BLOCK_CORRUPT pulse/errors.Code = "PULSE_SPSS_ZSAV_BLOCK_CORRUPT"
 pulse/errors: const PULSE_SPSS_ZSAV_INVALID pulse/errors.Code = "PULSE_SPSS_ZSAV_INVALID"
@@ -7266,4 +7267,4 @@ pulse/types: type Window field Type pulse/types.WindowType "json:\"type\""
 pulse/types: type WindowType string
 pulse/types: type WindowType method (WindowType) Streamable() bool
 
-// golden-hash: 39c21e0294e08266b35b3fdb853f2bf72ce348c2f3ff5e5f41d9ca92d7615a8e
+// golden-hash: fed8b353bf9402a9b3c8808ebfd6db516a38793aee5e2247e4defec8fe019132

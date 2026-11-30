@@ -53,8 +53,7 @@ A naive literal (no `Z`, no offset) imports as UTC unless the import names a sou
 
 ## Export in a zone
 
-`export --tz Zone` renders each `datetime` with its local offset (`2024-03-10T08:00:00+05:30`); the stored instant is unchanged. Default: UTC `Z`. `convert` has no `--tz`.
-SPSS export refuses a non-UTC `--tz` (`PULSE_SPSS_EXPORT_UNSUPPORTED`).
+`export --tz Zone` renders each `datetime` in the zone; the stored instant is unchanged. Default: UTC `Z`. Per-format forms (offset literals, the SPSS local wall clock) and re-import: [`time-zones-export`](time-zones-export.md).
 
 ## Gotchas
 
@@ -62,4 +61,4 @@ SPSS export refuses a non-UTC `--tz` (`PULSE_SPSS_EXPORT_UNSUPPORTED`).
 
 ## See
 
-[`import-source-zones`](import-source-zones.md), [`grouper-design`](grouper-design.md), [`calendar-formulas`](calendar-formulas.md), [`type-datetime`](type-datetime.md), [`type-date`](type-date.md), [`request-envelope`](request-envelope.md), [`session-format-flags`](session-format-flags.md), [`overlay-system`](overlay-system.md).
+[`import-source-zones`](import-source-zones.md), [`time-zones-export`](time-zones-export.md), [`grouper-design`](grouper-design.md), [`calendar-formulas`](calendar-formulas.md), [`type-datetime`](type-datetime.md), [`type-date`](type-date.md), [`request-envelope`](request-envelope.md), [`session-format-flags`](session-format-flags.md), [`overlay-system`](overlay-system.md).

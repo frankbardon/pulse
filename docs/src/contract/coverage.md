@@ -35,7 +35,7 @@ Legend: `yes` documented; **gap** required and missing; blank optional and missi
 
 | Row kind | Rows | Gaps |
 |---|---:|---:|
-| [Go API symbols](#go-api-symbols) | 2866 | 0 |
+| [Go API symbols](#go-api-symbols) | 2867 | 0 |
 | [Options fields](#options-fields) | 36 | 0 |
 | [Request slots](#request-slots) | 31 | 0 |
 | [Response slots](#response-slots) | 12 | 0 |
@@ -46,7 +46,7 @@ Legend: `yes` documented; **gap** required and missing; blank optional and missi
 | [MCP resources](#mcp-resources) | 3 | 0 |
 | [Operators](#operators) | 218 | 0 |
 | [Field types](#field-types) | 22 | 0 |
-| [Error codes](#error-codes) | 481 | 0 |
+| [Error codes](#error-codes) | 482 | 0 |
 | [Environment variables](#environment-variables) | 10 | 0 |
 
 ## Go API symbols
@@ -1343,6 +1343,7 @@ Legend: `yes` documented; **gap** required and missing; blank optional and missi
 | `errors.PULSE_SPSS_VALUE_COLLISION` |  |  | yes |
 | `errors.PULSE_SPSS_VALUE_LABELS_DROPPED` |  |  | yes |
 | `errors.PULSE_SPSS_VERY_LONG_STRING_INVALID` |  |  | yes |
+| `errors.PULSE_SPSS_WALL_CLOCK_AMBIGUOUS` |  |  | yes |
 | `errors.PULSE_SPSS_WIDTH_OVERFLOW` |  |  | yes |
 | `errors.PULSE_SPSS_ZSAV_BLOCK_CORRUPT` |  |  | yes |
 | `errors.PULSE_SPSS_ZSAV_INVALID` |  |  | yes |
@@ -4073,6 +4074,7 @@ Legend: `yes` documented; **gap** required and missing; blank optional and missi
 | `PULSE_SPSS_VALUE_COLLISION` | yes | yes |
 | `PULSE_SPSS_VALUE_LABELS_DROPPED` | yes |  |
 | `PULSE_SPSS_VERY_LONG_STRING_INVALID` | yes |  |
+| `PULSE_SPSS_WALL_CLOCK_AMBIGUOUS` | yes | yes |
 | `PULSE_SPSS_WIDTH_OVERFLOW` | yes | yes |
 | `PULSE_SPSS_ZSAV_BLOCK_CORRUPT` | yes |  |
 | `PULSE_SPSS_ZSAV_INVALID` | yes |  |

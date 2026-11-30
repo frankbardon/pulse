@@ -563,13 +563,17 @@ form. An instant whose historical offset is not a whole minute (a
 pre-1900 local mean time) keeps the `…Z` form: RFC 3339 cannot spell it.
 
 Text formats carry the literal as text, and so do `arrow` / `parquet`,
-whose `datetime` columns are UTF8 strings. `export spss` refuses a
-non-UTC zone (`PULSE_SPSS_EXPORT_UNSUPPORTED`, `details.option` =
-`--tz`), and `export predict --format spss --tz ...` predicts that: a
-`.sav` DATETIME is a naive wall-clock count with no offset slot. The
-library knob is `io.ExportJob.TimeZone`; the manifest's
-`export.formats[].time_zone` says per format (`local_offset` /
-`refused`).
+whose `datetime` columns are UTF8 strings. A `.sav` DATETIME is a naive
+wall-clock count with no offset slot, so `export spss --tz Zone` writes
+each instant's LOCAL wall-clock reading (`2026-03-29T08:00:00` under
+`Asia/Kolkata`); re-import it with `pulse import spss --source-tz Zone`
+to recover the instants. A fall-back hour's two instants read the same,
+so a value in it warns `PULSE_SPSS_WALL_CLOCK_AMBIGUOUS` (details name the
+field and the count; never a refusal), and re-importing that hour needs
+`--dst-policy earlier|later`. `export predict --format spss --tz ...`
+accepts the zone. The library knob is `io.ExportJob.TimeZone`; the
+manifest's `export.formats[].time_zone` says per format (`local_offset`,
+`local_wall_clock` for spss, or `refused`).
 
 ```bash
 pulse export csv -i orders.pulse -o orders.csv --tz Asia/Kolkata

@@ -17,10 +17,11 @@ source dictionary rather than inventing one.
 > emitted. Asking for ZSAV output is
 > `PULSE_SPSS_COMPRESSION_UNSUPPORTED`, not a silent downgrade.
 
-> **`--include` and a non-UTC `--tz` are refused, not ignored.** The
-> `.sav` writer encodes from the cohort's raw storage, not from the
-> rendered row stream those transform. See [What this leaf
-> refuses](#what-this-leaf-refuses). `--labels` is not a row rewrite
+> **`--include` is refused, not ignored.** The `.sav` writer encodes
+> from the cohort's raw storage, not from the rendered row stream it
+> transforms. See [What this leaf refuses](#what-this-leaf-refuses). A
+> non-UTC `--tz` writes the local wall clock — see [Time
+> zones](#time-zones). `--labels` is not a row rewrite
 > here: it becomes `.sav` value labels — see [Value labels](#value-labels).
 
 > **Illegal variable names stop the export by default.** `--sanitize-names`
@@ -360,18 +361,40 @@ survive without a binding.
 
 ## What this leaf refuses
 
-`--include` and a non-UTC `--tz` are **refused with
-`PULSE_SPSS_EXPORT_UNSUPPORTED`**, not silently dropped (`details.option`
-names the flag). `--tz` is refused because a `.sav` DATETIME is a naive
-wall-clock second count with no offset slot: the local reading would lose
-the offset that tells a fall-back hour's two instants apart. The `.sav`
-always carries UTC wall-clock values; `--tz UTC` / `Etc/UTC` is accepted
-and byte-identical. For offset-bearing local literals export a text
-format (`pulse export csv --tz ...`).
+`--include` is **refused with `PULSE_SPSS_EXPORT_UNSUPPORTED`**, not
+silently dropped (`details.option` names the flag).
 
 ```bash
 pulse export spss -i d.pulse -o out.sav --include age
 ```
+
+## Time zones
+
+A `.sav` DATETIME is a naive wall-clock second count with no offset slot,
+so `--tz Zone` (`ExportJob.TimeZone`) writes every `datetime` as its
+LOCAL wall-clock reading in `Zone` — `2026-07-01T17:30:00` under
+`Asia/Kolkata` for the instant `2026-07-01T12:00:00Z`. `date` variables
+are calendar days and never move. No zone, `UTC` or `Etc/UTC` writes UTC
+readings, byte-identical to before. The zone is not recorded in the file
+or the metadata sidecar: re-import names it.
+
+```bash
+pulse export spss -i d.pulse -o out.sav --tz Europe/Berlin
+pulse import spss -i out.sav -o back.pulse --source-tz Europe/Berlin --dst-policy earlier
+```
+
+The re-import recovers every instant except those in a fall-back hour:
+the clock shows that hour twice, so its two instants write the same
+number. The export warns `PULSE_SPSS_WALL_CLOCK_AMBIGUOUS` once per
+variable holding such a value (`details.cohort_field`, `count`,
+`first_row`, `tz`) and writes every case; it is never a refusal, not even
+under `--strict`. Re-importing that hour needs `--dst-policy earlier` or
+`later`, which reads every value in it as one of the two instants (the
+default `error` refuses with `PULSE_IMPORT_DST_AMBIGUOUS`). For offset
+literals that keep every instant, export a text format
+(`pulse export csv --tz ...`). The manifest labels spss
+`export.formats[].time_zone` `local_wall_clock`, distinct from the text
+formats' lossless `local_offset`.
 
 ```
 error: PULSE_SPSS_EXPORT_UNSUPPORTED: spss: --include is not available on
@@ -465,7 +488,7 @@ and every string lives in the schema block's dictionaries.
 | `PULSE_SPSS_SIDECAR_ABSENT` / `_STALE` / `_INVALID` / `_IGNORED` | `PULSE_SPSS_CHARSET_UNENCODABLE` in cell text |
 | `PULSE_SPSS_CHARSET_UNSUPPORTED` / `_UNENCODABLE` in dictionary text | `PULSE_SPSS_EXPORT_UNSUPPORTED` for a dictionary ID with no source code |
 | `PULSE_SPSS_COLUMN_UNMAPPED`, `PULSE_SPSS_DERIVED_UNFOLDABLE` | |
-| `PULSE_SPSS_EXPORT_UNSUPPORTED` for `--include` / non-UTC `--tz` / a value-label binding beside a sidecar | |
+| `PULSE_SPSS_EXPORT_UNSUPPORTED` for `--include` / a value-label binding beside a sidecar | `PULSE_SPSS_WALL_CLOCK_AMBIGUOUS` under a non-UTC `--tz` |
 | `PULSE_LABEL_FIELD_UNKNOWN` / `_NOT_CATEGORICAL` / `_KEY_INVALID` / `_TABLE_NOT_ENUMERABLE` / `_DUPLICATE_BINDING` for a value-label binding | |
 | `PULSE_SPSS_COMPRESSION_UNSUPPORTED` / `_INVALID` | |
 
@@ -612,12 +635,13 @@ row path does — has raised none of them when the job builds its report.
 | `PULSE_SPSS_NAME_SANITIZED` | warning | `--sanitize-names` rewrote names; details carry the full `field → name` list |
 | `PULSE_SPSS_COLUMN_UNMAPPED` | error | A cohort column would leave the export silently, and the registry does not account for it |
 | `PULSE_SPSS_DERIVED_UNFOLDABLE` | error | A registry entry this binary cannot fold back |
-| `PULSE_SPSS_EXPORT_UNSUPPORTED` | error | `--include` / non-UTC `--tz` on a `.sav` export, a value-label binding beside an honoured sidecar, or a value with no honest `.sav` form |
+| `PULSE_SPSS_EXPORT_UNSUPPORTED` | error | `--include` on a `.sav` export, a value-label binding beside an honoured sidecar, or a value with no honest `.sav` form |
 | `PULSE_SPSS_COMPRESSION_UNSUPPORTED` | error | ZSAV emission — read-only, not implemented |
 | `PULSE_SPSS_CHARSET_UNENCODABLE` | error | A character the target charset cannot represent |
 | `PULSE_SPSS_CHARSET_UNSUPPORTED` | error | A `--charset` name Pulse cannot write |
 | `PULSE_SPSS_CHARSET_MISMATCH` | warning | A verbatim `7/10` / `7/17` / `7/18` payload under an overridden target charset |
 | `PULSE_SPSS_WIDTH_OVERFLOW` | error | An encoded value exceeds a width the format fixes |
+| `PULSE_SPSS_WALL_CLOCK_AMBIGUOUS` | warning | A non-UTC `--tz` wrote `datetime` values in a fall-back hour the zone shows twice; one per variable, with `count`, `first_row` and `tz`. Never escalated |
 | `PULSE_SPSS_INTEGER_INEXACT` | warning (error under Strict) | A `u64` value past 2^53, which no SPSS double holds unambiguously; one per variable, with `count`, `first_row` and the first `value`. Export predict lists it, without count or row, for every `u64` column |
 
 `PULSE_SPSS_INTEGER_INEXACT` is the one warning Strict escalates: a

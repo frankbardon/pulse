@@ -3552,6 +3552,22 @@ const (
 	// risk, since only the data can say whether a value is that large.
 	PULSE_SPSS_INTEGER_INEXACT Code = "PULSE_SPSS_INTEGER_INEXACT"
 
+	// PULSE_SPSS_WALL_CLOCK_AMBIGUOUS indicates a `.sav` export under a
+	// non-UTC zone (ExportJob.TimeZone / `--tz`, ConvertJob.TimeZone) wrote
+	// `datetime` values that fall in a fall-back hour the zone's clock
+	// shows twice. A `.sav` DATETIME is a naive wall-clock second count
+	// with no offset slot, so the zoned export writes each instant's LOCAL
+	// reading, and two instants an hour apart in the repeated hour write
+	// the same number: the file cannot say which one it was. It is a
+	// WARNING, never a refusal (not even under Strict): every other value
+	// round-trips through `pulse import spss --source-tz <zone>`, and the
+	// repeated hour re-imports under `--dst-policy earlier|later`. Details
+	// carry the variable under DetailSPSSVariable, the cohort field under
+	// DetailSPSSField, the number of such values under DetailSPSSCount,
+	// the first one's 1-based cohort row under DetailSPSSFirstRow and the
+	// zone under DetailTimeZone.
+	PULSE_SPSS_WALL_CLOCK_AMBIGUOUS Code = "PULSE_SPSS_WALL_CLOCK_AMBIGUOUS"
+
 	// PULSE_SPSS_VALUE_COLLISION indicates two distinct SPSS values of one
 	// variable resolve to the same Pulse categorical dictionary entry, so
 	// the original-value-to-dictionary-ID mapping is no longer one-to-one
@@ -4819,13 +4835,13 @@ const (
 	DetailSPSSPulseType = "pulse_type"
 
 	// DetailSPSSCount is the CodedError.Details key carrying how many
-	// values a PULSE_SPSS_INTEGER_INEXACT diagnostic covers in its
-	// variable.
+	// values a PULSE_SPSS_INTEGER_INEXACT or PULSE_SPSS_WALL_CLOCK_AMBIGUOUS
+	// diagnostic covers in its variable.
 	DetailSPSSCount = "count"
 
 	// DetailSPSSFirstRow is the CodedError.Details key carrying the
-	// 1-based cohort row of the first value a PULSE_SPSS_INTEGER_INEXACT
-	// diagnostic covers.
+	// 1-based cohort row of the first value a PULSE_SPSS_INTEGER_INEXACT or
+	// PULSE_SPSS_WALL_CLOCK_AMBIGUOUS diagnostic covers.
 	DetailSPSSFirstRow = "first_row"
 
 	// DetailSPSSCharset is the CodedError.Details key carrying the
@@ -5339,6 +5355,7 @@ var allCodes = []Code{
 	PULSE_SPSS_DATE_WIDENED,
 	PULSE_SPSS_TYPE_NOT_RESTORED,
 	PULSE_SPSS_INTEGER_INEXACT,
+	PULSE_SPSS_WALL_CLOCK_AMBIGUOUS,
 	PULSE_SPSS_VALUE_COLLISION,
 	PULSE_SPSS_MEASURE_LEVEL_MISMATCH,
 	PULSE_SPSS_NULL_TOKEN_COLLISION,

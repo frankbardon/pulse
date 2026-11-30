@@ -77,3 +77,46 @@ func TestDayEndWallAndElapsedDays(t *testing.T) {
 		t.Errorf("ElapsedDays = %v, want 2.5", got)
 	}
 }
+
+// TestLocalWallAmbiguous: across Berlin's 2026 fall-back, exactly the
+// instants whose reading the clock shows twice (02:00-02:59 local, both
+// offsets) are flagged, the wall is LocalWall's, and the spring-forward
+// day, nil and UTC flag nothing.
+func TestLocalWallAmbiguous(t *testing.T) {
+	t.Parallel()
+
+	z, err := LoadZone("Europe/Berlin")
+	if err != nil {
+		t.Fatal(err)
+	}
+	loc := z.Location()
+	for _, day := range []time.Time{
+		time.Date(2026, 10, 24, 12, 0, 0, 0, time.UTC),
+		time.Date(2026, 3, 28, 12, 0, 0, 0, time.UTC),
+	} {
+		flagged := 0
+		for s := day.Unix(); s < day.Unix()+86400; s += 900 {
+			wall, amb := LocalWallAmbiguous(s, z)
+			if wall != LocalWall(s, z) {
+				t.Fatalf("wall(%d) = %d, want LocalWall %d", s, wall, LocalWall(s, z))
+			}
+			l := time.Unix(s, 0).In(loc)
+			want := day.Month() == time.October && l.Hour() == 2
+			if amb != want {
+				t.Fatalf("%s: ambiguous = %v, want %v", l.Format(time.RFC3339), amb, want)
+			}
+			if amb {
+				flagged++
+			}
+			if _, a := LocalWallAmbiguous(s, nil); a {
+				t.Fatal("nil zone flagged ambiguous")
+			}
+			if _, a := LocalWallAmbiguous(s, UTC); a {
+				t.Fatal("UTC flagged ambiguous")
+			}
+		}
+		if want := map[time.Month]int{time.October: 8, time.March: 0}[day.Month()]; flagged != want {
+			t.Fatalf("%s: %d instants flagged, want %d", day.Month(), flagged, want)
+		}
+	}
+}

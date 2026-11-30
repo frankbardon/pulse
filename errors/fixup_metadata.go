@@ -4769,6 +4769,16 @@ var codeMetadata = map[Code]Metadata{
 			},
 		},
 	},
+	PULSE_SPSS_WALL_CLOCK_AMBIGUOUS: {
+		Message: "A .sav export under a non-UTC zone wrote datetime values that fall in a fall-back hour the zone's clock shows twice. A .sav DATETIME is a naive wall-clock count with no offset slot, so the zoned export writes each instant's local reading, and two instants an hour apart in the repeated hour write the same number. The export warns and writes every case; details name the field and the count.",
+		Fixups: []Fixup{
+			{
+				Action: FixupReplaceField,
+				Path:   []string{"time_zone"},
+				Hint:   "Re-import the .sav with the same source zone (pulse import spss --source-tz <zone>) and --dst-policy earlier or later to read the repeated hour as one of its two instants. To keep every instant exact, export without a zone (UTC) or to a text format (csv, ndjson), whose local literals carry their offset.",
+			},
+		},
+	},
 	PULSE_SPSS_VALUE_COLLISION: {
 		Message: "Two distinct SPSS values of one variable resolve to the same Pulse categorical dictionary entry, so the original-code-to-dictionary-ID mapping is no longer one-to-one and an export back to .sav cannot tell which code to re-emit. This is a warning: the file is otherwise readable and the recorded code-to-label-to-ID triple carries both codes against the shared ID, so the collision is visible rather than silent.",
 		Fixups: []Fixup{

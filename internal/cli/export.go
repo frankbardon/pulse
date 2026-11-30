@@ -34,7 +34,7 @@ func exportFlags() []cli.Flag {
 var predictLabelsFlagUsage = "Categorical label binding to check, as the export leaves take it: " + labelBindingGrammar + ". Repeatable. Predicts every export's label refusals (a field neither categorical nor integer-coded u4-u32, an integer field's non-decimal table key, an unregistered table) and, with --format spss, the .sav value-label ones too (unknown field, a field bound twice, a binding beside the SPSS metadata sidecar), with the export's own codes. Requires PULSE_LABEL_TABLES_DIR or programmatic table registration."
 
 // exportTZFlagUsage is shared by the export leaves and `export predict`.
-const exportTZFlagUsage = "Render datetime columns on this IANA zone's wall clock with its offset (e.g. Asia/Kolkata -> 2026-03-29T08:00:00+05:30) instead of UTC ...Z. Re-imports to the same instants; date columns never move. Omit, or UTC, for byte-identical UTC output. Refused by spss (a .sav DATETIME has no offset)."
+const exportTZFlagUsage = "Render datetime columns on this IANA zone's wall clock with its offset (e.g. Asia/Kolkata -> 2026-03-29T08:00:00+05:30) instead of UTC ...Z. Re-imports to the same instants; date columns never move. Omit, or UTC, for byte-identical UTC output. spss writes the naive local wall clock (a .sav DATETIME has no offset): re-import with --source-tz Zone; a fall-back hour warns PULSE_SPSS_WALL_CLOCK_AMBIGUOUS."
 
 // The `.sav` writer's four flags, each mapping onto one
 // spss.WriterOptions field. The usage strings are constants so the

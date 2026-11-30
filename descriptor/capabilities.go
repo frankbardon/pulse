@@ -233,8 +233,15 @@ type ExportFormatCapability struct {
 	//     (2026-03-29T08:00:00+05:30), which re-import to the same
 	//     instants. Arrow and Parquet carry datetimes as UTF8 strings,
 	//     so they follow the text formats.
-	//   - "refused" — the export stops with a coded error (spss: a .sav
-	//     DATETIME is a naive wall-clock count with no offset slot).
+	//   - "local_wall_clock" — datetime values are written as the zone's
+	//     NAIVE wall-clock reading with no offset (spss: a .sav DATETIME
+	//     has no offset slot). Re-import with the same source zone
+	//     (`--source-tz`) recovers every instant except a fall-back hour's,
+	//     whose two instants read the same; the export warns
+	//     PULSE_SPSS_WALL_CLOCK_AMBIGUOUS for those. Distinct from
+	//     "local_offset", which always round-trips losslessly.
+	//   - "refused" — the export stops with a coded error. No built-in
+	//     format uses it today; it stays in the vocabulary.
 	//
 	// An absent or UTC-equivalent zone is byte-identical UTC output on
 	// every format.

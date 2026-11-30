@@ -12578,7 +12578,7 @@
         ]
       }
     ],
-    "error_codes_count": 481,
+    "error_codes_count": 482,
     "error_domains": [
       "CLI",
       "DATA",
@@ -12967,6 +12967,7 @@
       "PULSE_SPSS_VALUE_COLLISION",
       "PULSE_SPSS_VALUE_LABELS_DROPPED",
       "PULSE_SPSS_VERY_LONG_STRING_INVALID",
+      "PULSE_SPSS_WALL_CLOCK_AMBIGUOUS",
       "PULSE_SPSS_WIDTH_OVERFLOW",
       "PULSE_SPSS_ZSAV_BLOCK_CORRUPT",
       "PULSE_SPSS_ZSAV_INVALID",
@@ -15891,6 +15892,10 @@
         "description": "Time zones end to end — which zone a request uses, how a datetime buckets by local calendar day, import in a source zone with DST policy, native timestamps, local-offset export and the tz database version. Topical design."
       },
       {
+        "name": "time-zones-export",
+        "description": "Rendering datetimes in a zone on the way out — export --tz offset literals per format, the SPSS local wall clock and its fall-back-hour warning, and how a zoned file re-imports. Topical design; which zone a request reads in time-zones."
+      },
+      {
         "name": "tool-cohorts-list",
         "description": "List every .pulse cohort under the data directory with its record count and fields."
       },
@@ -16526,7 +16531,7 @@
         {
           "name": "spss",
           "overlay_support": "warn_and_skip",
-          "time_zone": "refused"
+          "time_zone": "local_wall_clock"
         },
         {
           "name": "tsv",
@@ -22241,4 +22246,4 @@
   "errors": [],
   "warnings": []
 }
-// golden-hash: 4834b5dc09ac2d56d522c922ffd641604eb7d6b9221e37559fd2f46246d01029
+// golden-hash: 713896fdcc35820ea2cfd034c4c4e3f0553de533957180ec124d1ba058792512
