@@ -19,9 +19,11 @@ import (
 // TEST_TUKEY_HSD — are PERMANENTLY refused under a weight, never run
 // unweighted, so "How Pulse is validated" can state the refusal rather
 // than a missing golden. Each is refused PULSE_WEIGHT_UNSUPPORTED with
-// its stated reason (details.reason, carried in the message: the row
-// test's own descx.OperatorWeightRefusal, a post-test's shared
-// descx.PostTestWeightRefusal), at run time and by predict with the same
+// its stated reason — the message carries the prose (the row test's own
+// descx.OperatorWeightRefusal, a post-test's shared
+// descx.PostTestWeightRefusal), details.reason the cause's token
+// (no_reference_weighted_form for the row tests, unweighted_inputs for
+// the post-tests) — at run time and by predict with the same
 // entry, for both weight kinds and every weight source (instance
 // default, request, slot); `weight: null` on the slot still runs it
 // unweighted.
@@ -48,6 +50,10 @@ func TestWeight_UnweightedOnlyTestsRefusalPinned(t *testing.T) {
 		r.Tests[0].Weight = w
 		return &r
 	}
+	token := map[string]string{
+		string(types.TEST_ANOVA_RM): "no_reference_weighted_form", string(types.TEST_SHAPIRO_WILK): "no_reference_weighted_form",
+		string(types.TEST_TREND): "unweighted_inputs", string(types.TEST_TUKEY_HSD): "unweighted_inputs",
+	}
 	for _, op := range []string{string(types.TEST_ANOVA_RM), string(types.TEST_SHAPIRO_WILK), string(types.TEST_TREND), string(types.TEST_TUKEY_HSD)} {
 		reason, ok := descx.OperatorWeightRefusal(op)
 		if postOnly[op] {
@@ -73,8 +79,8 @@ func TestWeight_UnweightedOnlyTestsRefusalPinned(t *testing.T) {
 				where := op + "/" + string(kind) + "/" + src.name
 				_, rerr := src.p.Process(ctx, req(op, src.w, src.reqW))
 				ce := requireCode(t, rerr, errors.PULSE_WEIGHT_UNSUPPORTED)
-				if ce.Details["operator"] != op || ce.Details["field"] != "y" || ce.Details["reason"] != reason {
-					t.Errorf("%s: details = %v, want operator %s, field y, reason %q", where, ce.Details, op, reason)
+				if ce.Details["operator"] != op || ce.Details["field"] != "y" || ce.Details["reason"] != token[op] {
+					t.Errorf("%s: details = %v, want operator %s, field y, reason %q", where, ce.Details, op, token[op])
 				}
 				if !strings.Contains(ce.Message, "cannot be weighted: "+reason) {
 					t.Errorf("%s: message %q does not state the reason", where, ce.Message)

@@ -516,7 +516,7 @@ func TestResolveWeights_InferentialRefused(t *testing.T) {
 		want := map[string]any{"slot": slot, "operator": op, "field": "w"}
 		reason, permanent := permanentRefusalKeys[key]
 		if permanent {
-			want["reason"] = reason
+			want["reason"] = reason.Token
 		} else {
 			// The pending gap's stable token (spelt out: a renamed
 			// value fails here).
@@ -526,7 +526,7 @@ func TestResolveWeights_InferentialRefused(t *testing.T) {
 			t.Fatalf("%s: got %s %v, want PULSE_WEIGHT_UNSUPPORTED %v", key, ce.Code, ce.Details, want)
 		}
 		switch {
-		case permanent && !strings.Contains(ce.Message, "cannot be weighted: "+reason):
+		case permanent && !strings.Contains(ce.Message, "cannot be weighted: "+reason.Prose):
 			t.Fatalf("%s: permanent refusal does not state its reason: %s", key, ce.Message)
 		case !permanent && !strings.Contains(ce.Message, "has no weighted form yet"):
 			t.Fatalf("%s: pending refusal prose: %s", key, ce.Message)
@@ -561,22 +561,18 @@ func TestResolveWeights_InferentialRefused(t *testing.T) {
 }
 
 // permanentRefusalKeys are the inferentialSlotRequests keys refused
-// PERMANENTLY, with the reason each must state.
-var permanentRefusalKeys = map[string]string{
-	"tests[0]/TEST_SHAPIRO_WILK":            weighting.RefusalReason("TEST_SHAPIRO_WILK"),
-	"tests[0]/TEST_TUKEY_HSD":               weighting.RefusalReason("TEST_TUKEY_HSD"),
-	"tests[0]/TEST_ANOVA_RM":                weighting.RefusalReason("TEST_ANOVA_RM"),
-	"tests[0]/TEST_TREND":                   weighting.RefusalReason("TEST_TREND"),
-	"attributes[0]/ATTR_PERCENTILE":         weighting.RefusalReason("ATTR_PERCENTILE"),
-	"post_tests[0]/TEST_T":                  reasonPostTest,
-	"regressions[1]/REG_OLS":                reasonResample,
-	"regressions[2]/REG_OLS":                reasonSelection,
-	"overlays[0]/OVERLAY_PAIRWISE_PROBIT_T": "",
-}
-
-func init() {
-	// The overlay reasons live in the overlay class table.
-	permanentRefusalKeys["overlays[0]/OVERLAY_PAIRWISE_PROBIT_T"] = overlayWeightClasses[types.OverlayKindPairwiseProbitT].reason
+// PERMANENTLY, with the details.reason token each carries (spelt out: a
+// renamed token fails here) and the prose its message states.
+var permanentRefusalKeys = map[string]weighting.Refusal{
+	"tests[0]/TEST_SHAPIRO_WILK":            {Token: "no_reference_weighted_form", Prose: weighting.RefusalReason("TEST_SHAPIRO_WILK")},
+	"tests[0]/TEST_TUKEY_HSD":               {Token: "unweighted_inputs", Prose: weighting.RefusalReason("TEST_TUKEY_HSD")},
+	"tests[0]/TEST_ANOVA_RM":                {Token: "no_reference_weighted_form", Prose: weighting.RefusalReason("TEST_ANOVA_RM")},
+	"tests[0]/TEST_TREND":                   {Token: "unweighted_inputs", Prose: weighting.RefusalReason("TEST_TREND")},
+	"attributes[0]/ATTR_PERCENTILE":         {Token: "no_reference_weighted_form", Prose: weighting.RefusalReason("ATTR_PERCENTILE")},
+	"post_tests[0]/TEST_T":                  {Token: "unweighted_inputs", Prose: reasonPostTest},
+	"regressions[1]/REG_OLS":                {Token: "weighted_bootstrap", Prose: reasonResample},
+	"regressions[2]/REG_OLS":                {Token: "weighted_model_selection", Prose: reasonSelection},
+	"overlays[0]/OVERLAY_PAIRWISE_PROBIT_T": {Token: "no_reference_weighted_form", Prose: overlayWeightClasses[types.OverlayKindPairwiseProbitT].reason.Prose},
 }
 
 // TestResolveWeights_PermanentReasonsNonEmpty: every permanent refusal
@@ -587,8 +583,8 @@ func TestResolveWeights_PermanentReasonsNonEmpty(t *testing.T) {
 	t.Parallel()
 
 	for key, reason := range permanentRefusalKeys {
-		if reason == "" {
-			t.Errorf("%s: empty permanent reason", key)
+		if reason.Prose == "" || !weighting.IsUnsupportedReason(reason.Token) || reason.Token == weighting.ReasonNoWeightedForm {
+			t.Errorf("%s: permanent reason %+v, want prose and a permanent token", key, reason)
 		}
 	}
 	twin := types.OverlayKindPairwiseWeightedTwoMeansZ
@@ -620,8 +616,8 @@ func TestResolveWeights_RegressionModifiersRefused(t *testing.T) {
 		spec   *types.RegressionSpec
 		reason string
 	}{
-		"resample":  {&types.RegressionSpec{Type: types.REG_OLS, Target: "x", Resample: "bootstrap"}, reasonResample},
-		"selection": {&types.RegressionSpec{Type: types.REG_OLS, Target: "x", Selection: "forward", Criterion: "aic"}, reasonSelection},
+		"resample":  {&types.RegressionSpec{Type: types.REG_OLS, Target: "x", Resample: "bootstrap"}, "weighted_bootstrap"},
+		"selection": {&types.RegressionSpec{Type: types.REG_OLS, Target: "x", Selection: "forward", Criterion: "aic"}, "weighted_model_selection"},
 	} {
 		_, err := ResolveWeights(&types.Request{Regressions: []*types.RegressionSpec{tc.spec}}, weightSchema(), def, nil)
 		ce := codeOf(t, err)
@@ -792,7 +788,7 @@ func TestResolveWeights_FrequencyOnly(t *testing.T) {
 	for name, tc := range refused {
 		_, err := ResolveWeights(tc.req, weightSchema(), tc.def, nil)
 		ce := codeOf(t, err)
-		want := map[string]any{"slot": "tests[0]", "operator": "TEST_MANN_WHITNEY_U", "field": "w", "kind": tc.kind, "supported_kinds": []string{"frequency"}}
+		want := map[string]any{"slot": "tests[0]", "operator": "TEST_MANN_WHITNEY_U", "field": "w", "kind": tc.kind, "supported_kinds": []string{"frequency"}, "reason": "frequency_only"}
 		if ce.Code != errors.PULSE_WEIGHT_UNSUPPORTED || !reflect.DeepEqual(ce.Details, want) {
 			t.Fatalf("%s: %s %v, want %v", name, ce.Code, ce.Details, want)
 		}
@@ -1048,8 +1044,8 @@ func TestComposeOverlayWeightRefusal(t *testing.T) {
 // overlayRefusalDetails adds a permanently refused overlay kind's
 // reason (and weighted twin) to the base refusal details.
 func overlayRefusalDetails(k types.OverlayKind, base map[string]any) map[string]any {
-	if w := overlayWeightClasses[k]; w.reason != "" {
-		base["reason"] = w.reason
+	if w := overlayWeightClasses[k]; w.reason.Token != "" {
+		base["reason"] = w.reason.Token
 		if w.twin != "" {
 			base["alternative"] = string(w.twin)
 		}
@@ -1074,8 +1070,8 @@ func TestOverlayWeightClasses_Table(t *testing.T) {
 		if !known[k] {
 			t.Errorf("%s is not an overlay kind", k)
 		}
-		if (w.class == weighting.ClassRefuse) != (w.reason != "") {
-			t.Errorf("%s: a listed refusal must state a reason, and only a refusal may", k)
+		if (w.class == weighting.ClassRefuse) != (w.reason.Prose != "") || (w.reason.Prose != "") != (w.reason.Token != "") {
+			t.Errorf("%s: a listed refusal must state a reason (token and prose), and only a refusal may", k)
 		}
 	}
 	for _, k := range []types.OverlayKind{types.OverlayKindPairwiseWeightedTwoMeansZ,
@@ -1128,7 +1124,7 @@ func TestOverlayWeight_FrequencyOnly(t *testing.T) {
 	}
 	ce = codeOf(t, ComposeOverlayWeightRefusal(ov, []*types.Request{host(freq), host(prob)}, []string{"a", "b"}, nil, nil))
 	want := map[string]any{"slot": "overlays[0]", "operator": string(k), "field": "w", "kind": "probability",
-		"supported_kinds": []string{"frequency"}, "host": "requests[1].aggregations[0]"}
+		"supported_kinds": []string{"frequency"}, "host": "requests[1].aggregations[0]", "reason": "frequency_only"}
 	if ce.Code != errors.PULSE_WEIGHT_UNSUPPORTED || !reflect.DeepEqual(ce.Details, want) {
 		t.Fatalf("compose probability host: %s %v", ce.Code, ce.Details)
 	}

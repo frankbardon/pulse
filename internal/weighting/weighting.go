@@ -354,7 +354,8 @@ func AttributeClassOf(a *types.Attribute) Class {
 
 // FormulaTotalKindReason is why a total-bearing ATTR_FORMULA refuses a
 // probability weight (AttributeClassOf); it rides the
-// PULSE_WEIGHT_UNSUPPORTED refusal's message and details.reason.
+// PULSE_WEIGHT_UNSUPPORTED refusal's message (details.reason is
+// ReasonFrequencyOnly).
 const FormulaTotalKindReason = "total(expr) under a probability weight would scale with the arbitrary weight scale, so every share or ratio read off it would move with it"
 
 // MatrixClassOf is a matrix spec's weight class: its type's
@@ -370,16 +371,76 @@ func MatrixClassOf(t types.MatrixType, rankMethod bool) Class {
 	return ClassOf(string(t))
 }
 
+// The details.reason tokens of PULSE_WEIGHT_UNSUPPORTED: a closed set
+// (UnsupportedReasons), one per cause, so every arm of the one code
+// carries a stable snake_case value a client can switch on. The human
+// explanation stays in the refusal's message.
+const (
+	// ReasonNoWeightedForm: a built-in with no weighted form in this
+	// build (the pending arm: "has no weighted form yet").
+	ReasonNoWeightedForm = "no_weighted_form"
+	// ReasonUnweightedInputs: the operator reads inputs that carry no
+	// row weights — a post-test (the aggregated result rows),
+	// TEST_TUKEY_HSD and TEST_TREND (likewise), the pairwise two-means
+	// z (an unweighted Welford triple) and a FACET-host overlay
+	// (unweighted counts).
+	ReasonUnweightedInputs = "unweighted_inputs"
+	// ReasonNoReferenceWeightedForm: no standard weighted form any
+	// reference software reproduces (TEST_SHAPIRO_WILK, TEST_ANOVA_RM,
+	// ATTR_PERCENTILE, OVERLAY_PAIRWISE_PROBIT_T).
+	ReasonNoReferenceWeightedForm = "no_reference_weighted_form"
+	// ReasonWeightedBootstrap: a bootstrap resample (a regression's
+	// resample: bootstrap, MAT_SEM params.resample) is replicate-weight
+	// territory with no standard weighted form.
+	ReasonWeightedBootstrap = "weighted_bootstrap"
+	// ReasonWeightedModelSelection: a regression selection modifier's
+	// information criterion has no standard form under weights.
+	ReasonWeightedModelSelection = "weighted_model_selection"
+	// ReasonFrequencyOnly: a frequency-only operator (or a
+	// frequency-only read of a host cell) under a probability weight;
+	// details kind / supported_kinds name the kinds.
+	ReasonFrequencyOnly = "frequency_only"
+	// ReasonDecimalValueField: an aggregation over a decimal128 value
+	// field (value_field): the decimal path has no weighted form.
+	ReasonDecimalValueField = "decimal_value_field"
+)
+
+// UnsupportedReasons returns the closed set of PULSE_WEIGHT_UNSUPPORTED
+// details.reason tokens, in declaration order. A fresh slice per call.
+func UnsupportedReasons() []string {
+	return []string{ReasonNoWeightedForm, ReasonUnweightedInputs, ReasonNoReferenceWeightedForm,
+		ReasonWeightedBootstrap, ReasonWeightedModelSelection, ReasonFrequencyOnly, ReasonDecimalValueField}
+}
+
+// IsUnsupportedReason reports whether s is one of UnsupportedReasons.
+func IsUnsupportedReason(s string) bool {
+	for _, r := range UnsupportedReasons() {
+		if r == s {
+			return true
+		}
+	}
+	return false
+}
+
+// Refusal is one PERMANENT weight refusal's cause: Token, the
+// details.reason token (UnsupportedReasons), and Prose, the sentence
+// the refusal's message states ("<slot>: <op> cannot be weighted:
+// <prose>").
+type Refusal struct {
+	Token string
+	Prose string
+}
+
 // refusalReasons are the PERMANENT refusals: operators with no standard
-// weighted form any reference software reproduces. The reason rides
-// the PULSE_WEIGHT_UNSUPPORTED refusal (message and details.reason).
-// Every key must be ClassRefuse (TestRefusalReasons_AreRefused).
-var refusalReasons = map[string]string{
-	string(types.TEST_SHAPIRO_WILK): "a frequency-weighted W' would need the expected normal order statistics of all Σw expanded rows and Royston's p-value calibration on a tie-heavy sample, and no probability-weighted form exists",
-	string(types.TEST_TUKEY_HSD):    "it reads the aggregated per-group result rows, which carry no row weights, and weighted Tukey-Kramer has no reference form",
-	string(types.TEST_ANOVA_RM):     "a per-row weight has no defined meaning in the subject-by-condition table repeated-measures ANOVA reads",
-	string(types.TEST_TREND):        "it runs Mann-Kendall over the aggregated result rows, which carry no row weights",
-	string(types.ATTR_PERCENTILE):   "a weighted percentile rank shares tied rows inclusively, which cannot reproduce the unweighted attribute's distinct ranks at unit weights",
+// weighted form any reference software reproduces. The token rides the
+// PULSE_WEIGHT_UNSUPPORTED refusal's details.reason, the prose its
+// message. Every key must be ClassRefuse (TestRefusalReasons_AreRefused).
+var refusalReasons = map[string]Refusal{
+	string(types.TEST_SHAPIRO_WILK): {ReasonNoReferenceWeightedForm, "a frequency-weighted W' would need the expected normal order statistics of all Σw expanded rows and Royston's p-value calibration on a tie-heavy sample, and no probability-weighted form exists"},
+	string(types.TEST_TUKEY_HSD):    {ReasonUnweightedInputs, "it reads the aggregated per-group result rows, which carry no row weights, and weighted Tukey-Kramer has no reference form"},
+	string(types.TEST_ANOVA_RM):     {ReasonNoReferenceWeightedForm, "a per-row weight has no defined meaning in the subject-by-condition table repeated-measures ANOVA reads"},
+	string(types.TEST_TREND):        {ReasonUnweightedInputs, "it runs Mann-Kendall over the aggregated result rows, which carry no row weights"},
+	string(types.ATTR_PERCENTILE):   {ReasonNoReferenceWeightedForm, "a weighted percentile rank shares tied rows inclusively, which cannot reproduce the unweighted attribute's distinct ranks at unit weights"},
 }
 
 // operatorClasses is the whole built-in table: the aggregators above
@@ -464,7 +525,8 @@ func KindsOfClass(c Class) []types.WeightKind {
 
 // kindRefusalReasons are the PERMANENT probability-weight refusals of
 // frequency-only operators that state why (the reason rides the
-// PULSE_WEIGHT_UNSUPPORTED refusal's message and details.reason). Every
+// PULSE_WEIGHT_UNSUPPORTED refusal's message; its details.reason is
+// ReasonFrequencyOnly, like every kind refusal's). Every
 // key must be ClassFrequencyOnly (TestKindRefusalReasons_AreFrequencyOnly).
 var kindRefusalReasons = map[string]string{
 	string(types.GROUP_KMEANS):       "k-means has no probability-weighted form: a sampling weight does not make a row several coincident points, and no reference implementation defines design-weighted clusters",
@@ -474,7 +536,8 @@ var kindRefusalReasons = map[string]string{
 // ObservationKindReason is why a per-observation regression figure
 // (ATTR_REG_INFLUENCE, ATTR_REG_RESIDUAL kind standardized /
 // studentized) refuses a probability weight: it rides the
-// PULSE_WEIGHT_UNSUPPORTED refusal's message and details.reason.
+// PULSE_WEIGHT_UNSUPPORTED refusal's message (details.reason is
+// ReasonFrequencyOnly).
 const ObservationKindReason = "an influence measure or studentized residual is one observation's figure (a frequency weight is w identical observations), and a sampling weight defines no observation to delete"
 
 // KindRefusalReason returns why the named frequency-only built-in
@@ -482,9 +545,14 @@ const ObservationKindReason = "an influence measure or studentized residual is o
 func KindRefusalReason(op string) string { return kindRefusalReasons[op] }
 
 // RefusalReason returns why the named built-in operator is refused
-// permanently under a weight, "" when it is not (a pending ClassRefuse
-// operator, or any other class).
-func RefusalReason(op string) string { return refusalReasons[op] }
+// permanently under a weight (the prose its message states), "" when it
+// is not (a pending ClassRefuse operator, or any other class).
+func RefusalReason(op string) string { return refusalReasons[op].Prose }
+
+// RefusalToken returns the details.reason token of the named built-in
+// operator's PERMANENT weight refusal, "" when it is not refused
+// permanently.
+func RefusalToken(op string) string { return refusalReasons[op].Token }
 
 // OverrideClassForTest sets op's class until the returned restore is
 // called. Test seam only — a stand-in for an operator whose class a

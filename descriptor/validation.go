@@ -33,8 +33,9 @@ type ValidationReference struct {
 // ValidationWeightRefusal states that a weight on the operator is
 // refused, at predict and at run, rather than validated: Code is the
 // refusal's code (PULSE_WEIGHT_UNSUPPORTED), Reason the permanent
-// reason the refusal itself carries in details.reason, and Tests the
-// test files pinning it.
+// reason's prose the refusal's message states (its details.reason
+// carries the cause's stable token), and Tests the test files pinning
+// it.
 type ValidationWeightRefusal struct {
 	Code   string   `json:"code"`
 	Reason string   `json:"reason"`

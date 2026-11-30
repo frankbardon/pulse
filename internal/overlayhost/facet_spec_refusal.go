@@ -4,6 +4,7 @@ import (
 	"strconv"
 
 	"github.com/frankbardon/pulse/errors"
+	"github.com/frankbardon/pulse/internal/weighting"
 	"github.com/frankbardon/pulse/types"
 )
 
@@ -26,7 +27,7 @@ import (
 //   - Level or Within non-zero → PULSE_OVERLAY_LEVEL_OUT_OF_RANGE {index, kind, level, within};
 //   - a set `weight` (a field name or a {field, kind} object) →
 //     PULSE_WEIGHT_UNSUPPORTED {slot: "overlays[i]", operator, field,
-//     reason}: facets are never weighted, so the weight used to be
+//     reason: "unweighted_inputs"}: facets are never weighted, so the weight used to be
 //     ignored silently. An absent weight and `null` (the explicit
 //     "run unweighted" opt-out — what a facet does anyway) pass.
 func FacetSpecRefusal(spec *types.OverlaySpec, route types.OverlayKind, index int) *errors.CodedError {
@@ -63,13 +64,14 @@ func FacetSpecRefusal(spec *types.OverlaySpec, route types.OverlayKind, index in
 		slot := "overlays[" + strconv.Itoa(index) + "]"
 		return errors.NewCodedErrorWithDetails(errors.PULSE_WEIGHT_UNSUPPORTED,
 			slot+": "+kind+" cannot be weighted: "+facetWeightReason,
-			map[string]any{"slot": slot, "operator": kind, "field": w.Field, "reason": facetWeightReason})
+			map[string]any{"slot": slot, "operator": kind, "field": w.Field, "reason": weighting.ReasonUnweightedInputs})
 	}
 	return nil
 }
 
 // facetWeightReason is why a FACET-host overlay refuses a set weight
-// (PULSE_WEIGHT_UNSUPPORTED details.reason).
+// (the PULSE_WEIGHT_UNSUPPORTED message; details.reason is
+// weighting.ReasonUnweightedInputs).
 const facetWeightReason = "a facet is never weighted — its host distribution and the population it is compared against are unweighted counts — so set \"weight\": null or drop the key"
 
 // FacetHostArmRefusal is the per-kind host-arm gate of a FACET-host

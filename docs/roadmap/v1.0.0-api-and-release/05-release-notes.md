@@ -353,6 +353,13 @@ TODO numbers are roadmap items, not GitHub issues.
   pending `PULSE_WEIGHT_UNSUPPORTED` carries `no_weighted_form`;
   `PULSE_FORMULA_COMPILE_ERROR` carries `parse` or `compile`. Codes and
   messages are unchanged.
+- **`PULSE_WEIGHT_UNSUPPORTED` `details.reason` is always a token.**
+  A permanent refusal's `reason` was its prose sentence; every arm now
+  carries a token naming its cause: `unweighted_inputs`,
+  `no_reference_weighted_form`, `weighted_bootstrap`,
+  `weighted_model_selection`, `frequency_only` (the frequency-only arm,
+  which had no `reason` or a prose one), `decimal_value_field` or
+  `no_weighted_form`. The explanation stays in the message.
 - **`details.path` on cohort open failures and `code` on predict
   suggestions** (GH #448). A `SERVICE_RESOURCE` from opening a cohort,
   a shard archive or a shard source names the file under

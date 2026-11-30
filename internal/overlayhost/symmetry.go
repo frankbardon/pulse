@@ -8,6 +8,7 @@ import (
 
 	"github.com/frankbardon/pulse/errors"
 	"github.com/frankbardon/pulse/internal/paramread"
+	"github.com/frankbardon/pulse/internal/weighting"
 	"github.com/frankbardon/pulse/types"
 )
 
@@ -143,7 +144,8 @@ func SymmetryExactTooLargeRefusal(kind types.OverlayKind, states, terms, limit, 
 // and a Kish-scaled Σw table is not one (the χ² test, which scales by
 // n_eff, stays available). PULSE_WEIGHT_UNSUPPORTED with the
 // frequency-only host details {slot, operator, host, kind,
-// supported_kinds} plus param "exact" and index; predict
+// supported_kinds, reason: "frequency_only"} plus param "exact" and
+// index; predict
 // (descriptor.validateOverlaySpec, the cell's resolved basis) and the
 // runtime handler (the host's WeightBasis) raise it alike. Frequency
 // weights are replication counts, so their Σw table is read as counts.
@@ -153,7 +155,8 @@ func SymmetryExactWeightRefusal(kind types.OverlayKind, p SymmetryParams, probab
 	}
 	slot := "overlays"
 	details := map[string]any{"operator": string(kind), "host": "crosstab.cell", "param": "exact",
-		"kind": string(types.WeightKindProbability), "supported_kinds": []string{string(types.WeightKindFrequency)}}
+		"kind": string(types.WeightKindProbability), "supported_kinds": []string{string(types.WeightKindFrequency)},
+		"reason": weighting.ReasonFrequencyOnly}
 	if index >= 0 {
 		slot += "[" + strconv.Itoa(index) + "]"
 		details["index"] = index
