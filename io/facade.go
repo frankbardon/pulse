@@ -168,7 +168,8 @@ type ConvertReport = iio.ConvertReport
 // replacement rewriting the cells. Where it is not, nothing is carried and
 // the target takes the unchanged inference path. So a recipient may rely on
 // Schema.Fields[i] describing emitted column i, and on
-// Schema.Fields[i].CsvColumnIdx being i.
+// Schema.Fields[i].CsvColumnIdx being i. Strict and TimeZone describe no
+// column, so they are handed over even for an unfaithful stream.
 type ConvertSource = iocore.ConvertSource
 
 // DedupJob converts an existing single-file cohort to a grouped cohort.

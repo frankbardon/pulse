@@ -74,3 +74,57 @@ func TestExport_TZFlag(t *testing.T) {
 	err = runExportCLI("predict", "-i", cohort, "--tz", "Mars/Olympus_Mons")
 	wantCode(t, err, perrors.PULSE_TIMEZONE_UNKNOWN)
 }
+
+func runConvertZoneCLI(args ...string) error {
+	_, err := runConvertCLI(args...)
+	return err
+}
+
+// TestConvert_TZFlag: convert --tz renders naive (UTC) and Z cells on the
+// zone's clock with its offset, --source-tz fixes a naive cell's instant
+// first, the date column never moves, and convert predict refuses an
+// unknown zone with PULSE_TIMEZONE_UNKNOWN as the run does.
+func TestConvert_TZFlag(t *testing.T) {
+	t.Parallel()
+
+	dir := t.TempDir()
+	in := filepath.Join(dir, "in.csv")
+	if err := os.WriteFile(in, []byte(zoneCSV), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	read := func(p string) string {
+		t.Helper()
+		b, err := os.ReadFile(p)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return string(b)
+	}
+	plain, local, zoned := filepath.Join(dir, "plain.csv"), filepath.Join(dir, "local.csv"), filepath.Join(dir, "zoned.csv")
+	if err := runConvertZoneCLI(in, plain); err != nil {
+		t.Fatal(err)
+	}
+	if read(plain) != zoneCSV {
+		t.Fatalf("convert without --tz changed the text:\n%s", read(plain))
+	}
+	if err := runConvertZoneCLI("--tz", "Asia/Kolkata", in, local); err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(read(local), "2026-07-01,2026-07-01T17:30:00+05:30,2026-07-01T17:30:00+05:30\n") {
+		t.Fatalf("--tz Asia/Kolkata did not render local offsets:\n%s", read(local))
+	}
+	if err := runConvertZoneCLI("--tz", "Asia/Kolkata", "--source-tz", "America/New_York", "--dst-policy", "later", in, zoned); err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(read(zoned), "2026-07-01,2026-07-01T21:30:00+05:30,2026-07-01T17:30:00+05:30\n") {
+		t.Fatalf("--source-tz did not fix the instant before --tz rendered it:\n%s", read(zoned))
+	}
+
+	err := runConvertZoneCLI("--tz", "+05:30", in, filepath.Join(dir, "bad.csv"))
+	wantCode(t, err, perrors.PULSE_TIMEZONE_UNKNOWN)
+	err = runConvertZoneCLI("predict", "--tz", "Mars/Olympus_Mons", in, filepath.Join(dir, "bad.csv"))
+	wantCode(t, err, perrors.PULSE_TIMEZONE_UNKNOWN)
+	if err := runConvertZoneCLI("predict", "--tz", "Asia/Kolkata", in, filepath.Join(dir, "ok.csv")); err != nil {
+		t.Fatalf("convert predict --tz Asia/Kolkata: %v", err)
+	}
+}

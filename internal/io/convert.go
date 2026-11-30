@@ -50,6 +50,12 @@ func (j *ConvertJob) Run(ctx context.Context) (*ConvertReport, error) {
 	if _, err := ResolveFloatWidth(j.FloatWidth); err != nil {
 		return nil, err
 	}
+	// The render zone, refused before the source is read as an export
+	// refuses it. nil is the canonical text path, byte for byte.
+	outZone, err := exportZone(j.TimeZone)
+	if err != nil {
+		return nil, err
+	}
 	schema := j.Schema
 	var inferWarnings []InferenceWarning
 	var setDelims map[string]string
@@ -176,7 +182,7 @@ func (j *ConvertJob) Run(ctx context.Context) (*ConvertReport, error) {
 	// WriteHeader, like every other push-shaped optional interface, and
 	// only when the rows about to be emitted are faithful to the schema.
 	// See ConvertSource for what a recipient is then entitled to assume.
-	j.offerConvertSource(schema, !inferredSchema, includeMask, augmentInsertAfter, replaceFields)
+	j.offerConvertSource(schema, !inferredSchema, includeMask, augmentInsertAfter, replaceFields, zoneName(outZone))
 
 	// Hand Response.Overlays to overlay-aware writers so the export
 	// half embeds the layers in the format-native sidecar. Same tri-
@@ -265,7 +271,7 @@ func (j *ConvertJob) Run(ctx context.Context) (*ConvertReport, error) {
 				// A naive literal leaves as the UTC instant the source
 				// zone names; a DST refusal stops the convert, before any
 				// KeepPulseAt intermediate, as it stops an import.
-				txt, zerr := zones.render(i, raw, f.Name, rowNum)
+				txt, zerr := zones.render(i, raw, f.Name, rowNum, outZone)
 				if zerr != nil {
 					if isZoneRowError(zerr) {
 						// The row's zone cannot be resolved: drop the row
@@ -277,6 +283,10 @@ func (j *ConvertJob) Run(ctx context.Context) (*ConvertReport, error) {
 					return zerr
 				}
 				values[i] = txt
+				continue
+			}
+			if outZone != nil && f.Type == encoding.FieldTypeDateTime && !isNullToken(raw) {
+				values[i] = renderConvertZone(raw, outZone)
 				continue
 			}
 			if !convertTracksWidth(f.Type, widenable[i]) || isNullToken(raw) {
@@ -469,6 +479,10 @@ func (j *ConvertJob) Predict(ctx context.Context) (*PredictReport, error) {
 	if _, err := ResolveFloatWidth(j.FloatWidth); err != nil {
 		return nil, err
 	}
+	// Run's render-zone refusal, in Run's order.
+	if _, err := exportZone(j.TimeZone); err != nil {
+		return nil, err
+	}
 	schema := j.Schema
 	var warnings []InferenceWarning
 
@@ -561,7 +575,7 @@ func (j *ConvertJob) Predict(ctx context.Context) (*PredictReport, error) {
 			if !zones.zoned(i) || isNullToken(raw) {
 				continue
 			}
-			if _, zerr := zones.render(i, raw, f.Name, rowCount); zerr != nil {
+			if _, zerr := zones.render(i, raw, f.Name, rowCount, nil); zerr != nil {
 				if isZoneRowError(zerr) {
 					return nil // a row Run drops; predict reports no row errors
 				}
@@ -674,22 +688,24 @@ func (j *ConvertJob) offerConvertSource(
 	includeMask []bool,
 	augmentInsertAfter []bool,
 	replaceFields map[int]bool,
+	timeZone string,
 ) {
 	saw, ok := j.Target.(SourceAwareWriter)
 	if !ok {
 		return
 	}
-	// StrictRows reaches the target even when nothing else may: the strict
-	// half carries no fact about the stream, so it cannot mis-bind a column.
-	strictOnly := ConvertSource{Strict: j.StrictRows}
+	// StrictRows and the render zone reach the target even when nothing
+	// else may: neither carries a fact about the stream, so neither can
+	// mis-bind a column.
+	strictOnly := ConvertSource{Strict: j.StrictRows, TimeZone: timeZone}
 	if schema == nil || !faithfulRowStream(includeMask, augmentInsertAfter, replaceFields) {
-		if strictOnly.Strict {
+		if strictOnly.Strict || strictOnly.TimeZone != "" {
 			saw.SetConvertSource(strictOnly)
 		}
 		return
 	}
 
-	src := ConvertSource{Strict: j.StrictRows}
+	src := ConvertSource{Strict: j.StrictRows, TimeZone: timeZone}
 	if se, ok := j.Source.(SidecarEmitter); ok {
 		src.Sidecar = se
 	}
@@ -707,7 +723,7 @@ func (j *ConvertJob) offerConvertSource(
 		}
 		src.Schema = &encoding.Schema{Fields: fields, Vectors: schema.Vectors}
 	}
-	if src.Schema == nil && src.Sidecar == nil && !src.Strict {
+	if src.Schema == nil && src.Sidecar == nil && !src.Strict && src.TimeZone == "" {
 		return
 	}
 	saw.SetConvertSource(src)

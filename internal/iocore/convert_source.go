@@ -41,10 +41,10 @@ import (
 // replacement rewriting the cells. Where it is not, nothing is carried and
 // the target takes the unchanged inference path. So a recipient may rely on
 // Schema.Fields[i] describing emitted column i, and on
-// Schema.Fields[i].CsvColumnIdx being i. The one exception is Strict: under
-// ConvertJob.StrictRows the struct is handed over even for an unfaithful
-// stream, with Schema and Sidecar nil, so the refusal still reaches the
-// target.
+// Schema.Fields[i].CsvColumnIdx being i. The exceptions are Strict and
+// TimeZone: under ConvertJob.StrictRows or a non-UTC ConvertJob.TimeZone
+// the struct is handed over even for an unfaithful stream, with Schema and
+// Sidecar nil, so the refusal and the zone still reach the target.
 type ConvertSource struct {
 	// Schema is the source's DECLARED schema — a pio.SchemaAwareReader's
 	// own dictionary, or the caller's explicit ConvertJob.Schema — never
@@ -72,6 +72,14 @@ type ConvertSource struct {
 	// PULSE_SPSS_INTEGER_INEXACT) fails the encode instead, before it
 	// writes anything. See CohortSource.Strict.
 	Strict bool
+
+	// TimeZone is ConvertJob.TimeZone when it names a zone that is NOT
+	// UTC-equivalent, and empty otherwise — the CohortSource.TimeZone of a
+	// convert. A target that rebuilds a cohort renders that cohort's
+	// `datetime` values in it (the `.sav` writer: the naive local wall
+	// clock). Like Strict it describes no column, so it is handed over
+	// even for an unfaithful stream.
+	TimeZone string
 }
 
 // SourceAwareWriter is an optional extension of Writer for convert targets

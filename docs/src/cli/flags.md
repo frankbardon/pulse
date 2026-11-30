@@ -498,9 +498,9 @@ handle is never reused across zones — re-importing in another zone needs
 `--overwrite`. `import predict` and `convert predict` raise the refusal
 the real run would and report the resolved count. `convert` is a text
 pass, so a zoned naive value is written to the target as the canonical
-UTC literal of the instant it names (`2026-07-01T16:00:00Z`); a value
-with its own `Z` / offset, an unparseable cell and every other column
-pass through verbatim, and a `--keep-pulse` cohort is imported in the
+UTC literal of the instant it names (`2026-07-01T16:00:00Z`), or on the
+`--tz` zone's clock when one is given; a value with its own `Z` / offset,
+an unparseable cell and every other column pass through verbatim, and a `--keep-pulse` cohort is imported in the
 same zone. Under `--source-tz-field` a row whose zone cannot be resolved
 is dropped before the target (`PULSE_IMPORT_ROWS_DROPPED` with `stage`
 `source`) rather than written as a naive literal. `pulse_import` (MCP)
@@ -546,7 +546,7 @@ pulse import csv -i shipments.csv -o shipments.pulse \
   --source-tz-field warehouse_tz --zone-field warehouse_tz
 ```
 
-### `--tz` (export)
+### `--tz` (export, convert)
 
 `--tz Zone` renders every `datetime` cell on `Zone`'s wall clock with
 its numeric offset — an RFC 3339 literal such as
@@ -575,8 +575,21 @@ accepts the zone. The library knob is `io.ExportJob.TimeZone`; the
 manifest's `export.formats[].time_zone` says per format (`local_offset`,
 `local_wall_clock` for spss, or `refused`).
 
+**On `convert`** (and `convert predict`; library `io.ConvertJob.TimeZone`)
+`--tz` renders the export half the same way. Convert is a text pass, so
+each present cell of a `datetime` column is read back to an instant
+first: a naive cell is UTC unless `--source-tz` names its zone
+(`--source-tz` fixes the instant, `--tz` picks the rendering), a `Z` /
+offset cell is its own instant, and a cell no datetime layout accepts
+passes through unchanged. A `--keep-pulse` cohort stays canonical UTC
+storage. One zone only — a per-row zone column is not a `--tz` concern.
+A `.sav` target writes the local wall clock and warns as `export spss`
+does. An unknown zone is `PULSE_TIMEZONE_UNKNOWN` from `convert predict`
+too, before the source is read.
+
 ```bash
 pulse export csv -i orders.pulse -o orders.csv --tz Asia/Kolkata
+pulse convert orders.csv orders-local.csv --tz Asia/Kolkata --source-tz America/New_York
 ```
 
 ### `--time-zone` (cohort filter)

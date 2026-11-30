@@ -679,7 +679,8 @@ type ConvertJob struct {
 	// UTC literal of the instant it names (`2026-01-15T14:00:00Z`) — the
 	// value a source-zone import stores — while a literal with its own
 	// `Z` / offset, an unparseable cell and every non-zoned column pass
-	// through verbatim. The KeepPulseAt intermediate is imported in the
+	// through verbatim (under TimeZone every parsed `datetime` cell is
+	// rendered on that zone's clock instead; see TimeZone). The KeepPulseAt intermediate is imported in the
 	// same zone. Empty (the default) changes nothing.
 	//
 	// SourceTZField reads each row's zone from a column, with
@@ -691,6 +692,24 @@ type ConvertJob struct {
 	ColumnSourceTZ map[string]string
 	SourceTZField  string
 	DSTPolicy      DSTPolicy
+	// TimeZone renders the export half's `datetime` cells on this IANA
+	// zone's wall clock with its numeric offset, exactly as
+	// ExportJob.TimeZone does (temporal.FormatLocal), and is validated
+	// the same way (PULSE_TIMEZONE_UNKNOWN from Run and Predict alike,
+	// before the source is read). Convert is a TEXT pass, so each present
+	// cell of a `datetime` field is parsed back to an instant first: a
+	// naive literal is UTC unless SourceTZ / ColumnSourceTZ /
+	// SourceTZField names its source zone (the source zone fixes the
+	// instant, TimeZone picks the rendering), a `Z` / offset literal is
+	// its own instant, and a cell no datetime layout accepts passes
+	// through unchanged. `date` cells and every other column never move.
+	// One zone only; per-row zone fields are not a TimeZone concern. The
+	// KeepPulseAt intermediate stays canonical UTC storage. A `.sav`
+	// target receives the zone through ConvertSource.TimeZone and writes
+	// the naive local wall clock (PULSE_SPSS_WALL_CLOCK_AMBIGUOUS for a
+	// fall-back hour), as `export spss --tz` does. Empty (the default),
+	// "UTC" and every UTC-equivalent zone leave the output byte-identical.
+	TimeZone string
 	// ZoneField declares the KeepPulseAt intermediate's default per-row
 	// zone field, with ImportJob.ZoneField's semantics and refusals; the
 	// target (a tabular file) carries no schema and is unaffected. Without

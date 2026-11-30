@@ -575,6 +575,15 @@ func (w *Writer) encodeRows(ctx context.Context) error {
 				"(`pulse export spss -i cohort.pulse -o out.sav`) or at least one row to build one from")
 	}
 
+	// A convert's render zone (ConvertSource.TimeZone): the rebuilt
+	// cohort's `datetime` values are written on its wall clock, exactly as
+	// the cohort path writes them under CohortSource.TimeZone.
+	zone, err := renderZone(w.source.TimeZone)
+	if err != nil {
+		return err
+	}
+	w.zone = zone
+
 	mem := afero.NewMemMapFs()
 	job := iio.NewImportJob(&rowReader{columns: w.columns, rows: w.rows}, rowPathCohort)
 	job.FS = mem

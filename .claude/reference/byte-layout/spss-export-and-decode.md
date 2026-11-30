@@ -38,6 +38,7 @@ Per-topic slice of the byte-layout reference. Index: `.claude/reference/byte-lay
 
 - **the DECLARED schema replaces inference** — inference over a rendered set cell sees only TICKED options, so a wide battery re-infers at a narrow rung and silently loses entries, and a value-labelled numeric re-derives as a string of bare numerals;
 - **the source's sidecar is re-emitted against the rebuilt cohort** (re-fingerprinted), restoring the `derived` registry — without it every multiple-dichotomy convert collided on names.
+- **the render zone** (`ConvertSource.TimeZone`, from `ConvertJob.TimeZone` / `convert --tz`; like `Strict` it describes no column, so it rides even an unfaithful stream): the rebuilt cohort is encoded on the zone's local wall clock exactly as `export spss --tz` encodes, warning included.
 - They are carried only when the row stream is FAITHFUL to the schema (one cell per field in order, no `Includes`, no label binding rewriting cells); otherwise neither is carried and the target infers — mismatched facts would bind columns to the wrong cells, silently. A schema-less source (CSV) has `ConvertSource.Schema` nil.
 
 **Export predict is target-aware.** `ExportJob.Predict` consults the target through the optional `io.CohortValidator` (`ValidateCohort`, the write-side peer of `CohortWriter`); diagnostics land on `io.PredictReport.TargetWarnings`. A target that does not implement it gets only the schema-only row-label check every non-`CohortWriter` target shares with `Run` (`internal/io/label_codes.go`; same codes as the `.sav` writer).

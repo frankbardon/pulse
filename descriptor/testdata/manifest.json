@@ -15893,7 +15893,7 @@
       },
       {
         "name": "time-zones-export",
-        "description": "Rendering datetimes in a zone on the way out — export --tz offset literals per format, the SPSS local wall clock and its fall-back-hour warning, and how a zoned file re-imports. Topical design; which zone a request reads in time-zones."
+        "description": "Rendering datetimes in a zone on the way out — export and convert --tz offset literals per format, the SPSS local wall clock and its fall-back-hour warning, and how a zoned file re-imports. Topical design; which zone a request reads in time-zones."
       },
       {
         "name": "tool-cohorts-list",
@@ -22246,4 +22246,4 @@
   "errors": [],
   "warnings": []
 }
-// golden-hash: 713896fdcc35820ea2cfd034c4c4e3f0553de533957180ec124d1ba058792512
+// golden-hash: 676a7ba5ca05df1f47f10fd8df21af06d1348a666f2bd3caada4fc690bccb66d

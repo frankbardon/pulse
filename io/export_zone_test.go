@@ -22,6 +22,15 @@ import (
 // day) and an integer n. Returns the fs and the ts instants in row order.
 func zoneExportCohort(t *testing.T) (afero.Fs, []int64) {
 	t.Helper()
+	csv, instants := zoneCSV()
+	fs := afero.NewMemMapFs()
+	importCSV(t, fs, csv, "zone.pulse", map[string]encoding.FieldType{"ts": encoding.FieldTypeDateTime, "d": encoding.FieldTypeDate})
+	return fs, instants
+}
+
+// zoneCSV is zone.pulse's source text (ts as `…Z` literals) and the ts
+// instants in row order.
+func zoneCSV() ([]byte, []int64) {
 	var b strings.Builder
 	b.WriteString("ts,d,n\n")
 	var instants []int64
@@ -35,9 +44,7 @@ func zoneExportCohort(t *testing.T) (afero.Fs, []int64) {
 			i++
 		}
 	}
-	fs := afero.NewMemMapFs()
-	importCSV(t, fs, []byte(b.String()), "zone.pulse", map[string]encoding.FieldType{"ts": encoding.FieldTypeDateTime, "d": encoding.FieldTypeDate})
-	return fs, instants
+	return []byte(b.String()), instants
 }
 
 // importCSV imports csv bytes into target and asserts the named types.
@@ -368,6 +375,49 @@ func TestExport_SPSSLocalWallClockRoundTrips(t *testing.T) {
 	}
 	if shifted != 4 {
 		t.Fatalf("%d fall-back values read an hour early, want the 4 CET quarter hours", shifted)
+	}
+}
+
+// TestConvert_SPSSTargetWritesLocalWallClock: `convert x.csv out.sav
+// --tz Europe/Berlin` takes the .sav writer's local wall-clock path — the
+// zone rides ConvertSource.TimeZone, even on a projected (unfaithful)
+// stream — and warns PULSE_SPSS_WALL_CLOCK_AMBIGUOUS for the fall-back
+// hour after Close, as the export does.
+func TestConvert_SPSSTargetWritesLocalWallClock(t *testing.T) {
+	t.Parallel()
+
+	src, instants := zoneCSV()
+	for _, includes := range [][]string{nil, {"ts", "n"}} {
+		r, _ := pio.NewReaderFromBytes(pio.FormatCSV, src, pio.ReaderOptions{})
+		w, _ := pio.NewWriterToBuffer(pio.FormatSPSS, pio.WriterOptions{})
+		job := &pio.ConvertJob{Source: r, Target: w}
+		job.FS = afero.NewMemMapFs()
+		job.TimeZone = "Europe/Berlin"
+		job.Includes = includes
+		if _, err := job.Run(context.Background()); err != nil {
+			t.Fatalf("includes %v: %v", includes, err)
+		}
+		if err := w.Close(); err != nil {
+			t.Fatal(err)
+		}
+		want := int64(0)
+		for i, cell := range columnOf(t, pio.FormatSPSS, w.Bytes(), "ts") {
+			if exp := time.Unix(instants[i], 0).In(loc(t, "Europe/Berlin")).Format("2006-01-02T15:04:05"); cell != exp {
+				t.Fatalf("includes %v row %d: .sav reads %s, want the Berlin wall clock %s", includes, i, cell, exp)
+			}
+			if berlinFallBack(t, instants[i]) {
+				want++
+			}
+		}
+		var got []*perrors.CodedError
+		for _, wn := range w.(pio.TargetWarningEmitter).Warnings() {
+			if wn.Code == perrors.PULSE_SPSS_WALL_CLOCK_AMBIGUOUS {
+				got = append(got, wn)
+			}
+		}
+		if len(got) != 1 || got[0].Details[perrors.DetailSPSSCount] != want {
+			t.Fatalf("includes %v: ambiguity warnings %v, want one with count %d", includes, got, want)
+		}
 	}
 }
 

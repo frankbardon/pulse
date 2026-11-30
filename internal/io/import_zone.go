@@ -338,7 +338,12 @@ func (sz *sourceZones) parse(i int, raw, col string, rowNum int) (uint64, error)
 // names its instant and passes through verbatim, as does one no layout
 // accepts (convert hands unparseable cells through, as it always has). A
 // DST refusal is returned as parse returns it.
-func (sz *sourceZones) render(i int, raw, col string, rowNum int) (string, error) {
+//
+// out is the convert's render zone (ConvertJob.TimeZone), nil for UTC. Under
+// it every parsed cell — naive or offset-bearing — is rendered on out's
+// wall clock with its offset (temporal.FormatLocal): the source zone fixed
+// the instant, out picks the rendering.
+func (sz *sourceZones) render(i int, raw, col string, rowNum int, out *temporal.Zone) (string, error) {
 	v, kind, err := sz.parseKind(i, raw, col, rowNum)
 	if err != nil {
 		if isDSTRefusal(err) || isZoneRowError(err) {
@@ -346,10 +351,26 @@ func (sz *sourceZones) render(i int, raw, col string, rowNum int) (string, error
 		}
 		return raw, nil
 	}
+	if out != nil {
+		return temporal.FormatLocal(int64(v), out), nil
+	}
 	if kind == temporal.LocalOffset {
 		return raw, nil
 	}
 	return encoding.FormatDateTime(v), nil
+}
+
+// renderConvertZone is ConvertJob.TimeZone's arm for a `datetime` cell no
+// source zone reads: a naive literal is the UTC instant it names (as an
+// import reads it), an offset-bearing one its own instant, either rendered
+// on out's wall clock with its offset. A cell no datetime layout accepts
+// passes through unchanged.
+func renderConvertZone(raw string, out *temporal.Zone) string {
+	sec, _, err := temporal.ParseLocal(raw, temporal.UTC, temporal.AmbiguityError)
+	if err != nil {
+		return raw
+	}
+	return temporal.FormatLocal(sec, out)
 }
 
 // parseKind is parse plus temporal's verdict on the literal's kind.

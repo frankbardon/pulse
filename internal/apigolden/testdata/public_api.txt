@@ -3684,6 +3684,7 @@ pulse/io: type ConvertJob field SourceTZ string
 pulse/io: type ConvertJob field SourceTZField string
 pulse/io: type ConvertJob field StrictRows bool
 pulse/io: type ConvertJob field Target pulse/internal/io.Writer
+pulse/io: type ConvertJob field TimeZone string
 pulse/io: type ConvertJob field ZoneField string
 pulse/io: type ConvertJob method (*ConvertJob) Hash() string
 pulse/io: type ConvertJob method (*ConvertJob) Predict(ctx context.Context) (*pulse/internal/io.PredictReport, error)
@@ -3705,6 +3706,7 @@ pulse/io: type ConvertSource underlying struct
 pulse/io: type ConvertSource field Schema *pulse/encoding.Schema
 pulse/io: type ConvertSource field Sidecar pulse/internal/iocore.SidecarEmitter
 pulse/io: type ConvertSource field Strict bool
+pulse/io: type ConvertSource field TimeZone string
 pulse/io: func DSTPolicies() []pulse/io.DSTPolicy
 pulse/io: type DSTPolicy = pulse/internal/io.DSTPolicy
 pulse/io: type DSTPolicy underlying string
@@ -7267,4 +7269,4 @@ pulse/types: type Window field Type pulse/types.WindowType "json:\"type\""
 pulse/types: type WindowType string
 pulse/types: type WindowType method (WindowType) Streamable() bool
 
-// golden-hash: fed8b353bf9402a9b3c8808ebfd6db516a38793aee5e2247e4defec8fe019132
+// golden-hash: 5353a4b09571012c78944f1f2c0210bae4c956af790e915391913919bfe38df8

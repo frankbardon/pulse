@@ -71,7 +71,7 @@ A naive literal (no `Z`, no offset) imports as UTC unless the import names a sou
 
 ## Export in a zone
 
-`export --tz Zone` renders each `datetime` in the zone; the stored instant is unchanged. Default: UTC `Z`. Per-format forms (offset literals, the SPSS local wall clock) and re-import: `time-zones-export`.
+`export` / `convert --tz Zone` render each `datetime` in the zone; the stored instant is unchanged. Default: UTC `Z`. Per-format forms (offset literals, the SPSS local wall clock), convert, re-import: `time-zones-export`.
 
 ## Gotchas
 

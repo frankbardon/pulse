@@ -1552,7 +1552,7 @@ Legend: `yes` documented; **gap** required and missing; blank optional and missi
 | `io.CohortWriter` | yes | yes | yes |
 | `io.ColumnAwareWriter` | yes |  | yes |
 | `io.ColumnFields` | yes |  | yes |
-| `io.ConvertJob` | yes |  | yes |
+| `io.ConvertJob` | yes | yes | yes |
 | `io.ConvertJob.Hash` |  |  | yes |
 | `io.ConvertJob.Predict` |  |  | yes |
 | `io.ConvertJob.Run` |  |  | yes |

@@ -63,8 +63,8 @@ func applySourceZoneFlags(cmd *cli.Command, job *pio.ImportJob) error {
 	return nil
 }
 
-// applyConvertZoneFlags parses --source-tz / --dst-policy onto a convert
-// job.
+// applyConvertZoneFlags parses --source-tz / --dst-policy (and the --tz
+// render zone) onto a convert job.
 func applyConvertZoneFlags(cmd *cli.Command, job *pio.ConvertJob) error {
 	f, err := parseSourceZoneFlags(cmd)
 	if err != nil {
@@ -72,6 +72,9 @@ func applyConvertZoneFlags(cmd *cli.Command, job *pio.ConvertJob) error {
 	}
 	job.SourceTZ, job.ColumnSourceTZ, job.SourceTZField, job.DSTPolicy = f.tz, f.cols, f.field, f.policy
 	job.ZoneField = f.zoneField
+	// The render zone (convert and convert predict mount --tz): the
+	// library judges the name, as on export.
+	job.TimeZone = cmd.String("tz")
 	return nil
 }
 

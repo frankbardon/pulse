@@ -385,6 +385,13 @@ TODO numbers are roadmap items, not GitHub issues.
   `PULSE_SPSS_WALL_CLOCK_AMBIGUOUS` (field and count) and re-imports
   only under `--dst-policy earlier|later`. No zone, or UTC, is
   byte-identical.
+- **`pulse convert --tz`** (TODO-750) renders the converted
+  `datetime` cells on a zone's clock with its offset, as `export --tz`
+  does (`ConvertJob.TimeZone`, also on `convert predict`). A naive cell
+  is read as UTC unless `--source-tz` names its zone, an unparseable
+  cell passes through unchanged, and a `--keep-pulse` cohort stays UTC.
+  A `.sav` target writes the local wall clock. No zone, or UTC, is
+  byte-identical.
 - **`PULSE_WEIGHT_UNSUPPORTED` `details.reason` is always a token.**
   A permanent refusal's `reason` was its prose sentence; every arm now
   carries a token naming its cause: `unweighted_inputs`,
