@@ -378,7 +378,7 @@ reference.
 | `number` | any JSON number | — | integral or fractional |
 | `integer` | a JSON number with no fractional part | — | `1` and `1.0` qualify; `1.5` does not |
 | `boolean` | a JSON bool | — | |
-| `field` | a JSON string naming a cohort field | — | shape-identical to `string`; tells a form or an agent the value is a field name |
+| `field` | a JSON string naming a cohort field | `class` (optional) | shape-identical to `string` at render; tells a form or an agent the value is a field name, and [`DescribeTemplate`](#describing-a-template-against-a-cohort) lists the cohort fields it may name |
 | `enum` | a string in the declared set | `values` (required) | membership is exact and **case-sensitive** |
 | `list` | a JSON array | `items` (required) | `items` must be a **scalar** type — lists do not nest |
 | `date` | a string parsing as `YYYY-MM-DD` | — | a strict subset of `encoding.DateFormats`; `03/04/2024` is ambiguous and rejected |
@@ -403,6 +403,19 @@ Every declaration also carries:
   explicit JSON `null` means "no default", identical to omitting it.
 - **`description`** — optional prose, so a caller can build a form or
   a prompt from the declaration alone.
+
+A `field` variable — or a `list` whose `items` is `field` — may also
+declare **`class`**, narrowing the cohort fields
+[`DescribeTemplate`](#describing-a-template-against-a-cohort) lists for
+it: `numeric` (u4, u8, u16, u32, u64, f32, f64, decimal128),
+`categorical` (categorical_u8 / _u16 / _u32), `datetime` (date,
+datetime) or `set` (the set_* types). A `class` on any other variable,
+or one outside those four, is `PULSE_TEMPLATE_INVALID` at load. Render
+never checks it: render never opens a cohort.
+
+```json
+{"name": "metric", "type": "field", "class": "numeric", "required": true}
+```
 
 Unknown keys inside a `period` object, and inside each
 `{label, start, end}` range, are rejected — a `"startt"` typo must not
@@ -530,11 +543,12 @@ fine.
 
 ## The facade
 
-Five methods, all on `*pulse.Pulse`:
+Six methods, all on `*pulse.Pulse`:
 
 ```go
 summaries := p.ListTemplates()                        // []pulse.TemplateSummary
 tmpl, err := p.GetTemplate("finance/revenue")         // *pulse.Template
+desc, err := p.DescribeTemplate(ctx, "finance/revenue", "sales.pulse") // *pulse.TemplateDescription
 rendered, err := p.RenderTemplate(name, vars)         // *pulse.RenderedTemplate — all five targets
 req, err := p.RenderTemplateRequest(name, vars)       // *types.Request — the 95% path
 err = p.ReloadTemplates()                             // force a rescan now
@@ -566,6 +580,49 @@ from a round trip. If you echo, log, or diff a render, use
 
 The returned template from `GetTemplate` is the engine's own copy and
 must be treated as read-only. Rendering never mutates it.
+
+### Describing a template against a cohort
+
+`DescribeTemplate(ctx, name, cohort)` returns a `TemplateDescription`:
+the template's name, description, target and every variable declaration
+(`TemplateVariableDescription`, the same keys as a `TemplateVariable`).
+With a non-empty `cohort` it echoes the cohort and binds each field
+variable (a `field`, or a `list` of `field` items) to it: `fields` lists
+the cohort's fields in schema order — all of them, or only those of the
+variable's `class` — as `TemplateFieldOption{name, type, class,
+dictionary}`. A categorical or set field carries its dictionary values,
+cut at `pulse.TemplateDictionaryLimit` (100, inspect's default) with
+`truncated` and `total_entries`; `pulse cohort inspect --full-dict` lists
+the rest. `fields` is absent when no field of the class exists. An empty
+`cohort` describes the declarations alone.
+
+```go
+desc, err := p.DescribeTemplate(ctx, "finance/revenue", "sales.pulse")
+for _, v := range desc.Variables {
+    for _, f := range v.Fields { // empty unless v names fields
+        fmt.Println(v.Name, f.Name, f.Type)
+    }
+}
+```
+
+It reads the cohort's header and schema only — never a record — as
+`Inspect` does: a shard archive by random access, an
+`archive.pulse#shard.pulse` anchor through its one entry. It is a
+convenience for building a form or a prompt, not a check: `RenderTemplate`
+still never opens a cohort, and `Predict` stays the authority on whether
+the rendered request runs.
+
+Under a [feature profile](feature-profiles.md), the template's and each
+variable's description lose every sentence naming a hidden feature, and
+an enum value (or a string default) that is a hidden operator, tool or
+slot name is dropped — a hidden name is described as one that was never
+registered. Cohort fields are listed as `Inspect` lists them: a profile
+hides features, never a cohort's columns.
+
+Errors: `PULSE_TEMPLATE_NOT_FOUND` / `PULSE_TEMPLATE_INVALID` as
+`GetTemplate` (checked before the cohort is opened), `SERVICE_RESOURCE`
+for a cohort that cannot be opened, `ENCODING_INVALID` for a malformed
+header or schema.
 
 ## The error family
 
@@ -624,7 +681,10 @@ against the request *shape* — nothing more. Field existence, type
 compatibility, operator applicability and streamability are all
 [`Predict`](../cli/api-predict.md)'s job, and stay there. A render
 that succeeds and a `Predict` that fails is the expected division of
-labour, not a bug.
+labour, not a bug. Reading a cohort's fields to fill a form is the
+separate
+[`DescribeTemplate`](#describing-a-template-against-a-cohort), which
+leaves render unchanged.
 
 The one engine fact render does consult is the **feature profile**. On
 an engine whose profile hides a request slot (`crosstab`, `joins`,
@@ -639,7 +699,7 @@ that never existed.
 ## CLI and MCP
 
 The same templates are reachable without writing Go. Both surfaces are
-thin layers over `ListTemplates`, `GetTemplate` and `RenderTemplate`,
+thin layers over `ListTemplates`, `GetTemplate`, `DescribeTemplate` and `RenderTemplate`,
 and both read the templates the instance loaded at startup — from
 `PULSE_TEMPLATES_DIR` (the CLI and `pulse mcp`) or `Options.TemplateDirs`
 (an embedder's `mcpserve` instance). Neither adds a flag or option for
@@ -649,6 +709,7 @@ the template root.
 |---|---|---|---|
 | CLI ([`pulse templates`](../cli/templates.md)) | `pulse templates list` | `pulse templates get NAME` | `pulse templates render NAME --vars JSON\|@FILE` |
 | MCP | `pulse_templates` | `pulse_templates` with `name` | `pulse_template_render` |
+| Bound to a cohort | — | CLI `pulse templates get NAME --cohort PATH`; MCP `pulse_templates` with `name` and `cohort` | — |
 
 Render on either surface returns `Rendered.JSON` as is and **never runs
 the request**: hand the output to predict, then to the leaf or tool that
@@ -664,7 +725,9 @@ path**:
   broken file in `error` as `<name>.json`, relative to its template
   directory;
 - a get returns the template's name, description, target and full
-  variable declarations — not its body;
+  variable declarations — not its body — through `DescribeTemplate`
+  (so scrubbed for the instance's feature profile); with `cohort` it
+  adds `cohort` and each field variable's `fields`;
 - a coded error (`PULSE_TEMPLATE_INVALID` for a file that never parsed,
   `DATA_FILE` for an unreadable one) carries the same `<name>.json` in
   its message and in `details.file` / `details.path`.

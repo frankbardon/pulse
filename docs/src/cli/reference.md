@@ -1332,7 +1332,7 @@ In depth: [synth from-schema](synth-from-schema.md)
 
 ### `pulse templates get`
 
-Print one request template's declaration: target, variables (type, required, default, enum values) and body
+Print one request template's declaration: target, variables (type, required, default, enum values) and body; --cohort binds its field variables to a cohort's fields instead
 
 Usage: `pulse templates get [options] NAME`
 
@@ -1340,6 +1340,7 @@ In depth: [templates](templates.md)
 
 | Flag | Value | Default | Description |
 |---|---|---|---|
+| `--cohort` | string |  | A .pulse cohort to bind the field variables to: each lists the fields it may name (narrowed by its class) and a categorical or set field's dictionary (capped at 100); header only, no body printed |
 | `--json` |  |  | Output the result as a JSON envelope |
 
 ### `pulse templates list`
@@ -1404,7 +1405,7 @@ Each flag a command mounts, with the commands that mount it. The global flags ar
 | `--by` | [`rake`](#pulse-rake) |
 | `--category` | [`examples search`](#pulse-examples-search) |
 | `--charset` | [`convert`](#pulse-convert), [`convert predict`](#pulse-convert-predict), [`export predict`](#pulse-export-predict), [`export spss`](#pulse-export-spss), [`import auto`](#pulse-import-auto), [`import predict`](#pulse-import-predict), [`import schema-template`](#pulse-import-schema-template), [`import spss`](#pulse-import-spss) |
-| `--cohort` | [`recommend`](#pulse-recommend) |
+| `--cohort` | [`recommend`](#pulse-recommend), [`templates get`](#pulse-templates-get) |
 | `--conditional` | [`profile create`](#pulse-profile-create) |
 | `--constraints` | [`synth from-profile`](#pulse-synth-from-profile) |
 | `--correlation-top-k` | [`profile create`](#pulse-profile-create) |

@@ -287,6 +287,25 @@ func validateVarType(t *Template, v *Variable) error {
 				"; a list element type must be one of "+scalarTypeList())
 		}
 	}
+	return validateClass(t, v)
+}
+
+// validateClass checks the optional field-class slot: a member of
+// AllFieldClasses, declared only on a variable that names cohort fields
+// (a field, or a list of field items).
+func validateClass(t *Template, v *Variable) error {
+	if v.Class == "" {
+		return nil
+	}
+	if !v.Class.Valid() {
+		return invalidVar(t, v.Name, "template variable "+strconv.Quote(v.Name)+
+			" declares unrecognised `class` "+strconv.Quote(v.Class.String())+
+			"; valid classes are "+fieldClassList())
+	}
+	if !v.BindsFields() {
+		return invalidVar(t, v.Name, "template variable "+strconv.Quote(v.Name)+
+			" declares `class` but is not a field variable; `class` narrows a `field` variable or a `list` of `field` items")
+	}
 	return nil
 }
 
@@ -767,6 +786,15 @@ func observedKind(value any) string {
 func targetList() string {
 	out := make([]string, 0, len(allTargets))
 	for _, k := range allTargets {
+		out = append(out, strconv.Quote(k.String()))
+	}
+	return strings.Join(out, ", ")
+}
+
+// fieldClassList renders the valid field-class spellings for error prose.
+func fieldClassList() string {
+	out := make([]string, 0, len(allFieldClasses))
+	for _, k := range allFieldClasses {
 		out = append(out, strconv.Quote(k.String()))
 	}
 	return strings.Join(out, ", ")

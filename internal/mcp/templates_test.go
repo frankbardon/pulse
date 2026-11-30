@@ -1,12 +1,15 @@
 package mcp
 
 import (
+	"bytes"
+	"context"
 	"encoding/json"
 	stderrors "errors"
 	"strings"
 	"testing"
 
 	"github.com/frankbardon/pulse"
+	"github.com/frankbardon/pulse/encoding"
 	perr "github.com/frankbardon/pulse/errors"
 	"github.com/frankbardon/pulse/internal/mcp/toolmeta"
 	"github.com/frankbardon/pulse/internal/pathq"
@@ -250,5 +253,81 @@ func TestWithoutTemplatePath(t *testing.T) {
 	plain := perr.NewCodedErrorWithDetails(perr.PULSE_TEMPLATE_VAR_TYPE, "x", map[string]any{"path": "body.x"})
 	if got := withoutTemplatePath("ops/daily", plain); got != error(plain) {
 		t.Errorf("a fault naming no file was rewritten: %#v", got)
+	}
+}
+
+// TestPulseTemplates_GetBoundToCohort: get with a cohort returns the
+// library's DescribeTemplate verbatim — the field variable lists the
+// cohort's fields of its class, a categorical one its dictionary — and
+// echoes the cohort; without a cohort no field list appears; a cohort
+// without a name is refused; an unopenable cohort keeps its code.
+func TestPulseTemplates_GetBoundToCohort(t *testing.T) {
+	t.Parallel()
+
+	fsys := afero.NewMemMapFs()
+	var buf bytes.Buffer
+	if err := encoding.WriteHeader(&buf); err != nil {
+		t.Fatal(err)
+	}
+	region := encoding.NewDictionary()
+	for _, v := range []string{"north", "south"} {
+		if _, err := region.Add(v); err != nil {
+			t.Fatal(err)
+		}
+	}
+	schema := &encoding.Schema{Fields: []encoding.Field{
+		{Name: "age", Type: encoding.FieldTypeU8},
+		{Name: "region", Type: encoding.FieldTypeCategoricalU8, ByteOffset: 1, Dictionary: region},
+	}}
+	if err := encoding.WriteSchema(&buf, schema); err != nil {
+		t.Fatal(err)
+	}
+	buf.Write(make([]byte, 4*schema.RecordByteSize()))
+	for path, body := range map[string]string{
+		"sales.pulse": buf.String(),
+		"/host/team/by.json": `{"target":"request","variables":[{"name":"dim","type":"field","class":"categorical"},{"name":"n","type":"integer"}],` +
+			`"body":{"cohort":{"filename":"sales.pulse"},"groups":[{"type":"GROUP_CATEGORY","field":{"$var":"dim"}}]}}`,
+	} {
+		if err := afero.WriteFile(fsys, path, []byte(body), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	p, err := pulse.New(pulse.Options{FS: fsys, TemplateDirs: []string{"/host/team"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	raw := invokeTool(t, p, Config{}, toolmeta.ToolTemplates, `{"name":"by","cohort":"sales.pulse"}`)
+	assertNoHostPath(t, "pulse_templates get bound", string(raw))
+	want, err := p.DescribeTemplate(context.Background(), "by", "sales.pulse")
+	if err != nil {
+		t.Fatal(err)
+	}
+	wantVars, _ := json.Marshal(want.Variables)
+	var out struct {
+		Template struct {
+			Cohort    string          `json:"cohort"`
+			Variables json.RawMessage `json:"variables"`
+		} `json:"template"`
+	}
+	if err := json.Unmarshal(raw, &out); err != nil {
+		t.Fatalf("decode %s: %v", raw, err)
+	}
+	if out.Template.Cohort != "sales.pulse" || string(out.Template.Variables) != string(wantVars) {
+		t.Fatalf("bound get = %s\nwant variables %s", raw, wantVars)
+	}
+	if !strings.Contains(string(raw), `"fields":[{"name":"region","type":"categorical_u8","class":"categorical","dictionary":{"total_entries":2,"truncated":false,"values":["north","south"]}}]`) {
+		t.Errorf("bound get lacks the region binding: %s", raw)
+	}
+
+	unbound := string(invokeTool(t, p, Config{}, toolmeta.ToolTemplates, `{"name":"by"}`))
+	if strings.Contains(unbound, `"fields"`) || strings.Contains(unbound, `"cohort"`) {
+		t.Errorf("unbound get binds a cohort: %s", unbound)
+	}
+	if _, err := invokeToolErr(t, p, toolmeta.ToolTemplates, `{"cohort":"sales.pulse"}`); !perr.HasCode(err, perr.SERVICE_VALIDATION) {
+		t.Errorf("cohort without name: %v", err)
+	}
+	if _, err := invokeToolErr(t, p, toolmeta.ToolTemplates, `{"name":"by","cohort":"missing.pulse"}`); !perr.HasCode(err, perr.SERVICE_RESOURCE) {
+		t.Errorf("missing cohort: %v", err)
 	}
 }

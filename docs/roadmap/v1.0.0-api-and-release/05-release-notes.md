@@ -427,6 +427,18 @@ TODO numbers are roadmap items, not GitHub issues.
   `read-only-analyst` example does) gains them on upgrade. An error
   fixup whose request example names a hidden operator is now stripped
   like one whose text does.
+- **`DescribeTemplate` binds a template's field variables to a
+  cohort** (TODO-755). `Pulse.DescribeTemplate(ctx, name, cohort)`
+  returns a template's variable declarations and, for each `field`
+  variable (or `list` of `field` items), the cohort fields it may name,
+  narrowed by an optional new `class` on the declaration (`numeric`,
+  `categorical`, `datetime` or `set`); a categorical or set field lists
+  its dictionary values, capped at 100 with a `truncated` flag. It
+  reads the cohort header only, never a record, and drops what the
+  feature profile hides from the template's prose and enum values.
+  `pulse templates get NAME --cohort PATH` and `pulse_templates` with
+  `name` + `cohort` serve it. Render still never opens a cohort, and
+  predict stays the authority.
 - **`PULSE_WEIGHT_UNSUPPORTED` `details.reason` is always a token.**
   A permanent refusal's `reason` was its prose sentence; every arm now
   carries a token naming its cause: `unweighted_inputs`,

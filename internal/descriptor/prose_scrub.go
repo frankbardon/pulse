@@ -56,6 +56,14 @@ func RenderProseFences(s string, keep func(string) bool) string {
 // hides at least one prose token).
 func (p ProseScrub) Active() bool { return len(p.hidden) > 0 }
 
+// Hides reports whether token IS a hidden token — a whole list element
+// or value the manifest scrub would drop (a hidden operator name, a
+// hidden capability's tool or slot token), never a substring match.
+func (p ProseScrub) Hides(token string) bool {
+	_, ok := p.hidden[token]
+	return ok
+}
+
 // Text returns s without the sentences that mention a hidden token. It
 // is line-aware so multi-paragraph descriptions and markdown prompt
 // bodies keep their layout: each line is redacted on its own, a line

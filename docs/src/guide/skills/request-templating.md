@@ -25,7 +25,7 @@ Four forms — `{"$var":"x"}` slot marker (whole, type-preserving), `"{{x}}"` st
 
 ## Variable types
 
-`string`, `number`, `integer` (`1.0` yes, `1.5` no), `boolean`, `field` (a string), `enum` (+`values`, case-sensitive), `list` (+`items`, scalar only — no nesting), `date`, `period`.
+`string`, `number`, `integer` (`1.0` yes, `1.5` no), `boolean`, `field` (a string; optional `class` `numeric`/`categorical`/`datetime`/`set`), `enum` (+`values`, case-sensitive), `list` (+`items`, scalar only — no nesting), `date`, `period`.
 
 - **`date`**: only `YYYY-MM-DD`.
 - **`period`**: exactly one of `ranges` or `table`, mirroring the labeled date-range operators' `Params` shape; unknown keys in it or in a `{label,start,end}` range are rejected.
@@ -73,7 +73,7 @@ Lookups rescan after 1s. `ReloadTemplates()` forces it; nil for one broken file.
 
 **Surfaces.** MCP: `pulse_templates` lists, or with `name` gets one template's variable declarations; `pulse_template_render` returns `{name, target, rendered}` and never runs it. MCP output names no host path: a file is `<name>.json`, shadowed copies a `shadow_count`. CLI: `pulse templates list|get|render NAME --vars JSON|@FILE` (host paths kept). Roots come only from `PULSE_TEMPLATES_DIR` / `Options.TemplateDirs`.
 
-Facade: `ListTemplates` (non-nil `[]Summary`), `GetTemplate`, `RenderTemplate` (every target), `RenderTemplateRequest`, `ReloadTemplates`. `Rendered.Target` picks the set pointer; compare it to `pulse.TemplateTarget*`, a variable's type to `pulse.TemplateVar*`, never `.String()`; echo `Rendered.JSON` (re-marshaling drops explicit zeros).
+Facade: `ListTemplates` (non-nil `[]Summary`), `GetTemplate`, `DescribeTemplate` (a cohort's fields per `field` variable, header only), `RenderTemplate` (every target), `RenderTemplateRequest`, `ReloadTemplates`. `Rendered.Target` picks the set pointer; compare it to `pulse.TemplateTarget*`, a variable's type to `pulse.TemplateVar*`, never `.String()`; echo `Rendered.JSON` (re-marshaling drops explicit zeros).
 
 ## Errors, by provenance
 

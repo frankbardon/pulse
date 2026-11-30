@@ -13218,7 +13218,7 @@
       },
       {
         "name": "pulse_templates",
-        "description": "CALL TO FIND A STORED REQUEST TEMPLATE AND THE VARIABLES IT TAKES. A request template is a parameterised request this deployment keeps ready: you supply variable values, pulse_template_render fills them in. Without `name`, lists every template in name order: `templates` [{name, description, target, variables (names, author order), shadow_count (same-named templates a higher-precedence directory overrides), broken + error (the file stopped parsing; a broken entry with no target never parsed and cannot be fetched)}]; an empty list (never an error) when none are configured. With `name`, returns `template` {name, description, target, variables}: each variable's full declaration — type (string, number, integer, boolean, field, enum, list, date, period), required, default, enum values, list item type, description. `target` names the request root the template renders (request, composed, chain, facet or sample). No host path is ever returned: names are directory-relative, and an error's file is named as `\u003cname\u003e.json`."
+        "description": "CALL TO FIND A STORED REQUEST TEMPLATE AND THE VARIABLES IT TAKES. A request template is a parameterised request this deployment keeps ready: you supply variable values, pulse_template_render fills them in. Without `name`, lists every template in name order: `templates` [{name, description, target, variables (names, author order), shadow_count (same-named templates a higher-precedence directory overrides), broken + error (the file stopped parsing; a broken entry with no target never parsed and cannot be fetched)}]; an empty list (never an error) when none are configured. With `name`, returns `template` {name, description, target, variables}: each variable's full declaration — type (string, number, integer, boolean, field, enum, list, date, period), required, default, enum values, list item type, field class, description. With `name` and `cohort` (a .pulse path, as pulse_inspect takes it), each field variable (a `field`, or a `list` of `field` items) also lists `fields` [{name, type, class, dictionary}]: the cohort fields it may name, narrowed by its `class` (numeric, categorical, datetime or set), a categorical or set field's dictionary values capped at 100 with `truncated`; only the cohort header is read, and pulse_predict stays the authority on whether the rendered request runs. `target` names the request root the template renders (request, composed, chain, facet or sample). No host path is ever returned: names are directory-relative, and an error's file is named as `\u003cname\u003e.json`."
       }
     ],
     "cohort_types": [
@@ -22302,4 +22302,4 @@
   "errors": [],
   "warnings": []
 }
-// golden-hash: b8664604f714c29016e136a8d473fd649e5f7949b27d22da056e57eb4cc0cafa
+// golden-hash: 13ae90aef7d05cbf50eb511d6af15e984b3c4b9bb266da249c1e9a6084241298

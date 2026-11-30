@@ -29,6 +29,14 @@ var rootTemplateVarTypes = map[TemplateVarType]template.VarType{
 	TemplateVarPeriod:  template.VarPeriod,
 }
 
+// rootTemplateFieldClasses is every root TemplateFieldClass constant.
+var rootTemplateFieldClasses = map[TemplateFieldClass]template.FieldClass{
+	TemplateFieldClassNumeric:     template.ClassNumeric,
+	TemplateFieldClassCategorical: template.ClassCategorical,
+	TemplateFieldClassDatetime:    template.ClassDatetime,
+	TemplateFieldClassSet:         template.ClassSet,
+}
+
 func TestTemplateConstants_EqualInternal(t *testing.T) {
 	t.Parallel()
 
@@ -46,6 +54,11 @@ func TestTemplateConstants_EqualInternal(t *testing.T) {
 		}
 		if !root.Valid() {
 			t.Errorf("root var type %q is not Valid()", root)
+		}
+	}
+	for root, internal := range rootTemplateFieldClasses {
+		if root != internal || !root.Valid() {
+			t.Errorf("root field class %q != internal %q (or not Valid)", root, internal)
 		}
 	}
 }
@@ -69,6 +82,15 @@ func TestTemplateConstants_RootSetComplete(t *testing.T) {
 	for _, iv := range varTypes {
 		if _, ok := rootTemplateVarTypes[iv]; !ok {
 			t.Errorf("internal var type %q has no root TemplateVar* constant", iv)
+		}
+	}
+	classes := template.AllFieldClasses()
+	if len(classes) != len(rootTemplateFieldClasses) {
+		t.Errorf("internal has %d field classes, root spells %d", len(classes), len(rootTemplateFieldClasses))
+	}
+	for _, c := range classes {
+		if _, ok := rootTemplateFieldClasses[c]; !ok {
+			t.Errorf("internal field class %q has no root TemplateFieldClass* constant", c)
 		}
 	}
 }

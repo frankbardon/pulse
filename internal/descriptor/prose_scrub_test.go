@@ -85,3 +85,22 @@ func TestProseScrub_SchemaDescriptions(t *testing.T) {
 		t.Errorf("schema with no hidden description re-encoded: %s", got)
 	}
 }
+
+// TestProseScrub_Hides: a whole-token match against the hidden set — a
+// hidden operator and a hidden capability's tool are hidden, a longer
+// name containing one is not, and an unscoped scrub hides nothing.
+func TestProseScrub_Hides(t *testing.T) {
+	t.Parallel()
+
+	s := proseScrubFor("AGG_SUM", "capability:compose")
+	for tok, want := range map[string]bool{
+		"AGG_SUM": true, "pulse_compose": true, "AGG_COUNT": false, "AGG_SUMMARY": false, "": false,
+	} {
+		if got := s.Hides(tok); got != want {
+			t.Errorf("Hides(%q) = %v, want %v", tok, got, want)
+		}
+	}
+	if NewProseScrub(nil).Hides("AGG_SUM") {
+		t.Error("unscoped scrub hides AGG_SUM")
+	}
+}

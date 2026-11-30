@@ -61,19 +61,32 @@ func templatesListCmd() *cli.Command {
 func templatesGetCmd() *cli.Command {
 	return &cli.Command{
 		Name:      "get",
-		Usage:     "Print one request template's declaration: target, variables (type, required, default, enum values) and body",
+		Usage:     "Print one request template's declaration: target, variables (type, required, default, enum values) and body; --cohort binds its field variables to a cohort's fields instead",
 		ArgsUsage: "NAME",
 		Flags: []cli.Flag{
+			&cli.StringFlag{Name: "cohort", Usage: "A .pulse cohort to bind the field variables to: each lists the fields it may name (narrowed by its class) and a categorical or set field's dictionary (capped at 100); header only, no body printed"},
 			&cli.BoolFlag{Name: "json", Usage: "Output the result as a JSON envelope"},
 		},
 		Action: func(ctx context.Context, cmd *cli.Command) error {
 			jsonOut := cmd.Bool("json")
 			if cmd.Args().Len() != 1 {
-				return cliError(cmd, jsonOut, "CLI_INPUT", "usage: pulse templates get NAME")
+				return cliError(cmd, jsonOut, "CLI_INPUT", "usage: pulse templates get NAME [--cohort PATH]")
 			}
 			p, err := newPulse(ctx)
 			if err != nil {
 				return cliErrorFrom(cmd, jsonOut, "CLI_ERROR", err)
+			}
+			if cohort := cmd.String("cohort"); cohort != "" {
+				// DescribeTemplate: the declaration bound to the cohort's
+				// header (fields, dictionaries); never a record.
+				d, err := p.DescribeTemplate(ctx, cmd.Args().First(), cohort)
+				if err != nil {
+					return cliCodedError(cmd, jsonOut, "CLI_ERROR", err)
+				}
+				if jsonOut {
+					return writeEnvelope(cmd.Writer, d)
+				}
+				return writeJSON(cmd.Writer, d)
 			}
 			tmpl, err := p.GetTemplate(cmd.Args().First())
 			if err != nil {

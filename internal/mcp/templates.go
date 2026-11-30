@@ -35,9 +35,15 @@ const (
 
 // HandleTemplates runs pulse_templates: without a name it lists every
 // template (TemplateEntry, paths removed); with one it returns that
-// template's variable declarations (TemplateDetail).
-func HandleTemplates(_ context.Context, p *pulse.Pulse, in TemplatesIn) (TemplatesOut, error) {
+// template's variable declarations (TemplateDetail) through
+// pulse.DescribeTemplate — bound to in.Cohort's fields when one is
+// given (header only), scrubbed for the instance either way. A cohort
+// without a name is SERVICE_VALIDATION: a listing binds nothing.
+func HandleTemplates(ctx context.Context, p *pulse.Pulse, in TemplatesIn) (TemplatesOut, error) {
 	if in.Name == "" {
+		if in.Cohort != "" {
+			return TemplatesOut{}, errMissingArg("name")
+		}
 		sums := p.ListTemplates()
 		entries := make([]TemplateEntry, 0, len(sums))
 		for _, s := range sums {
@@ -45,19 +51,16 @@ func HandleTemplates(_ context.Context, p *pulse.Pulse, in TemplatesIn) (Templat
 		}
 		return TemplatesOut{Templates: &entries}, nil
 	}
-	tmpl, err := p.GetTemplate(in.Name)
+	d, err := p.DescribeTemplate(ctx, in.Name, in.Cohort)
 	if err != nil {
 		return TemplatesOut{}, withoutTemplatePath(in.Name, err)
 	}
-	vars := tmpl.Variables
-	if vars == nil {
-		vars = []*pulse.TemplateVariable{}
-	}
 	return TemplatesOut{Template: &TemplateDetail{
 		Name:        in.Name,
-		Description: tmpl.Description,
-		Target:      tmpl.Target.String(),
-		Variables:   vars,
+		Description: d.Description,
+		Target:      d.Target.String(),
+		Cohort:      d.Cohort,
+		Variables:   d.Variables,
 	}}, nil
 }
 

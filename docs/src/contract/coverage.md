@@ -35,7 +35,7 @@ Legend: `yes` documented; **gap** required and missing; blank optional and missi
 
 | Row kind | Rows | Gaps |
 |---|---:|---:|
-| [Go API symbols](#go-api-symbols) | 2867 | 0 |
+| [Go API symbols](#go-api-symbols) | 2881 | 0 |
 | [Options fields](#options-fields) | 36 | 0 |
 | [Request slots](#request-slots) | 31 | 0 |
 | [Response slots](#response-slots) | 12 | 0 |
@@ -255,6 +255,7 @@ Legend: `yes` documented; **gap** required and missing; blank optional and missi
 | `pulse.Pulse.CountRecords` |  |  | yes |
 | `pulse.Pulse.CreateShardArchive` |  |  | yes |
 | `pulse.Pulse.Dedup` |  |  | yes |
+| `pulse.Pulse.DescribeTemplate` |  |  | yes |
 | `pulse.Pulse.Drop` |  |  | yes |
 | `pulse.Pulse.DropIndex` |  |  | yes |
 | `pulse.Pulse.ErrorLookup` |  |  | yes |
@@ -417,6 +418,16 @@ Legend: `yes` documented; **gap** required and missing; blank optional and missi
 | `pulse.Template.Summarize` |  |  | yes |
 | `pulse.Template.Variable` |  |  | yes |
 | `pulse.Template.VariableNames` |  |  | yes |
+| `pulse.TemplateDescription` | yes |  | yes |
+| `pulse.TemplateDictionaryLimit` | yes |  | yes |
+| `pulse.TemplateFieldClass` |  |  | yes |
+| `pulse.TemplateFieldClass.String` |  |  | yes |
+| `pulse.TemplateFieldClass.Valid` |  |  | yes |
+| `pulse.TemplateFieldClassCategorical` |  |  | yes |
+| `pulse.TemplateFieldClassDatetime` |  |  | yes |
+| `pulse.TemplateFieldClassNumeric` |  |  | yes |
+| `pulse.TemplateFieldClassSet` |  |  | yes |
+| `pulse.TemplateFieldOption` |  |  | yes |
 | `pulse.TemplateSummary` | yes |  | yes |
 | `pulse.TemplateTarget` | yes | yes | yes |
 | `pulse.TemplateTarget.String` |  |  | yes |
@@ -440,6 +451,8 @@ Legend: `yes` documented; **gap** required and missing; blank optional and missi
 | `pulse.TemplateVarType.String` |  |  | yes |
 | `pulse.TemplateVarType.Valid` |  |  | yes |
 | `pulse.TemplateVariable` |  |  | yes |
+| `pulse.TemplateVariable.BindsFields` |  |  | yes |
+| `pulse.TemplateVariableDescription` |  |  | yes |
 | `pulse.TestRegistration` | yes |  | yes |
 | `pulse.TestTier` |  |  | yes |
 | `pulse.TestTierPost` | yes |  | yes |
@@ -1378,6 +1391,7 @@ Legend: `yes` documented; **gap** required and missing; blank optional and missi
 | `errors.PULSE_SYNTH_RULE_VALUE_INVALID` |  |  | yes |
 | `errors.PULSE_SYNTH_SOURCE_REQUIRED` |  |  | yes |
 | `errors.PULSE_TEMPLATE_AXIS_COLLISION` |  |  | yes |
+| `errors.PULSE_TEMPLATE_EACH_LIMIT` |  |  | yes |
 | `errors.PULSE_TEMPLATE_EXPR_SPLICE` |  |  | yes |
 | `errors.PULSE_TEMPLATE_INVALID` |  |  | yes |
 | `errors.PULSE_TEMPLATE_NOT_FOUND` |  |  | yes |

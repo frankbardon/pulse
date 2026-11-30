@@ -943,6 +943,7 @@ pulse: type Pulse method (*Pulse) Convert(ctx context.Context, job *pulse/io.Con
 pulse: type Pulse method (*Pulse) CountRecords(ctx context.Context, path string) (uint64, error)
 pulse: type Pulse method (*Pulse) CreateShardArchive(ctx context.Context, archivePath string, shardPaths []string) (*pulse.CreateShardArchiveResult, error)
 pulse: type Pulse method (*Pulse) Dedup(ctx context.Context, path string, opts pulse.DedupOptions) (*pulse.DedupResult, error)
+pulse: type Pulse method (*Pulse) DescribeTemplate(ctx context.Context, name string, cohort string) (*pulse.TemplateDescription, error)
 pulse: type Pulse method (*Pulse) Drop(ctx context.Context, handle string) error
 pulse: type Pulse method (*Pulse) DropIndex(ctx context.Context, path string, keyFields []string) error
 pulse: type Pulse method (*Pulse) ErrorLookup(code string) (pulse.ErrorMetadata, bool)
@@ -1397,6 +1398,26 @@ pulse: type Template field Variables []*pulse/internal/template.Variable "json:\
 pulse: type Template method (*Template) Summarize(path string, shadows []string) pulse/internal/template.Summary
 pulse: type Template method (*Template) Variable(name string) (*pulse/internal/template.Variable, bool)
 pulse: type Template method (*Template) VariableNames() []string
+pulse: type TemplateDescription struct
+pulse: type TemplateDescription field Cohort string "json:\"cohort,omitempty\""
+pulse: type TemplateDescription field Description string "json:\"description,omitempty\""
+pulse: type TemplateDescription field Name string "json:\"name\""
+pulse: type TemplateDescription field Target pulse.TemplateTarget "json:\"target\""
+pulse: type TemplateDescription field Variables []*pulse.TemplateVariableDescription "json:\"variables\""
+pulse: const TemplateDictionaryLimit untyped int = 100
+pulse: type TemplateFieldClass = pulse/internal/template.FieldClass
+pulse: type TemplateFieldClass underlying string
+pulse: type TemplateFieldClass method (TemplateFieldClass) String() string
+pulse: type TemplateFieldClass method (TemplateFieldClass) Valid() bool
+pulse: const TemplateFieldClassCategorical pulse.TemplateFieldClass = "categorical"
+pulse: const TemplateFieldClassDatetime pulse.TemplateFieldClass = "datetime"
+pulse: const TemplateFieldClassNumeric pulse.TemplateFieldClass = "numeric"
+pulse: const TemplateFieldClassSet pulse.TemplateFieldClass = "set"
+pulse: type TemplateFieldOption struct
+pulse: type TemplateFieldOption field Class pulse.TemplateFieldClass "json:\"class,omitempty\""
+pulse: type TemplateFieldOption field Dictionary *pulse/descriptor.DictionaryInfo "json:\"dictionary,omitempty\""
+pulse: type TemplateFieldOption field Name string "json:\"name\""
+pulse: type TemplateFieldOption field Type string "json:\"type\""
 pulse: type TemplateSummary = pulse/internal/template.Summary
 pulse: type TemplateSummary underlying struct
 pulse: type TemplateSummary field Broken bool "json:\"broken,omitempty\""
@@ -1432,6 +1453,7 @@ pulse: type TemplateVarType method (TemplateVarType) String() string
 pulse: type TemplateVarType method (TemplateVarType) Valid() bool
 pulse: type TemplateVariable = pulse/internal/template.Variable
 pulse: type TemplateVariable underlying struct
+pulse: type TemplateVariable field Class pulse/internal/template.FieldClass "json:\"class,omitempty\""
 pulse: type TemplateVariable field Default encoding/json.RawMessage "json:\"default,omitempty\""
 pulse: type TemplateVariable field Description string "json:\"description,omitempty\""
 pulse: type TemplateVariable field Items pulse/internal/template.VarType "json:\"items,omitempty\""
@@ -1439,6 +1461,17 @@ pulse: type TemplateVariable field Name string "json:\"name\""
 pulse: type TemplateVariable field Required bool "json:\"required,omitempty\""
 pulse: type TemplateVariable field Type pulse/internal/template.VarType "json:\"type\""
 pulse: type TemplateVariable field Values []string "json:\"values,omitempty\""
+pulse: type TemplateVariable method (*TemplateVariable) BindsFields() bool
+pulse: type TemplateVariableDescription struct
+pulse: type TemplateVariableDescription field Class pulse.TemplateFieldClass "json:\"class,omitempty\""
+pulse: type TemplateVariableDescription field Default encoding/json.RawMessage "json:\"default,omitempty\""
+pulse: type TemplateVariableDescription field Description string "json:\"description,omitempty\""
+pulse: type TemplateVariableDescription field Fields []pulse.TemplateFieldOption "json:\"fields,omitempty\""
+pulse: type TemplateVariableDescription field Items pulse.TemplateVarType "json:\"items,omitempty\""
+pulse: type TemplateVariableDescription field Name string "json:\"name\""
+pulse: type TemplateVariableDescription field Required bool "json:\"required,omitempty\""
+pulse: type TemplateVariableDescription field Type pulse.TemplateVarType "json:\"type\""
+pulse: type TemplateVariableDescription field Values []string "json:\"values,omitempty\""
 pulse: type TestRegistration struct
 pulse: type TestRegistration field Accepts []pulse/encoding.FieldType
 pulse: type TestRegistration field DependsOn []string
@@ -3276,6 +3309,7 @@ pulse/errors: const PULSE_SYNTH_RULE_OWNERSHIP_INVALID pulse/errors.Code = "PULS
 pulse/errors: const PULSE_SYNTH_RULE_VALUE_INVALID pulse/errors.Code = "PULSE_SYNTH_RULE_VALUE_INVALID"
 pulse/errors: const PULSE_SYNTH_SOURCE_REQUIRED pulse/errors.Code = "PULSE_SYNTH_SOURCE_REQUIRED"
 pulse/errors: const PULSE_TEMPLATE_AXIS_COLLISION pulse/errors.Code = "PULSE_TEMPLATE_AXIS_COLLISION"
+pulse/errors: const PULSE_TEMPLATE_EACH_LIMIT pulse/errors.Code = "PULSE_TEMPLATE_EACH_LIMIT"
 pulse/errors: const PULSE_TEMPLATE_EXPR_SPLICE pulse/errors.Code = "PULSE_TEMPLATE_EXPR_SPLICE"
 pulse/errors: const PULSE_TEMPLATE_INVALID pulse/errors.Code = "PULSE_TEMPLATE_INVALID"
 pulse/errors: const PULSE_TEMPLATE_NOT_FOUND pulse/errors.Code = "PULSE_TEMPLATE_NOT_FOUND"
@@ -7271,4 +7305,4 @@ pulse/types: type Window field Type pulse/types.WindowType "json:\"type\""
 pulse/types: type WindowType string
 pulse/types: type WindowType method (WindowType) Streamable() bool
 
-// golden-hash: 6956a52d0900df273fa43514796685325519e38751da1e59165c5ed2b3e43de6
+// golden-hash: 21cfce99fc9032f792af20d8264dd439e39a407d27c55015e71b94eff4faba82

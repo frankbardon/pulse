@@ -270,9 +270,12 @@ type RangeTablesIn struct{}
 type LookupTablesIn struct{}
 
 // TemplatesIn is the input contract for pulse_templates: no name lists
-// every template, a name gets one template's variable declarations.
+// every template, a name gets one template's variable declarations, and
+// a cohort beside the name binds its field variables to that cohort
+// (pulse.DescribeTemplate).
 type TemplatesIn struct {
-	Name string `json:"name,omitempty" jsonschema:"Template name to get (directory-relative, minus .json, e.g. 'finance/revenue'); omit to list every template"`
+	Name   string `json:"name,omitempty" jsonschema:"Template name to get (directory-relative, minus .json, e.g. 'finance/revenue'); omit to list every template"`
+	Cohort string `json:"cohort,omitempty" jsonschema:"With name: a .pulse cohort path (as pulse_inspect takes it) to bind the field variables to: each lists the cohort fields it may name (narrowed by its class) and a categorical or set field's dictionary values (capped at 100, truncated flag). Reads the header only"`
 }
 
 // TemplateRenderIn is the input contract for pulse_template_render.
@@ -530,12 +533,14 @@ type TemplateEntry struct {
 
 // TemplateDetail is one template's declaration as pulse_templates gets
 // it: the variable schema a caller builds pulse_template_render's vars
-// from. The body is left out — render it to see the request.
+// from (pulse.DescribeTemplate). The body is left out — render it to
+// see the request.
 type TemplateDetail struct {
-	Name        string                    `json:"name" jsonschema:"Template name"`
-	Description string                    `json:"description,omitempty" jsonschema:"What the template produces"`
-	Target      string                    `json:"target" jsonschema:"Request root the template renders into: request, composed, chain, facet or sample"`
-	Variables   []*pulse.TemplateVariable `json:"variables" jsonschema:"Every declared variable in author order: name, type, required, default, values (enum), items (list), description"`
+	Name        string                               `json:"name" jsonschema:"Template name"`
+	Description string                               `json:"description,omitempty" jsonschema:"What the template produces"`
+	Target      string                               `json:"target" jsonschema:"Request root the template renders into: request, composed, chain, facet or sample"`
+	Cohort      string                               `json:"cohort,omitempty" jsonschema:"The cohort the field variables are bound to, when one was given"`
+	Variables   []*pulse.TemplateVariableDescription `json:"variables" jsonschema:"Every declared variable in author order: name, type, required, default, values (enum), items (list), class (field), description; with a cohort, a field variable's fields [{name, type, class, dictionary}]"`
 }
 
 // TemplateRenderOut is the output contract for pulse_template_render.

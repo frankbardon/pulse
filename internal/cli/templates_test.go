@@ -8,6 +8,8 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"github.com/frankbardon/pulse/encoding"
 )
 
 // templatesCLIFixture writes one request template under a temp
@@ -155,5 +157,57 @@ func TestParseTemplateVars(t *testing.T) {
 		if _, err := parseTemplateVars(bad); err == nil {
 			t.Errorf("%q: want an error", bad)
 		}
+	}
+}
+
+// TestTemplatesCLI_GetBoundToCohort: `templates get NAME --cohort PATH`
+// prints DescribeTemplate — the field variable lists the cohort's
+// fields, no body — under --json as the envelope's data; an unopenable
+// cohort keeps SERVICE_RESOURCE.
+func TestTemplatesCLI_GetBoundToCohort(t *testing.T) {
+	// serial: t.Setenv mutates the process environment
+	templatesCLIFixture(t)
+	var buf bytes.Buffer
+	if err := encoding.WriteHeader(&buf); err != nil {
+		t.Fatal(err)
+	}
+	schema := &encoding.Schema{Fields: []encoding.Field{{Name: "rev", Type: encoding.FieldTypeF64}}}
+	if err := encoding.WriteSchema(&buf, schema); err != nil {
+		t.Fatal(err)
+	}
+	buf.Write(make([]byte, 3*schema.RecordByteSize()))
+	cohort := filepath.Join(t.TempDir(), "sales.pulse")
+	if err := os.WriteFile(cohort, buf.Bytes(), 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	out, err := runTemplatesCLI(t, "get", "finance/revenue", "--cohort", cohort, "--json")
+	if err != nil {
+		t.Fatalf("get --cohort: %v\n%s", err, out)
+	}
+	var env struct {
+		Data struct {
+			Cohort    string
+			Body      json.RawMessage
+			Variables []struct {
+				Name   string
+				Fields []struct{ Name, Type string }
+			}
+		}
+	}
+	if err := json.Unmarshal([]byte(out), &env); err != nil {
+		t.Fatalf("decode: %v\n%s", err, out)
+	}
+	d := env.Data
+	if d.Cohort != cohort || d.Body != nil || len(d.Variables) != 3 ||
+		len(d.Variables[0].Fields) != 1 || d.Variables[0].Fields[0].Name != "rev" || d.Variables[1].Fields != nil {
+		t.Fatalf("get --cohort data = %+v\n%s", d, out)
+	}
+	if text, err := runTemplatesCLI(t, "get", "finance/revenue", "--cohort", cohort); err != nil || !strings.Contains(text, `"fields"`) {
+		t.Fatalf("text get --cohort: %v\n%s", err, text)
+	}
+	out, _ = runTemplatesCLI(t, "get", "finance/revenue", "--cohort", filepath.Join(t.TempDir(), "missing.pulse"), "--json")
+	if !strings.Contains(out, `"code":"SERVICE_RESOURCE"`) && !strings.Contains(out, `"code": "SERVICE_RESOURCE"`) {
+		t.Fatalf("missing cohort: %s", out)
 	}
 }
