@@ -459,3 +459,23 @@ func TestExplain_PostWindowAttributeOrder(t *testing.T) {
 		t.Errorf("regression step text = %q", txt)
 	}
 }
+
+// TestExplain_JoinKinds: the join step says what the kind keeps — inner
+// adds the right fields to matched rows, left keeps every row with null
+// added fields when unmatched, anti keeps only the unmatched rows.
+func TestExplain_JoinKinds(t *testing.T) {
+	t.Parallel()
+
+	for kind, want := range map[string]string{
+		"":                  "Join 1 adds the fields of `r.pulse` to each row where `id` matches `rid`.",
+		types.JoinKindInner: "Join 1 adds the fields of `r.pulse` to each row where `id` matches `rid`.",
+		types.JoinKindLeft:  "Join 1 adds the fields of `r.pulse` to each row where `id` matches `rid`, keeping every row (an unmatched row's added fields are null).",
+		types.JoinKindAnti:  "Join 1 keeps only the rows with no row of `r.pulse` where `id` matches `rid`.",
+	} {
+		r := &types.Request{Joins: []*types.JoinSpec{{Right: "r.pulse", Kind: kind, On: []types.OnPair{{LeftField: "id", RightField: "rid"}}}}}
+		res := explain(t, nil, descriptor.ExplainRequest{Request: r}, Checks{})
+		if len(res.Steps) == 0 || res.Steps[0].Slot != "joins[0]" || res.Steps[0].Text != want {
+			t.Errorf("kind %q: steps = %+v, want %q", kind, res.Steps, want)
+		}
+	}
+}

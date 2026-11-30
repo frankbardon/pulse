@@ -726,7 +726,8 @@ func crosstabMemory(req *types.Request, schema *encoding.Schema, inst *InstanceS
 // schema hold no uniqueness guarantee — a sidecar index's distinct-key
 // count is not a freshness claim, Lookup's assert_unique is a per-call
 // check — so a right side of at most one row is the only provably
-// unique key: false there (and without a join or a known count). Else:
+// unique key: false there (and without a join or a known count), and
+// for an anti join, which emits each left row at most once. Else:
 //
 //   - a right key field (OnPairs' right side, on the joined schema
 //     under the spec's As prefix) carrying a categorical dictionary of
@@ -740,6 +741,10 @@ func crosstabMemory(req *types.Request, schema *encoding.Schema, inst *InstanceS
 func JoinRowsBound(schema *encoding.Schema, in LimitInputs) (limits.JoinBound, bool) {
 	spec := in.JoinSpec
 	if !in.Join || spec == nil || schema == nil || in.Records < 0 || in.JoinRightRows <= 1 {
+		return limits.JoinBound{}, false
+	}
+	// An anti join emits each left row at most once: it never fans out.
+	if encx.JoinKindOf(spec) == types.JoinKindAnti {
 		return limits.JoinBound{}, false
 	}
 	right := in.JoinRightRows

@@ -12,6 +12,7 @@ import (
 
 	"github.com/frankbardon/pulse/encoding"
 	"github.com/frankbardon/pulse/errors"
+	"github.com/frankbardon/pulse/types"
 )
 
 // formatV2GroupedGoldenPath is a checked-in VECTOR-FREE grouped (0x02)
@@ -404,7 +405,7 @@ func TestSchemaCopies_CarryVectors(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	joined, err := JoinedSchema(s, s, "r_")
+	joined, err := JoinedSchema(s, s, &types.JoinSpec{As: "r_"})
 	if err != nil {
 		t.Fatal(err)
 	}

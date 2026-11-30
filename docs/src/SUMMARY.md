@@ -87,6 +87,7 @@
     - [intents](guide/skills/intents.md)
     - [item-fan-out](guide/skills/item-fan-out.md)
     - [join-design](guide/skills/join-design.md)
+    - [join-keys](guide/skills/join-keys.md)
     - [label-display](guide/skills/label-display.md)
     - [lookup-formulas](guide/skills/lookup-formulas.md)
     - [materialize-casts](guide/skills/materialize-casts.md)

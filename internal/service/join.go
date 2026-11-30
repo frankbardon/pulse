@@ -15,13 +15,14 @@ import (
 )
 
 // processWithJoin handles a Request whose Joins slot is non-empty.
-// v1 supports exactly one inner join per Request. The right side is
+// v1 supports exactly one join per Request, kind inner, left or anti
+// (the HashJoinIterator applies the kind). The right side is
 // opened, fully decoded into a slice of Records, hashed by the
 // join-key tuple, then the left side is streamed via a HashJoinIterator
 // that emits joined records through the standard processor pipeline.
 //
-// Defer: multi-join chains, outer/left/anti kinds, spill, parallel
-// shards on the join leg. See skills/join-design.md for the v1
+// Defer: multi-join chains, the outer kind, spill, parallel shards on
+// the join leg. See skills/join-design.md for the v1
 // scope envelope.
 func (s *Service) processWithJoin(ctx context.Context, req *types.Request) (*types.Response, error) {
 	// Strip Joins from the spec passed to the processor so the

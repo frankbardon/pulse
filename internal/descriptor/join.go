@@ -94,7 +94,9 @@ func ValidateJoin(leftData, rightData io.ReadSeeker, req *types.Request) *descri
 		env.AddError(string(ce.Code), ce.Message, ce.Details)
 	}
 
-	// Field-collision check.
+	// Field-collision check. An anti join's output is the left schema
+	// alone (internal/encoding.JoinedSchema): no right field, so no
+	// collision and no `as`.
 	seen := make(map[string]struct{}, len(leftSchema.Fields)+len(rightSchema.Fields))
 	for _, f := range leftSchema.Fields {
 		seen[f.Name] = struct{}{}
@@ -103,7 +105,11 @@ func ValidateJoin(leftData, rightData io.ReadSeeker, req *types.Request) *descri
 	for _, f := range leftSchema.Fields {
 		joined = append(joined, f.Name)
 	}
-	for _, f := range rightSchema.Fields {
+	rightFields := rightSchema.Fields
+	if !encx.JoinKindKeepsRight(encx.JoinKindOf(spec)) {
+		rightFields = nil
+	}
+	for _, f := range rightFields {
 		name := f.Name
 		if spec.As != "" {
 			name = spec.As + f.Name

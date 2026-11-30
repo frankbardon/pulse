@@ -42,6 +42,12 @@ func joinIn(left, right int64, on ...types.OnPair) LimitInputs {
 		JoinSpec: &types.JoinSpec{Right: "right.pulse", Kind: "inner", As: "r_", On: on}}
 }
 
+// withKind sets in's join kind.
+func withKind(in LimitInputs, kind string) LimitInputs {
+	in.JoinSpec.Kind = kind
+	return in
+}
+
 var (
 	onCat = types.OnPair{LeftField: "k", RightField: "k"}
 	onNum = types.OnPair{LeftField: "id", RightField: "id"}
@@ -72,6 +78,8 @@ func TestJoinRowsBound(t *testing.T) {
 		{"unknown right count", joinIn(100, -1, onCat), limits.JoinBound{}, false},
 		{"unknown left count", joinIn(-1, 10, onCat), limits.JoinBound{}, false},
 		{"no join", memIn(100), limits.JoinBound{}, false},
+		{"left join: the inner bound", withKind(joinIn(100, 10, onNum), types.JoinKindLeft), limits.JoinBound{Rows: 100 * 10, Basis: limits.JoinBoundLeftXRight}, true},
+		{"anti join never fans out", withKind(joinIn(100, 10, onNum), types.JoinKindAnti), limits.JoinBound{}, false},
 	}
 	for _, c := range cases {
 		got, ok := JoinRowsBound(schema, c.in)

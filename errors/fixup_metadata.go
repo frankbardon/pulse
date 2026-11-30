@@ -3191,12 +3191,12 @@ var codeMetadata = map[Code]Metadata{
 		},
 	},
 	PULSE_JOIN_KIND_NOT_IMPLEMENTED: {
-		Message: "The join's kind is not \"inner\", the only kind a join runs (an empty kind is inner).",
+		Message: "The join's kind is not one a join runs: inner (the default when kind is empty), left or anti. Outer is not implemented yet; any other kind is unknown. details.kind names the refused kind.",
 		Fixups: []Fixup{
 			{
 				Action: FixupReplaceField,
 				Path:   []string{"joins", "*", "kind"},
-				Hint:   "Set kind to \"inner\" or drop it.",
+				Hint:   "Set kind to \"inner\" (matched rows only), \"left\" (every left row; an unmatched one has null right fields) or \"anti\" (only the left rows with no match), or drop it for inner.",
 			},
 		},
 	},

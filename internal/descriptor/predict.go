@@ -1878,7 +1878,7 @@ func predictJoinedSchema(env *descriptor.Envelope, req *types.Request, schema *e
 	for _, ce := range encx.JoinKeysRefusals(schema, right, spec) {
 		env.AddError(string(ce.Code), ce.Message, ce.Details)
 	}
-	joined, err := encx.JoinedSchema(schema, right, spec.As)
+	joined, err := encx.JoinedSchema(schema, right, spec)
 	if err != nil {
 		addCodedError(env, err)
 		return schema

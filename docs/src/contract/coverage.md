@@ -35,7 +35,7 @@ Legend: `yes` documented; **gap** required and missing; blank optional and missi
 
 | Row kind | Rows | Gaps |
 |---|---:|---:|
-| [Go API symbols](#go-api-symbols) | 2886 | 0 |
+| [Go API symbols](#go-api-symbols) | 2890 | 0 |
 | [Options fields](#options-fields) | 36 | 0 |
 | [Request slots](#request-slots) | 31 | 0 |
 | [Response slots](#response-slots) | 12 | 0 |
@@ -2559,6 +2559,10 @@ Legend: `yes` documented; **gap** required and missing; blank optional and missi
 | `types.IsPanelOverlayParamsKind` |  |  | yes |
 | `types.IsValidNormalize` |  |  | yes |
 | `types.IsValidShape` |  |  | yes |
+| `types.JoinKindAnti` |  |  | yes |
+| `types.JoinKindInner` |  |  | yes |
+| `types.JoinKindLeft` |  |  | yes |
+| `types.JoinKindOuter` |  |  | yes |
 | `types.JoinSpec` |  |  | yes |
 | `types.LabelBinding` |  |  | yes |
 | `types.LabelBinding.AugmentFieldName` |  |  | yes |

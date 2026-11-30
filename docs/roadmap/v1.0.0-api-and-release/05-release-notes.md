@@ -450,6 +450,18 @@ TODO numbers are roadmap items, not GitHub issues.
   encodings carry the same case data, a `--tz` export writes the same
   local wall clock under each, and a `.sav` path without the flag is
   byte-identical.
+- **Left and anti joins** (TODO-679). `JoinSpec.Kind` now takes
+  `"left"` and `"anti"` beside `"inner"`, with SQL semantics. A left
+  join keeps every left row; one with no match (a null key never
+  matches) reads every right field as null on every type, never 0 or an
+  empty set, and predict treats the right fields as nullable. An anti
+  join keeps only the left rows with no match, over the left fields
+  alone, so `as` and the collision rule do not apply. Both run through
+  plain requests, crosstabs, chain stage 0 and Compose slots, on a
+  single file or a shard archive. `"outer"` is still refused
+  `PULSE_JOIN_KIND_NOT_IMPLEMENTED`, whose message now lists the
+  implemented kinds. New constants `types.JoinKindInner`,
+  `JoinKindLeft`, `JoinKindAnti` and `JoinKindOuter`.
 - **`PULSE_WEIGHT_UNSUPPORTED` `details.reason` is always a token.**
   A permanent refusal's `reason` was its prose sentence; every arm now
   carries a token naming its cause: `unweighted_inputs`,

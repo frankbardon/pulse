@@ -170,7 +170,7 @@ func TestJoinedSchema_CarriesLeftZoneDefault(t *testing.T) {
 
 	left, right := cohortZoneSchema(t), cohortZoneSchema(t)
 	right.ZoneField = "zone2"
-	j, err := encx.JoinedSchema(left, right, "r_")
+	j, err := encx.JoinedSchema(left, right, &types.JoinSpec{As: "r_"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -178,7 +178,7 @@ func TestJoinedSchema_CarriesLeftZoneDefault(t *testing.T) {
 		t.Fatalf("joined ZoneField = %q, want the left's %q", j.ZoneField, "zone")
 	}
 	left.ZoneField = ""
-	if j, err = encx.JoinedSchema(left, right, "r_"); err != nil || j.ZoneField != "" {
+	if j, err = encx.JoinedSchema(left, right, &types.JoinSpec{As: "r_"}); err != nil || j.ZoneField != "" {
 		t.Fatalf("right default inherited: %q (err %v)", j.ZoneField, err)
 	}
 }

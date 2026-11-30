@@ -6136,6 +6136,10 @@ pulse/types: func IsPairwiseOverlayKind(kind pulse/types.OverlayKind) bool
 pulse/types: func IsPanelOverlayParamsKind(kind pulse/types.OverlayKind) bool
 pulse/types: func IsValidNormalize(mode pulse/types.CrosstabNormalize) bool
 pulse/types: func IsValidShape(s pulse/types.CrosstabShape) bool
+pulse/types: const JoinKindAnti untyped string = "anti"
+pulse/types: const JoinKindInner untyped string = "inner"
+pulse/types: const JoinKindLeft untyped string = "left"
+pulse/types: const JoinKindOuter untyped string = "outer"
 pulse/types: type JoinSpec struct
 pulse/types: type JoinSpec field As string "json:\"as,omitempty\""
 pulse/types: type JoinSpec field Kind string "json:\"kind,omitempty\""
@@ -7311,4 +7315,4 @@ pulse/types: type Window field Type pulse/types.WindowType "json:\"type\""
 pulse/types: type WindowType string
 pulse/types: type WindowType method (WindowType) Streamable() bool
 
-// golden-hash: e2645b123cd15836e9fde04f4bbb7afb5191acec183d7213c8f913efd2577ce2
+// golden-hash: 23405a3c2f61a81a2830af8c35221333f5906cd42d951af1d76275ed672f8860

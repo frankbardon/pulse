@@ -73,6 +73,7 @@
     - [intents](skills/intents.md)
     - [item-fan-out](skills/item-fan-out.md)
     - [join-design](skills/join-design.md)
+    - [join-keys](skills/join-keys.md)
     - [label-display](skills/label-display.md)
     - [lookup-formulas](skills/lookup-formulas.md)
     - [materialize-casts](skills/materialize-casts.md)
