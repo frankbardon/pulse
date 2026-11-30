@@ -2503,6 +2503,7 @@ func (p *Processor) processGroupedSingle(req *types.Request, records []*Record, 
 		return nil, nil, nil, nil, nil, err
 	}
 	ApplyGrouperExtensions(grouper, p.exts)
+	applyGrouperPlan(grouper, p.compute)
 
 	groups, err := grouper.Group(records, grp.Field)
 	if err != nil {

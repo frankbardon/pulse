@@ -1344,9 +1344,14 @@ range is declared. Contract: `.claude/reference/response-components.md`
 ## Return slot
 
 `return` on `Request` is an additive `Return` object
-`{preset?, include?, exclude?, precision?}` (`format_version` stays
+`{preset?, include?, exclude?, precision?, date_instants?}` (`format_version` stays
 `"1.1"`; a request without one is byte-identical and hashes
-identically). `preset` is the closed `ReturnPreset` enum (`full`,
+identically). `date_instants` is the one key that adds rather than
+selects: `true` gives every `GROUP_DATE` bucket in the grouper components
+a `period_start_at` RFC 3339 instant (the period's start in the slot's
+zone; absent for per-row zones, `date` columns, fiscal keys,
+`day_of_week` and `hour_of_day`), leaves keys, order and the digest
+unchanged, and is refused on a Compose-level `return`. `preset` is the closed `ReturnPreset` enum (`full`,
 `standard`, `minimal`); `precision` is significant digits, 1–17 (0 or
 absent: unlimited). `include` / `exclude` are paths over this schema's
 `Response` JSON names at any depth — `.` between keys, `[*]` into every
@@ -1367,7 +1372,7 @@ crosstab, test `details` and operator component maps accept any key); an
 unknown preset, a precision out of range or a malformed path is
 `PULSE_RETURN_INVALID`. Predict echoes the resolved plan as
 `data.return` (`{preset, include, exclude, keep, precision?, identity,
-digest, unresolved_includes?}`, a predict result field, not part of
+date_instants?, digest, unresolved_includes?}`, a predict result field, not part of
 this schema); equivalent spellings share a `digest`, and
 `unresolved_includes` lists the open-path includes predict cannot
 resolve without data. On every request, `return` block or not, predict

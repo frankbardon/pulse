@@ -1320,7 +1320,15 @@ type dateGrouper struct {
 	rangeMinDay  int64
 	rangeMaxDay  int64
 	liveRangeSet bool
+
+	// instants is the run's `return.date_instants` (ComputePlan
+	// DateInstants, installed by applyGrouperPlan): Components() then
+	// adds each bucket's period_start_at instant where one exists.
+	instants bool
 }
+
+// setDateInstants implements dateInstantsSetter.
+func (g *dateGrouper) setDateInstants(on bool) { g.instants = on }
 
 // dateBucketStat carries the per-bucket aggregates Components() emits
 // for GROUP_DATE: row count plus ISO-8601 period boundaries. The
@@ -1331,6 +1339,48 @@ type dateBucketStat struct {
 	count       int
 	periodStart string
 	periodEnd   string
+	// unit is the bucket unit (epoch day; epoch hour for `hour`) of the
+	// first row observed — every row of the bucket shares its period,
+	// so periodStartAt derives the period's first instant from it.
+	unit int64
+}
+
+// periodStartAt is the RFC 3339 instant, with its UTC offset, at which
+// the period of the bucket holding unit u begins in the slot's zone:
+// the local midnight of its first day, or the start of the local hour
+// for `hour` (the earlier instant of a fall-back hour). ok=false where
+// the bucket has no single instant: a per-row zone field (rows in many
+// zones), a `date` column (a calendar day, no instant), a fiscal-offset
+// key, day_of_week and hour_of_day (no contiguous span — exactly the
+// buckets whose period_start is empty). The zone math is temporal's
+// (LocalMidnightUTC, LocalHourStartUTC, FormatLocal).
+func (g *dateGrouper) periodStartAt(u int64) (string, bool) {
+	if g.fiscalOffset != 0 || !g.date.seconds || g.date.perRow() {
+		return "", false
+	}
+	z := g.date.zone
+	if z == nil {
+		z = temporal.UTC
+	}
+	var sec int64
+	switch g.component {
+	case dategroup.ComponentHour:
+		sec = temporal.LocalHourStartUTC(u, z)
+	case "day":
+		sec = temporal.LocalMidnightUTC(u, z)
+	case "week":
+		sec = temporal.LocalMidnightUTC(temporal.WeekStartDay(u, g.weekStart), z)
+	case "month":
+		sec = temporal.LocalMidnightUTC(temporal.TimeToDay(temporal.MonthStart(u)), z)
+	case "quarter":
+		sec = temporal.LocalMidnightUTC(temporal.TimeToDay(temporal.QuarterStart(u)), z)
+	case "year":
+		sec = temporal.LocalMidnightUTC(temporal.TimeToDay(temporal.YearStart(u)), z)
+	default:
+		// day_of_week, hour_of_day: no contiguous span.
+		return "", false
+	}
+	return temporal.FormatLocal(sec, g.date.zone), true
 }
 
 // dateRangeBoundaries returns ISO-8601 (YYYY-MM-DD) strings for the
@@ -1407,7 +1457,7 @@ func (g *dateGrouper) trackDateRow(u int64, key string) {
 	stat, exists := g.liveBuckets[key]
 	if !exists {
 		ps, pe := g.dateRangeBoundaries(u)
-		stat = dateBucketStat{periodStart: ps, periodEnd: pe}
+		stat = dateBucketStat{periodStart: ps, periodEnd: pe, unit: u}
 	}
 	stat.count++
 	g.liveBuckets[key] = stat
@@ -1643,7 +1693,9 @@ func (g *dateGrouper) Group(records []*Record, field string) (map[string][]*Reco
 // Components implements MetaGrouper. Returns the per-grouper schema
 // declared in internal/descriptor/capabilities_groupers.go for GROUP_DATE:
 // {granularity, range_start, range_end, n_buckets, buckets:
-// [{key, period_start, period_end, count}]}. Granularity mirrors the
+// [{key, period_start, period_end, count}]} — plus each bucket's
+// period_start_at instant under `return.date_instants`
+// (periodStartAt). Granularity mirrors the
 // configured component; range_start / range_end are the earliest /
 // latest period boundary observed across all rows (ISO-8601
 // YYYY-MM-DD); per-bucket period_start / period_end describe the
@@ -1666,12 +1718,18 @@ func (g *dateGrouper) Components() (map[string]any, error) {
 	buckets := make([]map[string]any, 0, len(keys))
 	for _, k := range keys {
 		stat := g.liveBuckets[k]
-		buckets = append(buckets, map[string]any{
+		bucket := map[string]any{
 			"key":          k,
 			"period_start": stat.periodStart,
 			"period_end":   stat.periodEnd,
 			"count":        stat.count,
-		})
+		}
+		if g.instants {
+			if at, ok := g.periodStartAt(stat.unit); ok {
+				bucket["period_start_at"] = at
+			}
+		}
+		buckets = append(buckets, bucket)
 	}
 
 	var rangeStart, rangeEnd string

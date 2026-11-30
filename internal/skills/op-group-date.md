@@ -35,6 +35,7 @@ String key (`2024-Q1`, `FY2025-Q1`, `2026-03-29T03`, `Monday`, `09`), chronologi
 ## Components
 
 - `granularity`, `range_start` / `range_end`, `n_buckets`, `buckets` (`{key, period_start, period_end, count}`; `hour` period = label; `day_of_week` / `hour_of_day` none).
+- `return.date_instants` adds `period_start_at` (`time-zones`).
 <!-- feature: GROUP_CATEGORY, ATTR_DATE_PART -->
 - Not streamable as a grouper; stream `GROUP_CATEGORY` over `ATTR_DATE_PART` instead.
 <!-- /feature -->

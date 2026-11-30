@@ -5989,7 +5989,7 @@
               {
                 "name": "buckets",
                 "type": "[]bucket",
-                "description": "Per-bucket records, ordered by emission; each entry carries {key, period_start, period_end, count}."
+                "description": "Per-bucket records, ordered by emission; each entry carries {key, period_start, period_end, count}. Under return.date_instants a bucket also carries period_start_at: the RFC 3339 instant, with its UTC offset, at which its period begins in the slot's zone (local midnight; an hour's start, the earlier instant of a fall-back hour). Absent where the bucket has no single instant: a per-row zone field, a date column, fiscal_offset, day_of_week and hour_of_day."
               }
             ],
             "mergeability": "mergeable"
@@ -15692,6 +15692,10 @@
         "description": "The request `return` block — choose which parts of a response come back (presets, include / exclude paths) and how many significant digits floats carry on the wire; what is projected, what stays exact, and how it composes with streaming and instance defaults."
       },
       {
+        "name": "response-shaping-compute",
+        "description": "What a `return` selection saves — an excluded response part is never computed (nor validated), which kept consumers veto the skip, and why predict is the validator. Topical design; the `return` block itself in response-shaping."
+      },
+      {
         "name": "sem-bootstrap",
         "description": "Bootstrap standard errors, p-values and percentile intervals for a structural equation model — lavaan's se = \"bootstrap\" on MAT_SEM, seeded and reproducible, within-group under a multi-group fit. When to prefer it over the analytic (delta-method) figures, what it costs and how to read the replicate counts."
       },
@@ -15894,6 +15898,10 @@
       {
         "name": "time-zones-export",
         "description": "Rendering datetimes in a zone on the way out — export and convert --tz offset literals per format, the SPSS local wall clock and its fall-back-hour warning, and how a zoned file re-imports. Topical design; which zone a request reads in time-zones."
+      },
+      {
+        "name": "time-zones-per-row",
+        "description": "Per-row zones — a categorical field of IANA names read per record (slot tz_field, request time_zone_field, a cohort's stored zone_field), its inheritance, refusals and what a null zone cell does. Topical design; which zone a request uses in time-zones."
       },
       {
         "name": "tool-cohorts-list",
@@ -20799,7 +20807,7 @@
             {
               "name": "buckets",
               "type": "[]bucket",
-              "description": "Per-bucket records, ordered by emission; each entry carries {key, period_start, period_end, count}."
+              "description": "Per-bucket records, ordered by emission; each entry carries {key, period_start, period_end, count}. Under return.date_instants a bucket also carries period_start_at: the RFC 3339 instant, with its UTC offset, at which its period begins in the slot's zone (local midnight; an hour's start, the earlier instant of a fall-back hour). Absent where the bucket has no single instant: a per-row zone field, a date column, fiscal_offset, day_of_week and hour_of_day."
             }
           ],
           "mergeability": "mergeable"
@@ -22246,4 +22254,4 @@
   "errors": [],
   "warnings": []
 }
-// golden-hash: 676a7ba5ca05df1f47f10fd8df21af06d1348a666f2bd3caada4fc690bccb66d
+// golden-hash: 13759326d30980b7489128f80e855b0479d8f876c850f45133ebc71f0970caf5

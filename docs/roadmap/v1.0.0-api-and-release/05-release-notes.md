@@ -392,6 +392,17 @@ TODO numbers are roadmap items, not GitHub issues.
   cell passes through unchanged, and a `--keep-pulse` cohort stays UTC.
   A `.sav` target writes the local wall clock. No zone, or UTC, is
   byte-identical.
+- **`return.date_instants` places `GROUP_DATE` buckets on a timeline**
+  (TODO-752). `GROUP_DATE` keys stay calendar labels; with
+  `"return": {"date_instants": true}` each bucket in the grouper
+  components (and a crosstab's axis key components) also carries
+  `period_start_at`, the RFC 3339 instant with the zone's offset at
+  which its period starts (local midnight, or the hour's start; the
+  earlier instant of a fall-back hour). It is absent for per-row zones,
+  `date` columns, fiscal keys, `day_of_week` and `hour_of_day`. Keys,
+  order and the `return` digest are unchanged; predict echoes the
+  switch, a Compose-level `return` refuses it, and without it the
+  response is byte-identical.
 - **`PULSE_WEIGHT_UNSUPPORTED` `details.reason` is always a token.**
   A permanent refusal's `reason` was its prose sentence; every arm now
   carries a token naming its cause: `unweighted_inputs`,

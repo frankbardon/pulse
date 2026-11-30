@@ -38,7 +38,28 @@ func LocalDay(sec int64, z *Zone) int64 {
 // 2011-12-30) has no instant; the result is then the first instant of the
 // next day that exists, so LocalDay of it is greater than d.
 func LocalMidnightUTC(day int64, z *Zone) int64 {
-	wall := day * SecondsPerDay
+	return localWallStartUTC(day*SecondsPerDay, z)
+}
+
+// LocalHourStartUTC returns the UTC instant (epoch seconds) at which
+// local epoch hour hour (LocalHour's unit) begins in zone z: the FIRST
+// instant whose wall clock in z reads hour:00:00 or later. Under UTC it
+// is hour * SecondsPerHour.
+//
+// A fall-back transition shows a wall-clock hour twice; its start is
+// the EARLIER instant (the first occurrence, at the pre-transition
+// offset). Where a transition skips the hour's start (a 30-minute shift
+// such as Australia/Lord_Howe's 02:00 → 02:30), the result is the
+// transition instant, the first one that reads the hour. Invariant:
+// LocalHourStartUTC(LocalHour(s, z), z) <= s for every s.
+func LocalHourStartUTC(hour int64, z *Zone) int64 {
+	return localWallStartUTC(hour*SecondsPerHour, z)
+}
+
+// localWallStartUTC is the first instant whose wall clock in z reads
+// wall (seconds since 1970-01-01T00:00:00 on that clock) or later —
+// LocalMidnightUTC and LocalHourStartUTC over their units.
+func localWallStartUTC(wall int64, z *Zone) int64 {
 	if z.utc {
 		return wall
 	}

@@ -954,6 +954,10 @@
         "description": "The request `return` block — choose which parts of a response come back (presets, include / exclude paths) and how many significant digits floats carry on the wire; what is projected, what stays exact, and how it composes with streaming and instance defaults."
       },
       {
+        "name": "response-shaping-compute",
+        "description": "What a `return` selection saves — an excluded response part is never computed (nor validated), which kept consumers veto the skip, and why predict is the validator. Topical design; the `return` block itself in response-shaping."
+      },
+      {
         "name": "session-bootstrap",
         "description": "Canonical MCP session order — manifest once, then examples → predict → process → errors_lookup. Skill-name derivation from operator names. Use first on every new MCP session."
       },
@@ -980,6 +984,10 @@
       {
         "name": "time-zones",
         "description": "Time zones end to end — which zone a request uses, how a datetime buckets by local calendar day, import in a source zone with DST policy, native timestamps, local-offset export and the tz database version. Topical design."
+      },
+      {
+        "name": "time-zones-per-row",
+        "description": "Per-row zones — a categorical field of IANA names read per record (slot tz_field, request time_zone_field, a cohort's stored zone_field), its inheritance, refusals and what a null zone cell does. Topical design; which zone a request uses in time-zones."
       },
       {
         "name": "tool-cohorts-list",
@@ -1494,4 +1502,4 @@
   "errors": [],
   "warnings": []
 }
-// golden-hash: 6563b5124d0087fb1d8e7cc42ef97252602d9fd5d75fbf72d1665405b01af053
+// golden-hash: e1fa03ba142010dedd6985d321df196a18a41a9949db7b9da5a4a069808af2ac

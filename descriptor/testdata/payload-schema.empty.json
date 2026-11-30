@@ -2262,6 +2262,9 @@
     "Return": {
       "additionalProperties": false,
       "properties": {
+        "date_instants": {
+          "type": "boolean"
+        },
         "exclude": {
           "items": {
             "type": "string"
@@ -2588,4 +2591,4 @@
   ],
   "title": "Pulse payload contract"
 }
-// golden-hash: 179e5e1d110c100c7a8af0e3d6e42d0eb6ebf922d7aa6e0072205f1113ada40d
+// golden-hash: d244a917da4809c5e56d11fb6482a2e1d281dbd8a84fe14d1bc9f003496bf577

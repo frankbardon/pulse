@@ -5907,7 +5907,7 @@ var codeMetadata = map[Code]Metadata{
 		},
 	},
 	PULSE_RETURN_INVALID: {
-		Message: "The `return` block cannot be read, so the request is refused before any record is read — predict refuses it identically. `preset` must be full, standard or minimal; `precision` is significant digits from 1 to 17 (0 or absent means unlimited); every include / exclude path is JSON keys joined by `.`, with `[*]` stepping into every array element and a trailing `*` on a map-key segment as a prefix glob (`tests[*].details.effect_*`). The offending key is under `key`, its value under `value`, a path's position under `index`, the rule under `reason` and, for a preset, the accepted names under `valid`.",
+		Message: "The `return` block cannot be read, so the request is refused before any record is read — predict refuses it identically. `preset` must be full, standard or minimal; `precision` is significant digits from 1 to 17 (0 or absent means unlimited); every include / exclude path is JSON keys joined by `.`, with `[*]` stepping into every array element and a trailing `*` on a map-key segment as a prefix glob (`tests[*].details.effect_*`). A Compose-level `return` shapes only the top-level overlays, so it refuses `date_instants` (`root: compose`); set it on each slot's own `return`. The offending key is under `key`, its value under `value`, a path's position under `index`, the rule under `reason` and, for a preset, the accepted names under `valid`.",
 		Fixups: []Fixup{
 			{
 				Action:   FixupReplaceField,
@@ -5926,6 +5926,11 @@ var codeMetadata = map[Code]Metadata{
 				Path:     []string{"return", "include"},
 				Hint:     "Spell the path as keys joined by `.`, `[*]` for array elements and `*` only at the end of a map key.",
 				Examples: []any{"data[*].region", "tests[*].p_value"},
+			},
+			{
+				Action: FixupRemoveParam,
+				Path:   []string{"return", "date_instants"},
+				Hint:   "Drop date_instants from the Compose-level return and set it on requests[i].return, where the GROUP_DATE buckets live.",
 			},
 		},
 	},

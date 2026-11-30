@@ -329,6 +329,7 @@ skills/request-envelope.md
 skills/request-params.md
 skills/request-templating.md
 skills/response-components.md
+skills/response-shaping-compute.md
 skills/response-shaping.md
 skills/sem-bootstrap.md
 skills/sem-comparison.md
@@ -380,6 +381,7 @@ skills/synth-structural-rules.md
 skills/synthetic-data.md
 skills/test-variant-options.md
 skills/time-zones-export.md
+skills/time-zones-per-row.md
 skills/time-zones.md
 skills/tool-cohorts-list.md
 skills/tool-compose.md

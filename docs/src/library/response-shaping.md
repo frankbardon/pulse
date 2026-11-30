@@ -50,12 +50,19 @@ the preset table are in [Payload JSON Schema](../contract/payload-schema.md)
   `decimal128` strings and NaN (`null`) are untouched, and counts stay
   exact: count-aggregation columns, count crosstab cells, and
   `matrices[*].auxiliary.n`. Extension aggregators are never exempt.
+- `date_instants: true` is the one key that adds a field instead of
+  selecting one: each `GROUP_DATE` bucket in the grouper components gains
+  a `period_start_at` instant (rules in
+  [Time Zones](time-zones.md#bucket-instants)). It needs a selection that
+  keeps `components`, leaves the digest and the `returned` marker alone,
+  is echoed by predict as `Return.DateInstants`, and is refused on a
+  Compose-level block.
 
 ## Errors
 
 | Code | When |
 |---|---|
-| `PULSE_RETURN_INVALID` | unknown preset, precision outside 1 to 17, malformed path, naming `returned`, a non-overlay path in a Compose-level block |
+| `PULSE_RETURN_INVALID` | unknown preset, precision outside 1 to 17, malformed path, naming `returned`, a non-overlay path or `date_instants` in a Compose-level block |
 | `PULSE_RETURN_PATH_UNKNOWN` | a path this instance's Response does not carry, including a hidden feature's path |
 | `PULSE_RETURN_PATH_UNMATCHED` | warning, buffered runs only: an include through an open map matched nothing |
 

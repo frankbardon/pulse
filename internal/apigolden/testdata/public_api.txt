@@ -2392,6 +2392,7 @@ pulse/descriptor: type ResponseSectionSize field Section string "json:\"section\
 pulse/descriptor: type ResponseSectionSize field ShapedBytes int64 "json:\"shaped_bytes\""
 pulse/descriptor: type ReturnPlan struct
 pulse/descriptor: type ReturnPlan field Companions []string "json:\"companions,omitempty\""
+pulse/descriptor: type ReturnPlan field DateInstants bool "json:\"date_instants,omitempty\""
 pulse/descriptor: type ReturnPlan field Digest string "json:\"digest\""
 pulse/descriptor: type ReturnPlan field Exclude []string "json:\"exclude\""
 pulse/descriptor: type ReturnPlan field Identity bool "json:\"identity\""
@@ -6975,6 +6976,7 @@ pulse/types: type ResponseWarning field Code string "json:\"code\""
 pulse/types: type ResponseWarning field Details map[string]any "json:\"details,omitempty\""
 pulse/types: type ResponseWarning field Message string "json:\"message\""
 pulse/types: type Return struct
+pulse/types: type Return field DateInstants bool "json:\"date_instants,omitempty\""
 pulse/types: type Return field Exclude []string "json:\"exclude,omitempty\""
 pulse/types: type Return field Include []string "json:\"include,omitempty\""
 pulse/types: type Return field Precision int "json:\"precision,omitempty\""
@@ -7269,4 +7271,4 @@ pulse/types: type Window field Type pulse/types.WindowType "json:\"type\""
 pulse/types: type WindowType string
 pulse/types: type WindowType method (WindowType) Streamable() bool
 
-// golden-hash: 5353a4b09571012c78944f1f2c0210bae4c956af790e915391913919bfe38df8
+// golden-hash: 6956a52d0900df273fa43514796685325519e38751da1e59165c5ed2b3e43de6

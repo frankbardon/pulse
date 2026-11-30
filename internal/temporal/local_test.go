@@ -344,3 +344,50 @@ func BenchmarkLocalMidnightUTC(b *testing.B) {
 		sinkDay = LocalMidnightUTC(19000+int64(i%365), z)
 	}
 }
+
+// TestLocalHourStartUTC pins the hour-start rules a GROUP_DATE `hour`
+// bucket's period_start_at reads: a fall-back hour starts at its
+// EARLIER instant, an ordinary hour at hour:00 on the local clock, a
+// hour whose :00 a 30-minute shift skips at the transition, and the
+// invariant LocalHourStartUTC(LocalHour(s)) <= s holds over a DST span.
+func TestLocalHourStartUTC(t *testing.T) {
+	t.Parallel()
+
+	wallHour := func(y int, m time.Month, d, h int) int64 {
+		return time.Date(y, m, d, h, 0, 0, 0, time.UTC).Unix() / SecondsPerHour
+	}
+	cases := []struct {
+		zone string
+		hour int64
+		want string
+	}{
+		// Berlin fall back 2026-10-25: 02:xx reads twice; the earlier
+		// (CEST, +02:00) instant starts the hour.
+		{"Europe/Berlin", wallHour(2026, 10, 25, 2), "2026-10-25T00:00:00Z"},
+		{"Europe/Berlin", wallHour(2026, 10, 25, 3), "2026-10-25T02:00:00Z"},
+		// Berlin spring forward 2026-03-29: 03:00 CEST is the instant
+		// after the skipped 02:xx.
+		{"Europe/Berlin", wallHour(2026, 3, 29, 3), "2026-03-29T01:00:00Z"},
+		{"Europe/Berlin", wallHour(2026, 3, 29, 1), "2026-03-29T00:00:00Z"},
+		// Lord Howe springs 02:00 → 02:30 (2023-10-01): hour 02 begins
+		// at the transition, wall 02:30.
+		{"Australia/Lord_Howe", wallHour(2023, 10, 1, 2), "2023-09-30T15:30:00Z"},
+		{"UTC", wallHour(2026, 10, 25, 2), "2026-10-25T02:00:00Z"},
+	}
+	for _, c := range cases {
+		z := mustZone(t, c.zone)
+		got := LocalHourStartUTC(c.hour, z)
+		if s := time.Unix(got, 0).UTC().Format(time.RFC3339); s != c.want {
+			t.Errorf("%s hour %d: LocalHourStartUTC = %s, want %s", c.zone, c.hour, s, c.want)
+		}
+	}
+	z := mustZone(t, "Europe/Berlin")
+	from := time.Date(2026, 10, 24, 20, 0, 0, 0, time.UTC).Unix()
+	for s := from; s < from+12*3600; s += 600 {
+		h := LocalHour(s, z)
+		start := LocalHourStartUTC(h, z)
+		if start > s || LocalHour(start, z) != h {
+			t.Fatalf("instant %d: hour %d starts at %d (LocalHour %d)", s, h, start, LocalHour(start, z))
+		}
+	}
+}

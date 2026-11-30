@@ -580,7 +580,7 @@ Only the floor keys.
 | `range_start` | string | always | ISO date string of the earliest period observed (YYYY-MM-DDTHH for component=hour). |
 | `range_end` | string | always | ISO date string of the latest period observed (YYYY-MM-DDTHH for component=hour). |
 | `n_buckets` | int | always | Number of distinct calendar buckets observed. |
-| `buckets` | []bucket | always | Per-bucket records, ordered by emission; each entry carries {key, period_start, period_end, count}. |
+| `buckets` | []bucket | always | Per-bucket records, ordered by emission; each entry carries {key, period_start, period_end, count}. Under return.date_instants a bucket also carries period_start_at: the RFC 3339 instant, with its UTC offset, at which its period begins in the slot's zone (local midnight; an hour's start, the earlier instant of a fall-back hour). Absent where the bucket has no single instant: a per-row zone field, a date column, fiscal_offset, day_of_week and hour_of_day. |
 
 <a id="op-group_date_ranges"></a>
 

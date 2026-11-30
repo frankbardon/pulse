@@ -310,6 +310,9 @@ func TestReturn_ComposeAndChainRefusalsMatchPredict(t *testing.T) {
 		{"compose-level overlay path unknown", errors.PULSE_RETURN_PATH_UNKNOWN, func(r *types.ComposedRequest) {
 			r.Return = &types.Return{Include: []string{"overlays[*].nope"}}
 		}, nil},
+		{"compose-level date_instants", errors.PULSE_RETURN_INVALID, func(r *types.ComposedRequest) {
+			r.Return = &types.Return{DateInstants: true}
+		}, nil},
 	} {
 		mk := func() *types.ComposedRequest {
 			r := composeReturnFixture(cohort)

@@ -4,12 +4,12 @@ description: The request `return` block — choose which parts of a response com
 kind: design
 type: guide
 applies_to: process, compose, predict, manifest
-covers: [return, presets, include, exclude, precision, returned]
+covers: [return, presets, include, exclude, precision, returned, date_instants]
 ```
 
 # Response shaping (`return`)
 
-`return` trims a response to what the caller reads. Absent `return` (or `preset: full`) the response is unchanged (same hash). Predict validates it before any record is read; `pulse_predict` echoes `data.return` (`{preset, include, exclude, keep, companions?, precision?, identity, digest, unresolved_includes?}`) and, on every request, `data.sizes` (per section `{section, full_bytes, shaped_bytes, basis}`; shaped = full without `return`); with `composed`, per slot as `slots[*].sizes`, a `label` section first.
+`return` trims a response to what the caller reads. Absent `return` (or `preset: full`) the response is unchanged (same hash). Predict validates it before any record is read; `pulse_predict` echoes `data.return` (`{preset, include, exclude, keep, companions?, precision?, identity, date_instants?, digest, unresolved_includes?}`) and, on every request, `data.sizes` (per section `{section, full_bytes, shaped_bytes, basis}`; shaped = full without `return`); with `composed`, per slot as `slots[*].sizes`, a `label` section first.
 
 ```json norun fragment
 {"return": {"preset": "standard", "exclude": ["warnings"], "precision": 4}}
@@ -55,7 +55,11 @@ MCP tools default to `standard`: request `return` > host `pulse mcp --return` / 
 
 ## Excluded means not computed
 
-An excluded `components` part (aggregations incl. `groups`, groupers, filterers, run) is never computed — the run does less work, not just the wire. An excluded `matrices` slot is never accumulated (unless `components.matrices` is kept), and an excluded `auxiliary`, `scalars` or `vectors` is never built. An excluded overlay layer, test or post-test is never computed, unless a multiplicity family claims it; excluded regressions are never fitted. **Not computed means not validated:** an excluded part raises no refusal or warning (`PULSE_OVERLAY_COMPONENTS_REQUIRED`, `PULSE_TEST_*`, `PROCESSING_REGRESSION_*`) — predict stays the validator, so predict first. A kept overlay that reads components keeps them computed, still pruned from the wire. Kept figures never change, and the execution path is chosen from the full request.
+An excluded part is never computed — and so never validated (predict first). Vetoes and per-slot detail: [`response-shaping-compute`](response-shaping-compute.md).
+
+## Date instants
+
+`date_instants: true` is the one key that ADDS rather than selects: each `GROUP_DATE` bucket in the grouper components gains `period_start_at` (RFC 3339, slot zone's offset; rules in [`time-zones`](time-zones.md)). Combine it with a selection that keeps `components` (not `standard` / `minimal` alone). The digest and `returned` ignore it; predict echoes `date_instants`. Refused on a Compose-level `return`.
 
 ## Surfaces
 
@@ -66,4 +70,4 @@ An excluded `components` part (aggregations incl. `groups`, groupers, filterers,
 
 ## See
 
-[`request-envelope`](request-envelope.md) (slot map) · [`response-components`](response-components.md) (what `components` holds, per-group `groups[]`) · [`streaming-and-watching`](streaming-and-watching.md) · `pulse_manifest` `return_presets`.
+[`request-envelope`](request-envelope.md) (slot map) · [`response-shaping-compute`](response-shaping-compute.md) · [`response-components`](response-components.md) (what `components` holds, per-group `groups[]`) · [`streaming-and-watching`](streaming-and-watching.md) · `pulse_manifest` `return_presets`.

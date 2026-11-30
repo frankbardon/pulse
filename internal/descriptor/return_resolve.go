@@ -203,6 +203,14 @@ func ResolveComposeReturn(composed *types.ComposedRequest, inst *InstanceSnapsho
 		return nil, nil
 	}
 	ret := cloneReturn(composed.Return)
+	if ret.DateInstants {
+		// date_instants adds a figure to a slot's grouper components;
+		// the Compose root carries none.
+		reason := "a Compose-level return shapes only the top-level overlays; set date_instants on requests[i].return"
+		return nil, errors.NewCodedErrorWithDetails(errors.PULSE_RETURN_INVALID,
+			"compose return date_instants: "+reason,
+			map[string]any{"key": "date_instants", "value": true, "root": "compose", "reason": reason})
+	}
 	for _, list := range []struct {
 		key string
 		raw []string
@@ -275,6 +283,18 @@ func EffectiveReturn(req *types.Request, inst *InstanceSnapshot) *types.Return {
 		ret.Exclude = append(ret.Exclude, returnComponentsKey)
 	}
 	return ret
+}
+
+// ReturnDateInstants reports whether req's effective `return` block
+// (EffectiveReturn: the request's own, else the instance default) sets
+// date_instants — the GROUP_DATE bucket instants switch. The one rule
+// the runtime (Service.resolveComputePlan → ComputePlan.DateInstants)
+// and predict (ReturnPlan.DateInstants) share.
+func ReturnDateInstants(req *types.Request, inst *InstanceSnapshot) bool {
+	if req != nil && req.Return != nil {
+		return req.Return.DateInstants
+	}
+	return inst != nil && inst.defaultReturn != nil && inst.defaultReturn.DateInstants
 }
 
 // EffectiveDisableComponents is the Response.Components COMPUTE gate for

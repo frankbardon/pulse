@@ -343,6 +343,7 @@ func (p *Processor) axisComponentsFor(axis []*types.Group, filtered []*Record) (
 			return nil, err
 		}
 		ApplyGrouperExtensions(grouper, p.exts)
+		applyGrouperPlan(grouper, p.compute)
 		if ws := p.wholeSetAxes[grp]; ws != nil {
 			// Whole-set fit (a "within" position's too: its Components
 			// describe the whole-set fit, as on plain groups).

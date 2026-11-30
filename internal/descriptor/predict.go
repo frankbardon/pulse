@@ -520,6 +520,9 @@ func predictOverSchema(env *descriptor.Envelope, result *descriptor.PredictResul
 			addCodedError(env, cerr)
 		} else {
 			result.Return = returnPlanDescriptor(returnPlan)
+			if result.Return != nil {
+				result.Return.DateInstants = ReturnDateInstants(req, opts.Instance)
+			}
 		}
 	}
 

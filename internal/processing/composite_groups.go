@@ -200,6 +200,7 @@ func (p *Processor) newRequestGroupers(groups []*types.Group) ([]Grouper, error)
 			return nil, err
 		}
 		ApplyGrouperExtensions(g, p.exts)
+		applyGrouperPlan(g, p.compute)
 		out[i] = g
 	}
 	return out, nil
