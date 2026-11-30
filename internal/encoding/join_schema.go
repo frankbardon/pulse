@@ -16,6 +16,9 @@ import (
 //     left row reads its right fields as null, so every null-aware
 //     consumer (predict's null advisories, the nullable fast paths) must
 //     see them nullable;
+//   - outer: the same fields, every left AND every right field
+//     Nullable — an unmatched right row reads its left fields as null
+//     the way an unmatched left row reads its right fields;
 //   - anti: the left fields alone. `as` and the collision rule do not
 //     apply, since no right field reaches the output.
 //
@@ -45,6 +48,11 @@ func JoinedSchema(left, right *encoding.Schema, spec *types.JoinSpec) (*encoding
 		// Copied by value; every Field keeps its original Dictionary
 		// pointer, so categorical lookups still resolve.
 		seen[f.Name] = struct{}{}
+		// An outer join fills an unmatched right row's left side with
+		// null.
+		if kind == types.JoinKindOuter {
+			f.Nullable = true
+		}
 		fields = append(fields, f)
 	}
 	vectors := CloneVectors(left.Vectors)
@@ -62,10 +70,9 @@ func JoinedSchema(left, right *encoding.Schema, spec *types.JoinSpec) (*encoding
 			seen[name] = struct{}{}
 			copied := f
 			copied.Name = name
-			// The kind's nullability: a left join fills an unmatched
-			// row's right side with null. (Outer, once implemented,
-			// also makes the left fields nullable here.)
-			if kind == types.JoinKindLeft {
+			// The kind's nullability: a left or outer join fills an
+			// unmatched left row's right side with null.
+			if kind == types.JoinKindLeft || kind == types.JoinKindOuter {
 				copied.Nullable = true
 			}
 			fields = append(fields, copied)

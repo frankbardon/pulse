@@ -66,14 +66,14 @@ func TestValidateJoin_TypeMismatch(t *testing.T) {
 	}
 }
 
-func TestValidateJoin_KindReserved(t *testing.T) {
+func TestValidateJoin_KindUnknown(t *testing.T) {
 	t.Parallel()
 
 	left := buildJoinPulseBytes(t, []encoding.Field{{Name: "id", Type: encoding.FieldTypeU32}})
 	right := buildJoinPulseBytes(t, []encoding.Field{{Name: "id", Type: encoding.FieldTypeU32}})
 	env := ValidateJoinFromBytes(left, right, &types.Request{
 		Joins: []*types.JoinSpec{
-			{Right: "right.pulse", Kind: "outer", As: "r_", On: []types.OnPair{{LeftField: "id", RightField: "id"}}},
+			{Right: "right.pulse", Kind: "cross", As: "r_", On: []types.OnPair{{LeftField: "id", RightField: "id"}}},
 		},
 	})
 	codes := []string{}

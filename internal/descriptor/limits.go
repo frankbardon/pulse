@@ -282,6 +282,11 @@ func MemoryArm(req *types.Request, schema *encoding.Schema, inst *InstanceSnapsh
 		}
 		return limits.ArmBuffered
 	}
+	// The runtime pre-flight judges a Joins-stripped clone: the join's
+	// kind rides in.JoinSpec (an outer join runs buffered).
+	if in.Join && encx.JoinBufferedReason(in.JoinSpec) != "" {
+		return limits.ArmBuffered
+	}
 	if ok, _ := computeStreamable(req, schema, &PredictOptions{Extensions: in.Extensions, Instance: inst, models: in.Models}); ok {
 		return limits.ArmStreaming
 	}
@@ -727,7 +732,10 @@ func crosstabMemory(req *types.Request, schema *encoding.Schema, inst *InstanceS
 // count is not a freshness claim, Lookup's assert_unique is a per-call
 // check — so a right side of at most one row is the only provably
 // unique key: false there (and without a join or a known count), and
-// for an anti join, which emits each left row at most once. Else:
+// for an anti join, which emits each left row at most once. An outer
+// join adds its unmatched tail — at most one row per right row — to
+// every bound, so it has one whenever the right side holds a row (its
+// left x 1 + R exceeds the left count even over unique keys). Else:
 //
 //   - a right key field (OnPairs' right side, on the joined schema
 //     under the spec's As prefix) carrying a categorical dictionary of
@@ -740,15 +748,20 @@ func crosstabMemory(req *types.Request, schema *encoding.Schema, inst *InstanceS
 //     every right row matching every left row — the worst case.
 func JoinRowsBound(schema *encoding.Schema, in LimitInputs) (limits.JoinBound, bool) {
 	spec := in.JoinSpec
-	if !in.Join || spec == nil || schema == nil || in.Records < 0 || in.JoinRightRows <= 1 {
+	if !in.Join || spec == nil || schema == nil || in.Records < 0 || in.JoinRightRows < 0 {
 		return limits.JoinBound{}, false
 	}
+	kind := encx.JoinKindOf(spec)
 	// An anti join emits each left row at most once: it never fans out.
-	if encx.JoinKindOf(spec) == types.JoinKindAnti {
+	if kind == types.JoinKindAnti {
 		return limits.JoinBound{}, false
 	}
 	right := in.JoinRightRows
-	per, basis := right, limits.JoinBoundLeftXRight
+	tail := joinTailRows(spec, right)
+	if right <= 1 && tail == 0 {
+		return limits.JoinBound{}, false
+	}
+	per, basis := max(right, 1), limits.JoinBoundLeftXRight
 	for _, pair := range spec.On {
 		f := schema.Field(spec.As + pair.RightField)
 		if f == nil || !f.Type.IsCategorical() || f.Dictionary == nil {
@@ -759,7 +772,18 @@ func JoinRowsBound(schema *encoding.Schema, in LimitInputs) (limits.JoinBound, b
 			per, basis = m, limits.JoinBoundDictionary
 		}
 	}
-	return limits.JoinBound{Rows: mulSaturating(in.Records, per), Basis: basis}, true
+	return limits.JoinBound{Rows: addSaturating(mulSaturating(in.Records, per), tail), Basis: basis}, true
+}
+
+// joinTailRows is the most rows a join emits after its left side is
+// exhausted: an outer join's unmatched right rows, at most every right
+// row (rightRows, the build side's count; unknown < 0 adds none); 0
+// for every other kind.
+func joinTailRows(spec *types.JoinSpec, rightRows int64) int64 {
+	if encx.JoinKindOf(spec) != types.JoinKindOuter || rightRows < 0 {
+		return 0
+	}
+	return rightRows
 }
 
 // joinFanOutFinding is the Possible MaxEstimatedMemory finding of a
@@ -786,18 +810,21 @@ func joinFanOutFinding(req *types.Request, schema *encoding.Schema, inst *Instan
 // JoinFanOutRefusal is the join build-side backstop (openJoinStream,
 // after the right side is hashed and before the left side is probed):
 // with maxMatches the most right rows one key holds, the joined rows
-// are at most left x maxMatches, and the PULSE_LIMIT_EXCEEDED error of
+// are at most left x maxMatches (plus, for an outer join, its
+// unmatched tail of at most in.JoinRightRows rows), and the
+// PULSE_LIMIT_EXCEEDED error of
 // the memory estimate on that figure when it exceeds a set
 // MaxEstimatedMemory — the details of the pre-flight's memory refusal
 // plus the join location (join: 0) and the measured
 // right_key_multiplicity / join_rows_bound. Nil when the limit is
-// Unlimited, the count is unknown, or no key repeats (maxMatches <= 1:
-// the pre-flight's estimate already held).
+// Unlimited, the count is unknown, or no key repeats and no outer tail
+// follows (maxMatches <= 1: the pre-flight's estimate already held).
 func JoinFanOutRefusal(req *types.Request, schema *encoding.Schema, inst *InstanceSnapshot, l limits.Limits, in LimitInputs, maxMatches int64) *errors.CodedError {
-	if maxMatches <= 1 || limits.IsUnlimited(limits.Value(l, limits.MaxEstimatedMemory)) {
+	tail := joinTailRows(in.JoinSpec, in.JoinRightRows)
+	if (maxMatches <= 1 && tail == 0) || limits.IsUnlimited(limits.Value(l, limits.MaxEstimatedMemory)) {
 		return nil
 	}
-	rows := mulSaturating(max(in.Records, 0), maxMatches)
+	rows := addSaturating(mulSaturating(max(in.Records, 0), max(maxMatches, 1)), tail)
 	n, ok := estimateMemory(req, schema, inst, in, rows)
 	if !ok {
 		return nil

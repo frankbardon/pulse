@@ -128,7 +128,7 @@ func TestJoin_UnmatchedLeftDropped(t *testing.T) {
 	}
 }
 
-func TestJoin_KindOuterRejected(t *testing.T) {
+func TestJoin_KindUnknownRejected(t *testing.T) {
 	t.Parallel()
 
 	leftSchema := &encoding.Schema{
@@ -144,7 +144,7 @@ func TestJoin_KindOuterRejected(t *testing.T) {
 	req := &types.Request{
 		Cohort: &types.Cohort{Filename: "left.pulse"},
 		Joins: []*types.JoinSpec{
-			{Right: "right.pulse", Kind: "outer", On: []types.OnPair{{LeftField: "id", RightField: "id"}}, As: "r_"},
+			{Right: "right.pulse", Kind: "cross", On: []types.OnPair{{LeftField: "id", RightField: "id"}}, As: "r_"},
 		},
 		Aggregations: []*types.Aggregation{
 			{Type: types.AGG_COUNT, Field: "id"},

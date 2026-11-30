@@ -597,6 +597,10 @@ func (e *explainer) requestSteps(prefix string, r *types.Request, inferred map[s
 		case types.JoinKindLeft:
 			text += " adds the fields of " + tick(j.Right) + " to each row" + where +
 				", keeping every row (an unmatched row's added fields are null)"
+		case types.JoinKindOuter:
+			text += " adds the fields of " + tick(j.Right) + " to each row" + where +
+				", keeping every row, then adds each row of " + tick(j.Right) +
+				" no row matched (an unmatched row's missing fields are null)"
 		default:
 			text += " adds the fields of " + tick(j.Right)
 			if where != "" {

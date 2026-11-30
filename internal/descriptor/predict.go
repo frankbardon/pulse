@@ -912,6 +912,15 @@ func computeStreamable(req *types.Request, schema *encoding.Schema, opts *Predic
 		reasons = append(reasons, "windows run first over every filtered record (windows-first: an aggregation, grouper or crosstab axis reads a window output), so the request runs via the buffered path")
 	}
 
+	// An outer join emits its unmatched right rows after the left side
+	// is exhausted, so the processor runs it buffered — the one rule
+	// processing.canStream reads (encx.JoinBufferedReason).
+	if len(req.Joins) > 0 {
+		if r := encx.JoinBufferedReason(req.Joins[0]); r != "" {
+			reasons = append(reasons, r)
+		}
+	}
+
 	// Crosstab dispatch overrides the regular streamable gate: when set,
 	// crosstabStreamableReasons is the authoritative list (matrix shape,
 	// margins, normalization, or nested axes all force buffered).

@@ -15,13 +15,14 @@ import (
 )
 
 // processWithJoin handles a Request whose Joins slot is non-empty.
-// v1 supports exactly one join per Request, kind inner, left or anti
-// (the HashJoinIterator applies the kind). The right side is
+// v1 supports exactly one join per Request, kind inner, left, anti or
+// outer (the HashJoinIterator applies the kind; an outer join runs the
+// buffered processor arm, encx.JoinBufferedReason). The right side is
 // opened, fully decoded into a slice of Records, hashed by the
 // join-key tuple, then the left side is streamed via a HashJoinIterator
 // that emits joined records through the standard processor pipeline.
 //
-// Defer: multi-join chains, the outer kind, spill, parallel shards on
+// Defer: multi-join chains, spill, parallel shards on
 // the join leg. See skills/join-design.md for the v1
 // scope envelope.
 func (s *Service) processWithJoin(ctx context.Context, req *types.Request) (*types.Response, error) {
@@ -63,6 +64,9 @@ func (s *Service) processWithJoin(ctx context.Context, req *types.Request) (*typ
 	ei.Lap(observe.PhaseOpen)
 
 	proc := s.newProcessor(ctx, joinedSchema, req)
+	// The clone runs Joins-stripped; the kind's streaming verdict reads
+	// the spec here (an outer join runs buffered).
+	proc.SetJoin(req.Joins[0])
 	resp, err := proc.Process(ctx, s.zoned(&clone, zones), join)
 	if err != nil {
 		return nil, err
@@ -104,7 +108,8 @@ func (s *Service) processWithJoin(ctx context.Context, req *types.Request) (*typ
 // side. It returns the request it judged (the host's Joins-stripped,
 // defaults-resolved clone) for the build-side memory backstop: once the
 // right side is hashed, the most rows one key holds bounds the joined
-// stream at left x that multiplicity, and a set MaxEstimatedMemory that
+// stream at left x that multiplicity (plus, for an outer join, a tail
+// of at most the right count), and a set MaxEstimatedMemory that
 // estimate exceeds is refused (descx.JoinFanOutRefusal) before the
 // left side is probed — the pre-flight could only assume one match per
 // left row.

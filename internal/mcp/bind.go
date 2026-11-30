@@ -1068,7 +1068,7 @@ func joinsSchema(c fieldClassification) map[string]any {
 			"type": "object",
 			"properties": map[string]any{
 				"right": map[string]any{"type": "string", "description": "Right-side cohort path (single file, shard archive or archive#shard.pulse)."},
-				"kind":  map[string]any{"type": "string", "description": "Join kind, SQL semantics: inner (the default; matched rows only), left (every left row; an unmatched row's right fields are null) or anti (the left rows with no match, left fields only). Omit for inner."},
+				"kind":  map[string]any{"type": "string", "description": "Join kind, SQL semantics: inner (the default; matched rows only), left (every left row; an unmatched row's right fields are null) anti (the left rows with no match, left fields only) or outer (every left row, then every unmatched right row with null left fields). Omit for inner."},
 				"as":    map[string]any{"type": "string", "description": "Prefix prepended to every right-side field name."},
 				"on": map[string]any{
 					"type":        "array",

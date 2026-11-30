@@ -1674,9 +1674,8 @@ type Request struct {
 	Populations []PopulationRef `json:"populations,omitempty"`
 
 	// Joins describes pushdown hash-join legs attached to the primary
-	// cohort. A Request supports exactly one join, kind inner, left or
-	// anti (JoinSpec.Kind); multi-join chains and the outer kind are
-	// refused.
+	// cohort. A Request supports exactly one join, kind inner, left,
+	// anti or outer (JoinSpec.Kind); multi-join chains are refused.
 	// When set, the orchestrator opens each Right cohort, builds a
 	// hash table over the smaller side's join keys, and streams the
 	// larger side as the probe — joined records flow through the

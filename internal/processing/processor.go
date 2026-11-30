@@ -7,6 +7,7 @@ import (
 	"github.com/frankbardon/pulse/encoding"
 	"github.com/frankbardon/pulse/errors"
 	"github.com/frankbardon/pulse/internal/didyoumean"
+	encx "github.com/frankbardon/pulse/internal/encoding"
 	"github.com/frankbardon/pulse/internal/limits"
 	"github.com/frankbardon/pulse/internal/mergegate"
 	"github.com/frankbardon/pulse/internal/model"
@@ -117,6 +118,30 @@ type Processor struct {
 	// (prevstate.U64Aliases; nil: none), set by prepare beside
 	// keySchema: an expression reading one binds the field's word.
 	u64Aliases map[string]string
+
+	// join is the JoinSpec whose joined stream this processor reads
+	// (SetJoin; nil: none). The join host strips Joins from the request
+	// it runs, so the kind's streaming verdict
+	// (encx.JoinBufferedReason) reads it here.
+	join *types.JoinSpec
+}
+
+// SetJoin records the JoinSpec whose joined stream the processor
+// reads: the join host runs a Joins-stripped request, and an outer
+// join's kind keeps the processor off its streaming arm
+// (encx.JoinBufferedReason). Nil records none.
+func (p *Processor) SetJoin(spec *types.JoinSpec) {
+	p.join = spec
+}
+
+// joinOf is the JoinSpec req is joined under: its own one Joins entry
+// (the CanStreamRequest parity hook passes the caller's request), else
+// the one the join host recorded with SetJoin.
+func (p *Processor) joinOf(req *types.Request) *types.JoinSpec {
+	if len(req.Joins) > 0 {
+		return req.Joins[0]
+	}
+	return p.join
 }
 
 // grouperSchema is the schema grp's grouper is built against: the
@@ -478,6 +503,8 @@ func hasStreamingWork(req *types.Request) bool {
 //     the two-pass drive). PERCENTILE and extension buffered-mode
 //     attributes need the materialised set.
 //   - no windows (window operators run over the post-aggregate row set)
+//   - no outer join (encx.JoinBufferedReason: its unmatched right rows
+//     follow the exhausted left side)
 //   - features either empty or every operator implements
 //     feature.StreamingComputer (PrePass + Finalize + EmitRow)
 //   - every aggregation declared/typed streamable AND its instance
@@ -496,6 +523,12 @@ func hasStreamingWork(req *types.Request) bool {
 // surface the canonical error message.
 func (p *Processor) canStream(req *types.Request) bool {
 	if len(req.Windows) > 0 {
+		return false
+	}
+	// An outer join emits its unmatched right rows after the left side
+	// is exhausted: buffered (the one rule predict's computeStreamable
+	// reads too).
+	if encx.JoinBufferedReason(p.joinOf(req)) != "" {
 		return false
 	}
 	// Mixed-mode overlay downgrade: if any spec on req.Overlays is

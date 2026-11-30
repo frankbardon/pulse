@@ -16,16 +16,20 @@ const (
 	// row included, unchanged. The joined schema is the left schema
 	// alone: As and the field-collision rule do not apply.
 	JoinKindAnti = "anti"
-	// JoinKindOuter is reserved: refused with
-	// PULSE_JOIN_KIND_NOT_IMPLEMENTED.
+	// JoinKindOuter emits every left row as JoinKindLeft does, then
+	// every right row no left row matched (a null-key right row never
+	// matches), once, its left fields null. Every left and right field
+	// of the joined schema is nullable. An outer join runs the buffered
+	// processor arm: its unmatched right rows follow the exhausted left
+	// side.
 	JoinKindOuter = "outer"
 )
 
 // JoinSpec describes a single hash-join leg attached to a Request.
 // Each spec joins the request's primary cohort against a named right-
-// side cohort path. Kind is JoinKindInner (the default), JoinKindLeft
-// or JoinKindAnti; any other kind, JoinKindOuter included, is refused
-// with PULSE_JOIN_KIND_NOT_IMPLEMENTED.
+// side cohort path. Kind is JoinKindInner (the default), JoinKindLeft,
+// JoinKindAnti or JoinKindOuter; any other kind is refused with
+// PULSE_JOIN_KIND_NOT_IMPLEMENTED.
 //
 // Cardinality: at most one JoinSpec per Request
 // (PULSE_JOIN_TOO_MANY).
@@ -36,8 +40,8 @@ type JoinSpec struct {
 	Right string `json:"right"`
 
 	// Kind selects the join semantic (the JoinKind* constants): "inner"
-	// (empty == "inner"), "left" or "anti". Any other kind, "outer"
-	// included, is refused.
+	// (empty == "inner"), "left", "anti" or "outer". Any other kind is
+	// refused.
 	Kind string `json:"kind,omitempty"`
 
 	// On lists the equi-join key pairs. At least one entry is required.

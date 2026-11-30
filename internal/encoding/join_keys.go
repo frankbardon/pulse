@@ -38,9 +38,9 @@ const JoinKeyU64FloatRejection = "a u64 join key cannot pair with an f32 / f64 k
 // returns every refusal, in the order the runtime meets them:
 //
 //   - no OnPair at all — PULSE_JOIN_KEYS_EMPTY (no details);
-//   - a kind other than inner, left or anti (empty is inner; outer is
-//     known but not implemented yet) — PULSE_JOIN_KIND_NOT_IMPLEMENTED
-//     {kind} with JoinKindNotImplementedMessage;
+//   - a kind other than inner, left, anti or outer (empty is inner) —
+//     PULSE_JOIN_KIND_NOT_IMPLEMENTED {kind} with
+//     JoinKindNotImplementedMessage;
 //   - per OnPair i, in order: a blank side — PULSE_JOIN_KEYS_EMPTY
 //     {index}; a LeftField the left schema lacks, then a RightField the
 //     right schema lacks — PULSE_JOIN_FIELD_UNKNOWN {field, index}; key

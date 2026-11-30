@@ -33,7 +33,7 @@ func TestJoinKeysRefusals_OrderCodesAndDetails(t *testing.T) {
 	t.Parallel()
 
 	left, right := joinKeySchemas()
-	spec := &types.JoinSpec{Kind: "outer", On: []types.OnPair{
+	spec := &types.JoinSpec{Kind: "cross", On: []types.OnPair{
 		{LeftField: "id", RightField: "id"},         // u32 ~ f64: ok
 		{LeftField: "region", RightField: "region"}, // categorical widths: ok
 		{LeftField: "", RightField: "id"},           // blank side
@@ -50,7 +50,7 @@ func TestJoinKeysRefusals_OrderCodesAndDetails(t *testing.T) {
 		message string
 		details string
 	}{
-		{errors.PULSE_JOIN_KIND_NOT_IMPLEMENTED, JoinKindNotImplementedMessage, `{"kind":"outer"}`},
+		{errors.PULSE_JOIN_KIND_NOT_IMPLEMENTED, JoinKindNotImplementedMessage, `{"kind":"cross"}`},
 		{errors.PULSE_JOIN_KEYS_EMPTY, "a join's on pair requires both left_field and right_field", `{"index":2}`},
 		{errors.PULSE_JOIN_FIELD_UNKNOWN, "a join's on left_field is not a field of the left cohort", `{"field":"zz","index":3}`},
 		{errors.PULSE_JOIN_FIELD_UNKNOWN, "a join's on right_field is not a field of the right cohort", `{"field":"zz","index":4}`},

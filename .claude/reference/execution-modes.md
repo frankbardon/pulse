@@ -15,7 +15,7 @@ One line per mode: identity, knob, named skill; the slices carry the wiring.
 - **Parallel Compose** (`pulse.ComposeParallel`, `--parallel N`) — `ComposeOptions{MaxWorkers, PerRequestTimeout, CollectErrors}`; post-slot overlay fold at `internal/service/compose_overlay.go`. `skills/compose-requests.md`.
 - **Parallel shards** (`Options.ShardWorkers`) / **parallel buffered Process** (`Options.DecodeWorkers`) — mergeable-only via the engine's internal `CanMergeRequest`, orthogonal to each other; the decode arm needs a mapped single file (`byte-layout.md` (Memory-mapped reads)). `skills/cohort-schema-design.md`.
 - **ProcessChain** (`pulse.ProcessChain`) — source-rooted linear chain, mergeable-only, dual-slot overlays. `skills/process-chain.md`.
-- **Pushdown hash join** (`Request.Joins`) — exactly one join per Request, kind inner, left or anti. `skills/join-design.md`.
+- **Pushdown hash join** (`Request.Joins`) — exactly one join per Request, kind inner, left, anti or outer (outer runs buffered). `skills/join-design.md`.
 - **Crosstab / fused crosstab** (`Request.Crosstab`; fusion rule `crosstabfuse.Decide` in `internal/crosstabfuse`, shared by `CanFuseCrosstab` and predict) — composed row × column grid whose margins recompute from raw rows, plus an in-decode streaming arm. `skills/crosstab-guide.md`.
 - **Facet endpoints** — simple (`pulse.Facet`) + rich (`pulse.FacetSchema`); the FACET-host overlay kinds ride `FacetRequest.Overlays`. Entry skill `skills/facet-design.md`; its child `skills/facet-overlays.md` holds the FACET-host overlays.
 - **Before-filters attributes** — `ATTR_PREVIOUS_STATE` alone runs over every record before the filter pass; an expression filter may read its label. `execution-modes.md` (Before-filters attributes).

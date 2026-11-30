@@ -471,6 +471,7 @@ func TestExplain_JoinKinds(t *testing.T) {
 		types.JoinKindInner: "Join 1 adds the fields of `r.pulse` to each row where `id` matches `rid`.",
 		types.JoinKindLeft:  "Join 1 adds the fields of `r.pulse` to each row where `id` matches `rid`, keeping every row (an unmatched row's added fields are null).",
 		types.JoinKindAnti:  "Join 1 keeps only the rows with no row of `r.pulse` where `id` matches `rid`.",
+		types.JoinKindOuter: "Join 1 adds the fields of `r.pulse` to each row where `id` matches `rid`, keeping every row, then adds each row of `r.pulse` no row matched (an unmatched row's missing fields are null).",
 	} {
 		r := &types.Request{Joins: []*types.JoinSpec{{Right: "r.pulse", Kind: kind, On: []types.OnPair{{LeftField: "id", RightField: "rid"}}}}}
 		res := explain(t, nil, descriptor.ExplainRequest{Request: r}, Checks{})

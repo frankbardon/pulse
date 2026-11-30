@@ -458,10 +458,21 @@ TODO numbers are roadmap items, not GitHub issues.
   join keeps only the left rows with no match, over the left fields
   alone, so `as` and the collision rule do not apply. Both run through
   plain requests, crosstabs, chain stage 0 and Compose slots, on a
-  single file or a shard archive. `"outer"` is still refused
-  `PULSE_JOIN_KIND_NOT_IMPLEMENTED`, whose message now lists the
-  implemented kinds. New constants `types.JoinKindInner`,
+  single file or a shard archive. `PULSE_JOIN_KIND_NOT_IMPLEMENTED`'s
+  message now lists the implemented kinds (outer joins: next bullet).
+  New constants `types.JoinKindInner`,
   `JoinKindLeft`, `JoinKindAnti` and `JoinKindOuter`.
+- **Outer joins** (TODO-679). `JoinSpec.Kind` `"outer"` now runs, with
+  SQL semantics: every left row as a left join keeps it, then every
+  right row no left row matched (a null key never matches, on either
+  side), once, with every left field null. Every field of the joined
+  schema is nullable, so predict's null advisories cover the left
+  fields too. An outer join runs the buffered path, and predict names
+  the reason in `streamable_reasons`; its memory estimate counts the
+  unmatched right rows. It works in plain requests, crosstabs, chain
+  stage 0 and Compose slots, on a single file or a shard archive. The
+  manifest join `kinds` lists all four kinds;
+  `PULSE_JOIN_KIND_NOT_IMPLEMENTED` now refuses only unknown kinds.
 - **`PULSE_WEIGHT_UNSUPPORTED` `details.reason` is always a token.**
   A permanent refusal's `reason` was its prose sentence; every arm now
   carries a token naming its cause: `unweighted_inputs`,

@@ -1,8 +1,10 @@
 package processing
 
 import (
+	"context"
 	"fmt"
 	"slices"
+	"strings"
 	"testing"
 
 	"github.com/frankbardon/pulse/encoding"
@@ -194,5 +196,146 @@ func TestHashJoin_LeftEmptyRight(t *testing.T) {
 	}
 	if it.MaxMatches() != 1 {
 		t.Errorf("MaxMatches = %d, want 1", it.MaxMatches())
+	}
+}
+
+// TestHashJoin_OuterSQLSemantics pins the outer join row by row on the
+// kind fixture: every left row as left emits it (the unmatched id 2 and
+// the null-key row with every right field null), then — once the left
+// side is exhausted — every right row no left row matched, in build
+// order, with every left field null: here the null-key right row, which
+// never matches (not even the left side's null key). Its set reads null,
+// never the empty mask, its categorical and vector null too; keys are
+// never coalesced (the left id stays null beside the right id). Both
+// sides of the joined schema are nullable. MaxMatches is the key
+// multiplicity (a left row emits at most 2), and a Reset clears the
+// matched flags: the replay emits the same tail, not an empty one and
+// not every right row.
+func TestHashJoin_OuterSQLSemantics(t *testing.T) {
+	t.Parallel()
+
+	left, right, ls, rs := joinKindFixture()
+	spec := &types.JoinSpec{Kind: types.JoinKindOuter, As: "r_", On: []types.OnPair{{LeftField: "id", RightField: "id"}}}
+	it, joined, err := NewHashJoinIterator(NewSliceIterator(left), right, ls, rs, spec)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := []string{
+		"[id=1 score=10 r_id=1 r_tier=gold r_picks=set:true:1 r_vec=[1 2] r_bonus=100]",
+		"[id=1 score=10 r_id=1 r_tier=silver r_picks=set:true:0 r_vec=[3 4] r_bonus=200]",
+		"[id=2 score=20 r_id=null r_tier=null r_picks=null r_vec=null r_bonus=null]",
+		"[id=null score=30 r_id=null r_tier=null r_picks=null r_vec=null r_bonus=null]",
+		"[id=4 score=40 r_id=4 r_tier=gold r_picks=set:true:2 r_vec=[5 6] r_bonus=400]",
+		"[id=null score=null r_id=null r_tier=gold r_picks=set:true:1 r_vec=[7 8] r_bonus=900]",
+	}
+	if got := drainJoin(t, it); !slices.Equal(got, want) {
+		t.Errorf("rows =\n  %v\nwant\n  %v", got, want)
+	}
+	if it.MaxMatches() != 2 {
+		t.Errorf("MaxMatches = %d, want 2", it.MaxMatches())
+	}
+	if !slices.Equal(it.matched, []bool{true, true, true, false}) {
+		t.Errorf("matched flags = %v, want the three keyed rows", it.matched)
+	}
+	it.Reset()
+	if slices.Contains(it.matched, true) || it.tail || it.tailPos != 0 {
+		t.Errorf("Reset kept outer state: matched %v, tail %v at %d", it.matched, it.tail, it.tailPos)
+	}
+	if got := drainJoin(t, it); !slices.Equal(got, want) {
+		t.Errorf("after Reset rows =\n  %v\nwant\n  %v", got, want)
+	}
+	for _, f := range joined.Fields {
+		if !f.Nullable {
+			t.Errorf("outer join field %s is not nullable", f.Name)
+		}
+	}
+}
+
+// TestHashJoin_OuterUnmatchedBothSides: with no key in common every
+// left row emits null-filled, then every right row does, in build
+// order; an empty left side emits the whole right side, an empty right
+// side the whole left side, and MaxMatches is at least 1 throughout.
+func TestHashJoin_OuterUnmatchedBothSides(t *testing.T) {
+	t.Parallel()
+
+	left, right, ls, rs := joinKindFixture()
+	spec := &types.JoinSpec{Kind: types.JoinKindOuter, As: "r_", On: []types.OnPair{{LeftField: "score", RightField: "bonus"}}}
+	for _, c := range []struct {
+		name        string
+		left, right []*Record
+		leftOnly    int
+		rightOnly   int
+	}{
+		{"disjoint", left, right, len(left), len(right)},
+		{"empty left", nil, right, 0, len(right)},
+		{"empty right", left, nil, len(left), 0},
+	} {
+		it, _, err := NewHashJoinIterator(NewSliceIterator(c.left), c.right, ls, rs, spec)
+		if err != nil {
+			t.Fatal(err)
+		}
+		rows := drainJoin(t, it)
+		var leftOnly, rightOnly int
+		for _, r := range rows {
+			switch {
+			case strings.Contains(r, "r_bonus=null") && !strings.Contains(r, "score=null"):
+				leftOnly++
+			case strings.Contains(r, "score=null") && !strings.Contains(r, "r_bonus=null"):
+				rightOnly++
+			default:
+				t.Errorf("%s: row %s is neither left-only nor right-only", c.name, r)
+			}
+		}
+		if leftOnly != c.leftOnly || rightOnly != c.rightOnly {
+			t.Errorf("%s: left-only %d, right-only %d; want %d, %d (%v)", c.name, leftOnly, rightOnly, c.leftOnly, c.rightOnly, rows)
+		}
+		if it.MaxMatches() != 1 {
+			t.Errorf("%s: MaxMatches = %d, want 1", c.name, it.MaxMatches())
+		}
+	}
+}
+
+// TestProcessor_OuterJoinRunsBuffered: an outer join keeps the processor
+// off its streaming arm both ways the gate learns the join — the
+// request's own Joins (the CanStreamRequest parity hook) and the spec
+// the join host records with SetJoin on its Joins-stripped request —
+// while inner, left and anti stream; and the outer run's figures equal
+// the streamed left join's plus its unmatched tail.
+func TestProcessor_OuterJoinRunsBuffered(t *testing.T) {
+	t.Parallel()
+
+	ctx := context.Background()
+	for _, kind := range []string{types.JoinKindInner, types.JoinKindLeft, types.JoinKindAnti, types.JoinKindOuter} {
+		left, right, ls, rs := joinKindFixture()
+		spec := &types.JoinSpec{Kind: kind, As: "r_", On: []types.OnPair{{LeftField: "id", RightField: "id"}}}
+		it, joined, err := NewHashJoinIterator(NewSliceIterator(left), right, ls, rs, spec)
+		if err != nil {
+			t.Fatal(err)
+		}
+		req := &types.Request{Aggregations: []*types.Aggregation{
+			{Type: types.AGG_COUNT, Field: "score", Label: "rows"},
+			{Type: types.AGG_NULL_COUNT, Field: "score", Label: "null_score"},
+		}}
+		streams := kind != types.JoinKindOuter
+		joinedReq := *req
+		joinedReq.Joins = []*types.JoinSpec{spec}
+		if got := CanStreamRequest(&joinedReq, joined); got != streams {
+			t.Errorf("%s: CanStreamRequest = %v, want %v", kind, got, streams)
+		}
+		p := NewProcessor(joined)
+		p.SetJoin(spec)
+		resp, err := p.Process(ctx, req, it)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if want := map[bool]ProcessPath{true: PathStreaming, false: PathBuffered}[streams]; p.LastPath() != want {
+			t.Errorf("%s: path = %v, want %v", kind, p.LastPath(), want)
+		}
+		if kind == types.JoinKindOuter {
+			// 5 left-side rows (id 1 twice), then the null-key right row.
+			if got := resp.Data[0]; got["rows"] != float64(5) || got["null_score"] != float64(1) {
+				t.Errorf("outer figures = %v, want rows 5, null_score 1", got)
+			}
+		}
 	}
 }

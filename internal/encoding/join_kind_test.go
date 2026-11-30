@@ -9,10 +9,10 @@ import (
 	"github.com/frankbardon/pulse/types"
 )
 
-// TestJoinKeysRefusals_Kinds: inner (and the empty kind), left and anti
-// run; outer (known, not implemented yet) and an unknown kind are
-// PULSE_JOIN_KIND_NOT_IMPLEMENTED {kind}, the empty kind never reported
-// as "".
+// TestJoinKeysRefusals_Kinds: inner (and the empty kind), left, anti
+// and outer run; an unknown kind is PULSE_JOIN_KIND_NOT_IMPLEMENTED
+// {kind}, the empty kind never reported as "", and a kind is matched
+// exactly ("LEFT" is unknown).
 func TestJoinKeysRefusals_Kinds(t *testing.T) {
 	t.Parallel()
 
@@ -23,7 +23,7 @@ func TestJoinKeysRefusals_Kinds(t *testing.T) {
 		refused bool
 	}{
 		{"", false}, {types.JoinKindInner, false}, {types.JoinKindLeft, false}, {types.JoinKindAnti, false},
-		{types.JoinKindOuter, true}, {"cross", true}, {"LEFT", true},
+		{types.JoinKindOuter, false}, {"cross", true}, {"LEFT", true}, {"full", true},
 	} {
 		got := JoinKeysRefusals(s, s, &types.JoinSpec{Kind: c.kind, On: on})
 		if !c.refused {
@@ -58,7 +58,8 @@ func joinedKindSchemas() (*encoding.Schema, *encoding.Schema) {
 
 // TestJoinedSchema_KindShapes pins the one join-schema rule per kind:
 // inner keeps the right side's nullability, left makes every right
-// field nullable (and leaves the left side alone), anti is the left
+// field nullable (and leaves the left side alone), outer makes every
+// left AND right field nullable, anti is the left
 // schema alone — no `as`, no collision — and the input schemas are
 // never mutated.
 func TestJoinedSchema_KindShapes(t *testing.T) {
@@ -90,6 +91,8 @@ func TestJoinedSchema_KindShapes(t *testing.T) {
 		{types.JoinKindInner, "r_", []string{"id", "score", "emb", "r_id", "r_tier", "r_picks", "r_vec"}, nil, []int{2, 6}},
 		{types.JoinKindLeft, "r_", []string{"id", "score", "emb", "r_id", "r_tier", "r_picks", "r_vec"},
 			[]string{"r_id", "r_tier", "r_picks", "r_vec"}, []int{2, 6}},
+		{types.JoinKindOuter, "r_", []string{"id", "score", "emb", "r_id", "r_tier", "r_picks", "r_vec"},
+			[]string{"id", "score", "emb", "r_id", "r_tier", "r_picks", "r_vec"}, []int{2, 6}},
 		// No `as`: the right "id" would collide, but anti carries no
 		// right field.
 		{types.JoinKindAnti, "", []string{"id", "score", "emb"}, nil, []int{2}},
@@ -116,15 +119,34 @@ func TestJoinedSchema_KindShapes(t *testing.T) {
 			t.Errorf("kind %q zone field = %q, want the left's", c.kind, j.ZoneField)
 		}
 	}
-	for _, f := range right.Fields {
-		if f.Nullable {
-			t.Fatalf("a left join mutated the right schema: %s nullable", f.Name)
+	for _, s := range []*encoding.Schema{left, right} {
+		for _, f := range s.Fields {
+			if f.Nullable {
+				t.Fatalf("a left / outer join mutated an input schema: %s nullable", f.Name)
+			}
 		}
 	}
-	// Inner and left still refuse a collision.
-	for _, kind := range []string{types.JoinKindInner, types.JoinKindLeft} {
+	// Inner, left and outer still refuse a collision.
+	for _, kind := range []string{types.JoinKindInner, types.JoinKindLeft, types.JoinKindOuter} {
 		if _, err := JoinedSchema(left, right, &types.JoinSpec{Kind: kind}); !errors.HasCode(err, errors.PULSE_JOIN_FIELD_COLLISION) {
 			t.Errorf("kind %q without as: err = %v, want PULSE_JOIN_FIELD_COLLISION", kind, err)
+		}
+	}
+}
+
+// TestJoinBufferedReason: the one streaming rule for a join kind — only
+// outer keeps the processor off its streaming arm, with the reason
+// predict reports; every other kind, a nil spec and an unknown kind
+// (refused before it runs) have none.
+func TestJoinBufferedReason(t *testing.T) {
+	t.Parallel()
+
+	if got := JoinBufferedReason(&types.JoinSpec{Kind: types.JoinKindOuter}); got != JoinOuterBufferedReason {
+		t.Errorf("outer reason = %q, want %q", got, JoinOuterBufferedReason)
+	}
+	for _, spec := range []*types.JoinSpec{nil, {}, {Kind: types.JoinKindInner}, {Kind: types.JoinKindLeft}, {Kind: types.JoinKindAnti}, {Kind: "cross"}} {
+		if got := JoinBufferedReason(spec); got != "" {
+			t.Errorf("JoinBufferedReason(%+v) = %q, want none", spec, got)
 		}
 	}
 }

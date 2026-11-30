@@ -4,19 +4,23 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"slices"
+	"sync"
 	"testing"
 
 	"github.com/frankbardon/pulse"
 	"github.com/frankbardon/pulse/descriptor"
 	"github.com/frankbardon/pulse/encoding"
 	"github.com/frankbardon/pulse/errors"
+	encx "github.com/frankbardon/pulse/internal/encoding"
 	"github.com/frankbardon/pulse/internal/processing"
+	"github.com/frankbardon/pulse/observe"
 	"github.com/frankbardon/pulse/types"
 	"github.com/spf13/afero"
 )
 
-// join_kinds_test.go pins the left and anti join kinds (v1-backlog
-// E3-S2, TODO #679) end to end, predict against runtime, over every
+// join_kinds_test.go pins the left, anti and outer join kinds
+// (v1-backlog E3-S2 / E3-S3, TODO #679) end to end, predict against runtime, over every
 // consumer of the joined schema: plain process (streaming and
 // buffered), the null advisories, the chain stage-0 schema, both
 // crosstab arms, and a shard-archive left side under every worker
@@ -33,7 +37,8 @@ import (
 //
 // Inner: 3 rows (id 1 twice, id 4). Left: 6 rows — those 3 plus id 2,
 // the null-key row and id 5, each with every right field null. Anti: the
-// 3 unmatched left rows (id 2, null, id 5), score 20 + 30 + 50.
+// 3 unmatched left rows (id 2, null, id 5), score 20 + 30 + 50. Outer:
+// the left join's 6 rows plus right id 9, every left field null.
 
 const (
 	joinKindsLeft  = "jk_left.pulse"
@@ -223,8 +228,71 @@ func TestJoinKinds_LeftAndAntiFigures(t *testing.T) {
 	}
 }
 
-// TestJoinKinds_RefusalsMatchPredict: outer (not implemented yet) and an
-// unknown kind are refused PULSE_JOIN_KIND_NOT_IMPLEMENTED {kind}, and an
+// outerReq is the ungrouped outer-join figure set: the tail row (right
+// id 9, matched by no left row) has a null region, so a region grouper
+// would key it into no bucket — every figure reads the whole stream.
+func outerReq(cohort string) *types.Request {
+	return &types.Request{
+		Cohort: &types.Cohort{Filename: cohort},
+		Joins:  joinKindsSpec(types.JoinKindOuter),
+		Aggregations: []*types.Aggregation{
+			{Type: types.AGG_COUNT, Field: "score", Label: "score_n"},
+			{Type: types.AGG_NULL_COUNT, Field: "score", Label: "null_score"},
+			{Type: types.AGG_SUM, Field: "score", Label: "score"},
+			{Type: types.AGG_NULL_COUNT, Field: "id", Label: "null_id"},
+			{Type: types.AGG_NULL_COUNT, Field: "region", Label: "null_region"},
+			{Type: types.AGG_COUNT, Field: "r_bonus", Label: "bonus_n"},
+			{Type: types.AGG_SUM, Field: "r_bonus", Label: "bonus"},
+			{Type: types.AGG_NULL_COUNT, Field: "r_id", Label: "null_r_id"},
+			{Type: types.AGG_NULL_COUNT, Field: "r_tier", Label: "null_tier"},
+			{Type: types.AGG_NULL_COUNT, Field: "r_picks", Label: "null_picks"},
+			{Type: types.AGG_NULL_COUNT, Field: "r_emb", Label: "null_emb"},
+		},
+	}
+}
+
+// outerWant is outerReq's answer: the left join's 6 rows (id 1 twice,
+// ids 2 and 4, the null-key row, id 5) plus the one unmatched right row
+// (id 9, bonus 900) with every left field null. Counts never read a
+// null as 0: 6 scores of 7 rows, 2 null left ids (the null-key row and
+// the tail), 1 null region (a categorical filled null), 3 rows with the
+// right side null (ids 2, null and 5) — the right key never coalesced
+// into the left one — and 4 bonuses (100 + 200 + 400 + 900).
+const outerWant = `{"bonus":1600,"bonus_n":4,"null_emb":3,"null_id":2,"null_picks":3,"null_r_id":3,"null_region":1,"null_score":1,"null_tier":3,"score":160,"score_n":6}`
+
+// TestJoinKinds_OuterFigures: an outer join keeps every left row as left
+// does, then every right row no left row matched, its left fields null
+// through every aggregation — a categorical (region) and the key alike;
+// predict accepts the request and marks every joined field nullable.
+func TestJoinKinds_OuterFigures(t *testing.T) {
+	t.Parallel()
+
+	fs := joinKindsFS(t)
+	p := joinKindsPulse(t, fs, pulse.Options{})
+	ctx := context.Background()
+	req := outerReq(joinKindsLeft)
+	pred, err := p.Predict(ctx, req)
+	if err != nil || !pred.Valid {
+		t.Fatalf("predict refused: %v %+v", err, pred)
+	}
+	resp, err := p.Process(ctx, req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(resp.Data) != 1 {
+		t.Fatalf("data = %v, want one row", resp.Data)
+	}
+	b, err := types.MarshalFinite(resp.Data[0])
+	if err != nil {
+		t.Fatal(err)
+	}
+	if string(b) != outerWant {
+		t.Errorf("outer = %s\n want %s", b, outerWant)
+	}
+}
+
+// TestJoinKinds_RefusalsMatchPredict: an unknown kind is refused
+// PULSE_JOIN_KIND_NOT_IMPLEMENTED {kind}, and an
 // anti join naming a right field is an unknown field — with the same
 // code, message and details from predict and the runtime. Without `as`
 // an anti join never collides; a left join still does.
@@ -244,7 +312,7 @@ func TestJoinKinds_RefusalsMatchPredict(t *testing.T) {
 		}
 		sameEntry(t, env, rerr)
 	}
-	for _, kind := range []string{types.JoinKindOuter, "cross"} {
+	for _, kind := range []string{"cross", "full"} {
 		refused(joinKindsReq(joinKindsLeft, kind), errors.PULSE_JOIN_KIND_NOT_IMPLEMENTED)
 	}
 	refused(&types.Request{
@@ -270,7 +338,9 @@ func TestJoinKinds_RefusalsMatchPredict(t *testing.T) {
 // right field nullable on the one joined-schema rule predict and the
 // runtime share, so an ATTR_FORMULA over a right field raises
 // PULSE_ADVISORY_FORMULA_NULLABLE_OPERAND exactly when Process aborts on
-// an unmatched row — under left, never under inner.
+// an unmatched row — under left and outer, never under inner. Under
+// outer the LEFT fields are nullable too, so a formula over a left field
+// fires there (the tail row's left side is null) and never under left.
 func TestJoinKinds_NullAdvisoryReachesRightFields(t *testing.T) {
 	t.Parallel()
 
@@ -278,13 +348,16 @@ func TestJoinKinds_NullAdvisoryReachesRightFields(t *testing.T) {
 	p := joinKindsPulse(t, fs, pulse.Options{})
 	ctx := context.Background()
 	for _, c := range []struct {
-		kind  string
-		fires bool
-	}{{types.JoinKindInner, false}, {types.JoinKindLeft, true}} {
+		kind, expr string
+		fires      bool
+	}{
+		{types.JoinKindInner, "r_bonus + 1", false}, {types.JoinKindLeft, "r_bonus + 1", true}, {types.JoinKindOuter, "r_bonus + 1", true},
+		{types.JoinKindLeft, "score + 1", false}, {types.JoinKindOuter, "score + 1", true},
+	} {
 		req := &types.Request{
 			Cohort:       &types.Cohort{Filename: joinKindsLeft},
 			Joins:        joinKindsSpec(c.kind),
-			Attributes:   []*types.Attribute{{Type: types.ATTR_FORMULA, Expression: "r_bonus + 1", Label: "out"}},
+			Attributes:   []*types.Attribute{{Type: types.ATTR_FORMULA, Expression: c.expr, Label: "out"}},
 			Aggregations: []*types.Aggregation{{Type: types.AGG_SUM, Field: "out", Label: "s"}},
 		}
 		pred, err := p.Predict(ctx, req)
@@ -297,10 +370,10 @@ func TestJoinKinds_NullAdvisoryReachesRightFields(t *testing.T) {
 		}
 		_, perr := p.Process(ctx, req)
 		if perr != nil && !errors.HasCode(perr, errors.PROCESSING_RUNTIME) {
-			t.Fatalf("%s: Process failed for another reason: %v", c.kind, perr)
+			t.Fatalf("%s %s: Process failed for another reason: %v", c.kind, c.expr, perr)
 		}
 		if fired != c.fires || (perr != nil) != c.fires {
-			t.Errorf("%s: advisory %v, Process aborted %v (%v); want both %v", c.kind, fired, perr != nil, perr, c.fires)
+			t.Errorf("%s %s: advisory %v, Process aborted %v (%v); want both %v", c.kind, c.expr, fired, perr != nil, perr, c.fires)
 		}
 	}
 }
@@ -359,9 +432,68 @@ func TestJoinKinds_StreamingMatchesBuffered(t *testing.T) {
 	}
 }
 
+// TestJoinKinds_OuterRunsBuffered: an outer join emits its unmatched
+// right rows after the left side is exhausted, so it runs the buffered
+// processor arm. Predict says so — Streamable false with
+// encx.JoinOuterBufferedReason — the runtime gate agrees over the joined
+// schema, and the run itself materialises its records (the buffered
+// arm's decode phase, observed through the operation hooks); the same
+// request as a left join streams on all three counts.
+func TestJoinKinds_OuterRunsBuffered(t *testing.T) {
+	t.Parallel()
+
+	fs := joinKindsFS(t)
+	ctx := context.Background()
+	load := schemaLoaderFor(fs)
+	left, err := load(joinKindsLeft)
+	if err != nil {
+		t.Fatal(err)
+	}
+	right, err := load(joinKindsRight)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, kind := range []string{types.JoinKindLeft, types.JoinKindOuter} {
+		var mu sync.Mutex
+		decoded := false
+		hooks := &observe.Hooks{OnPhase: func(_ context.Context, _ observe.OperationInfo, ph observe.PhaseTiming) {
+			mu.Lock()
+			defer mu.Unlock()
+			decoded = decoded || ph.Phase == observe.PhaseDecode
+		}}
+		p := joinKindsPulse(t, fs, pulse.Options{Hooks: hooks})
+		req := outerReq(joinKindsLeft)
+		req.Joins[0].Kind = kind
+		streams := kind != types.JoinKindOuter
+		pred, err := p.Predict(ctx, req)
+		if err != nil || !pred.Valid {
+			t.Fatalf("%s: predict refused: %v %+v", kind, err, pred)
+		}
+		if pred.Streamable != streams || slices.Contains(pred.StreamableReasons, encx.JoinOuterBufferedReason) == streams {
+			t.Errorf("%s: predict streamable %v, reasons %v; want streamable %v", kind, pred.Streamable, pred.StreamableReasons, streams)
+		}
+		joined, err := processing.JoinedSchema(left, right, req.Joins[0])
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got := processing.CanStreamRequest(req, joined); got != streams {
+			t.Errorf("%s: runtime gate %v, want %v", kind, got, streams)
+		}
+		if _, err := p.Process(ctx, req); err != nil {
+			t.Fatal(err)
+		}
+		mu.Lock()
+		if decoded == streams {
+			t.Errorf("%s: the run decoded (buffered) %v, want %v", kind, decoded, !streams)
+		}
+		mu.Unlock()
+	}
+}
+
 // TestJoinKinds_ShardsAndWorkers: a shard-archive left side answers a
-// left / anti join exactly as its single-file twin does, under every
-// ShardWorkers and DecodeWorkers count.
+// left / anti / outer join exactly as its single-file twin does, under
+// every ShardWorkers and DecodeWorkers count (the outer join's tail
+// follows the whole archive's left rows, never one shard's).
 func TestJoinKinds_ShardsAndWorkers(t *testing.T) {
 	t.Parallel()
 
@@ -370,6 +502,7 @@ func TestJoinKinds_ShardsAndWorkers(t *testing.T) {
 	for _, mk := range []func(cohort string) *types.Request{
 		func(c string) *types.Request { return joinKindsReq(c, types.JoinKindLeft) },
 		antiReq,
+		outerReq,
 	} {
 		var ref string
 		for i, cell := range []struct {
@@ -393,8 +526,13 @@ func TestJoinKinds_ShardsAndWorkers(t *testing.T) {
 			}
 			if i == 0 {
 				ref = string(b)
-				if len(resp.Data) != 3 {
-					t.Fatalf("reference data = %s, want three regions", ref)
+				if want := map[bool]int{true: 1, false: 3}[mk(cell.cohort).Joins[0].Kind == types.JoinKindOuter]; len(resp.Data) != want {
+					t.Fatalf("reference data = %s, want %d rows", ref, want)
+				}
+				if mk(cell.cohort).Joins[0].Kind == types.JoinKindOuter {
+					if b, _ := types.MarshalFinite(resp.Data[0]); string(b) != outerWant {
+						t.Fatalf("outer reference = %s, want %s", b, outerWant)
+					}
 				}
 				continue
 			}
@@ -433,23 +571,28 @@ func TestJoinKinds_ChainStage0(t *testing.T) {
 			},
 		}
 	}
-	env, err := p.PredictChain(ctx, chain(types.JoinKindLeft))
-	if err != nil || len(env.Errors) != 0 {
-		t.Fatalf("predict-chain refused a left-join stage 0: %v %+v", err, env)
-	}
-	resp, err := p.ProcessChain(ctx, chain(types.JoinKindLeft))
-	if err != nil {
-		t.Fatalf("runtime refused what predict accepts: %v", err)
-	}
-	if got := resp.Final.Data; len(got) != 1 || got[0]["total_unmatched"] != float64(3) {
-		t.Errorf("final = %v, want total_unmatched 3", got)
+	// Outer: the tail row (right id 9, tier gold) has a null region, so
+	// the region grouper keys it into no bucket; the three unmatched left
+	// rows still reach the next stage.
+	for _, kind := range []string{types.JoinKindLeft, types.JoinKindOuter} {
+		env, err := p.PredictChain(ctx, chain(kind))
+		if err != nil || len(env.Errors) != 0 {
+			t.Fatalf("predict-chain refused a %s-join stage 0: %v %+v", kind, err, env)
+		}
+		resp, err := p.ProcessChain(ctx, chain(kind))
+		if err != nil {
+			t.Fatalf("%s: runtime refused what predict accepts: %v", kind, err)
+		}
+		if got := resp.Final.Data; len(got) != 1 || got[0]["total_unmatched"] != float64(3) {
+			t.Errorf("%s: final = %v, want total_unmatched 3", kind, got)
+		}
 	}
 
 	_, rerr := p.ProcessChain(ctx, chain(types.JoinKindAnti))
 	if rerr == nil {
 		t.Fatal("an anti-join stage 0 read a right field")
 	}
-	env, err = p.PredictChain(ctx, chain(types.JoinKindAnti))
+	env, err := p.PredictChain(ctx, chain(types.JoinKindAnti))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -486,6 +629,15 @@ func TestJoinKinds_Crosstab(t *testing.T) {
 		{"left rows", func() *types.Request { return crosstab(types.JoinKindLeft, "score", types.AGG_COUNT) }, 6},
 		{"left unmatched", func() *types.Request { return crosstab(types.JoinKindLeft, "r_bonus", types.AGG_NULL_COUNT) }, 3},
 		{"anti rows", func() *types.Request { return crosstab(types.JoinKindAnti, "score", types.AGG_COUNT) }, 3},
+		// Outer, over the right side's tier: the tail row (tier gold,
+		// no left side) reaches a cell, the unmatched left rows (tier
+		// null) key into none — 4 right rows, bonus counted once each.
+		{"outer right rows", func() *types.Request {
+			req := crosstab(types.JoinKindOuter, "r_bonus", types.AGG_COUNT)
+			req.Crosstab.Rows = []*types.Group{{Type: types.GROUP_CATEGORY, Field: "r_tier"}}
+			req.Crosstab.Columns = []*types.Group{{Type: types.GROUP_CATEGORY, Field: "r_tier"}}
+			return req
+		}, 4},
 	} {
 		var matrices []string
 		for _, disable := range []bool{false, true} {
@@ -528,23 +680,25 @@ func TestJoinKinds_ComposeSlot(t *testing.T) {
 			Aggregations: []*types.Aggregation{{Type: types.AGG_NULL_COUNT, Field: "r_bonus", Label: "unmatched"}},
 		}}}
 	}
-	env, err := p.PredictCompose(ctx, composed(types.JoinKindLeft))
-	if err != nil || len(env.Errors) != 0 {
-		t.Fatalf("predict-compose refused a left-join slot: %v %+v", err, env)
-	}
-	resp, err := p.Compose(ctx, composed(types.JoinKindLeft))
-	if err != nil {
-		t.Fatalf("runtime refused what predict accepts: %v", err)
-	}
-	if got := resp.Responses[0].Data; len(got) != 1 || got[0]["unmatched"] != float64(3) {
-		t.Errorf("slot data = %v, want unmatched 3", got)
+	for _, kind := range []string{types.JoinKindLeft, types.JoinKindOuter} {
+		env, err := p.PredictCompose(ctx, composed(kind))
+		if err != nil || len(env.Errors) != 0 {
+			t.Fatalf("predict-compose refused a %s-join slot: %v %+v", kind, err, env)
+		}
+		resp, err := p.Compose(ctx, composed(kind))
+		if err != nil {
+			t.Fatalf("%s: runtime refused what predict accepts: %v", kind, err)
+		}
+		if got := resp.Responses[0].Data; len(got) != 1 || got[0]["unmatched"] != float64(3) {
+			t.Errorf("%s: slot data = %v, want unmatched 3", kind, got)
+		}
 	}
 
 	_, rerr := p.Compose(ctx, composed(types.JoinKindAnti))
 	if rerr == nil {
 		t.Fatal("an anti-join slot read a right field")
 	}
-	env, err = p.PredictCompose(ctx, composed(types.JoinKindAnti))
+	env, err := p.PredictCompose(ctx, composed(types.JoinKindAnti))
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -10,12 +10,13 @@ func joinCapability() descriptor.JoinCapability {
 	return descriptor.JoinCapability{
 		Name:               "hash_join",
 		MaxJoinsPerRequest: 1,
-		Kinds:              []string{types.JoinKindInner, types.JoinKindLeft, types.JoinKindAnti},
+		Kinds:              []string{types.JoinKindInner, types.JoinKindLeft, types.JoinKindAnti, types.JoinKindOuter},
 		SpillBytes:         0,
 		Limitations: []string{
 			"At most one joins entry per request — PULSE_JOIN_TOO_MANY otherwise.",
-			"Kinds follow SQL: inner (the default) drops an unmatched left row; left keeps every left row, an unmatched one with every right field null (never 0, an empty set or a zero vector), and makes every right field nullable; anti keeps only the unmatched left rows, as the left schema alone (as and the field-collision rule do not apply). Any other kind, outer included, is PULSE_JOIN_KIND_NOT_IMPLEMENTED.",
-			"A null key never matches, not even a null: inner drops the row, left and anti emit it unmatched. Keys are never coalesced.",
+			"Kinds follow SQL: inner (the default) drops an unmatched left row; left keeps every left row, an unmatched one with every right field null (never 0, an empty set or a zero vector), and makes every right field nullable; anti keeps only the unmatched left rows, as the left schema alone (as and the field-collision rule do not apply); outer keeps every left row as left does, then every right row no left row matched with every left field null, and makes every left and right field nullable. Any other kind is PULSE_JOIN_KIND_NOT_IMPLEMENTED.",
+			"A null key never matches, not even a null: inner drops the row, left, anti and outer emit it unmatched (outer on either side). Keys are never coalesced.",
+			"An outer join runs the buffered processor arm (its unmatched right rows follow the exhausted left side); predict's streamable_reasons names it.",
 			"No spill — the right (build) side is held in memory in full.",
 			"The build side is always the joins[].right cohort, whichever side is smaller.",
 			"Key type compatibility per on[] pair: identical types match, categorical_* match each other, and the unsigned-integer + float + date family is interchangeable except u64 against f32 / f64 (PULSE_JOIN_TYPE_MISMATCH, details.reason \"u64_float_key\"). decimal128 matches only decimal128 and compares on its exact 128-bit mantissa, never the float64 echo.",

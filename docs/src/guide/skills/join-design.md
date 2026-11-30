@@ -1,6 +1,6 @@
 ```yaml
 name: join-design
-description: Pushdown hash-join surface — Request.Joins envelope, JoinSpec, the inner / left / anti kinds and their null fill, limits, and validating a join before running it. Key types and the As prefix in join-keys.
+description: Pushdown hash-join surface — Request.Joins envelope, JoinSpec, the inner / left / anti / outer kinds and their null fill, limits, and validating a join before running it. Key types and the As prefix in join-keys.
 type: guide
 kind: design
 applies_to: process, predict
@@ -41,7 +41,7 @@ Join when the question needs fields that live in two cohorts sharing a key (orde
 | Field | Meaning |
 |---|---|
 | `right` | Right-side cohort: single-file `.pulse`, shard archive, or `archive.pulse#shard.pulse` anchor. |
-| `kind` | `"inner"` (empty = `"inner"`), `"left"` or `"anti"` (see Kinds). `"outer"` is not implemented yet. |
+| `kind` | `"inner"` (empty = `"inner"`), `"left"`, `"anti"` or `"outer"` (see Kinds). |
 | `on` | Equi-join key pairs (`OnPair[]`), AND-ed for composite keys. |
 | `as` | Optional prefix on every right-side field name in the joined schema. |
 
@@ -56,18 +56,19 @@ SQL semantics. A null key never matches, not even a null, and keys are never coa
 | `inner` | One per matched (left, right) pair; an unmatched or null-key left row is dropped. | Left + right. |
 | `left` | Every left row: one per match, else once with every right field null. | Left + right, every right field nullable. |
 | `anti` | Each left row with no match (a null-key row included), once. | Left only; `as` and the collision rule do not apply. |
+| `outer` | Every left row as `left`, then each right row no left row matched, once, with every left field null. | Left + right, every field nullable. |
 
-A left join's unmatched right side is a real null on every type: a categorical has no level, a `set_*` is null (not the empty selection), a vector is null, a number is never 0. `AGG_NULL_COUNT` over a right field counts the unmatched rows. `AGG_COUNT` skips them. `pulse_predict` sees the right fields as nullable, so its null advisories (a formula reading `r_bonus`) fire. An anti-join request naming a right field is an unknown field.
+A left or outer join's missing side is a real null on every type: a categorical has no level, a `set_*` is null (not the empty selection), a vector is null, a number is never 0. `AGG_NULL_COUNT` over a field of the missing side counts the unmatched rows. `AGG_COUNT` skips them. `pulse_predict` sees those fields as nullable, so its null advisories (a formula reading `r_bonus`; under outer, `score` too) fire. An outer join runs buffered (its unmatched right rows follow the last left row); `pulse_predict` names it in `streamable_reasons`. An anti-join request naming a right field is an unknown field.
 
 ## Limits
 
 The manifest `join` block (`max_joins_per_request`, `kinds`, `spill_bytes`, `limitations`) is the live statement of these limits.
 
 - **One join per Request.** Two or more ⇒ `PULSE_JOIN_TOO_MANY`. For a multi-hop question, pre-join into a cohort. In a chain only stage 0 may join.
-- **Three kinds.** `"outer"` or any other kind ⇒ `PULSE_JOIN_KIND_NOT_IMPLEMENTED` (`details.kind`).
-- **A null key never matches**, not even a null: a row null on ANY key field, either side, joins nothing — an unmatched row, which inner drops and left / anti emit.
+- **Four kinds.** Any other kind ⇒ `PULSE_JOIN_KIND_NOT_IMPLEMENTED` (`details.kind`).
+- **A null key never matches**, not even a null: a row null on ANY key field, either side, joins nothing — an unmatched row, which inner drops and left / anti / outer emit.
 - **No spill.** The right side materialises fully in RAM, `O(right_records)`. Put the SMALLER cohort on the right; the build side is always `right` (no automatic swap). A right side over the instance's `max_join_build_rows` limit — or a join whose memory estimate passes a set `max_estimated_memory` — is refused `PULSE_LIMIT_EXCEEDED` before any record decodes; `pulse_predict` reports it as a `certain` `limit_findings` entry. `pulse_inspect` reports each side's `record_count` without reading records.
-- **Crosstab honours the join.** `Request.Crosstab` crosstabs the JOINED rows of the kind — axes and cell may name `as`-prefixed fields; an inner join's unmatched left rows reach no cell or margin, a left / anti join's do; always buffered.
+- **Crosstab honours the join.** `Request.Crosstab` crosstabs the JOINED rows of the kind — axes and cell may name `as`-prefixed fields; an inner join's unmatched left rows reach no cell or margin, a left / anti / outer join's do; always buffered.
 - **No shard-parallel join.** A shard-archive left side runs serial on a joined request.
 
 ## Keys and collisions

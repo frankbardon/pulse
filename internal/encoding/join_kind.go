@@ -13,12 +13,11 @@ func JoinKindOf(spec *types.JoinSpec) string {
 }
 
 // JoinKindImplemented reports whether a join runs kind (normalised by
-// JoinKindOf): inner, left and anti. Outer is a known kind that is not
-// implemented yet; anything else is unknown. Both are refused with
-// PULSE_JOIN_KIND_NOT_IMPLEMENTED.
+// JoinKindOf): inner, left, anti and outer. Anything else is unknown,
+// refused with PULSE_JOIN_KIND_NOT_IMPLEMENTED.
 func JoinKindImplemented(kind string) bool {
 	switch kind {
-	case types.JoinKindInner, types.JoinKindLeft, types.JoinKindAnti:
+	case types.JoinKindInner, types.JoinKindLeft, types.JoinKindAnti, types.JoinKindOuter:
 		return true
 	}
 	return false
@@ -32,4 +31,23 @@ func JoinKindKeepsRight(kind string) bool {
 
 // JoinKindNotImplementedMessage is the message of the
 // PULSE_JOIN_KIND_NOT_IMPLEMENTED refusal, one for every side.
-const JoinKindNotImplementedMessage = "join kind is not implemented; the implemented kinds are inner, left and anti (an empty kind is inner)"
+const JoinKindNotImplementedMessage = "join kind is not implemented; the implemented kinds are inner, left, anti and outer (an empty kind is inner)"
+
+// JoinOuterBufferedReason is the streamable reason of an outer join:
+// predict's StreamableReasons entry for the verdict the processor's
+// streaming gate reaches through JoinBufferedReason.
+const JoinOuterBufferedReason = "an outer join emits the right rows no left row matched after the left side is exhausted, so it runs via the buffered path"
+
+// JoinBufferedReason is the ONE rule for a join kind that keeps the
+// processor off its streaming arm: JoinOuterBufferedReason for an
+// outer join, "" for every other kind (and a nil spec). The processor's
+// streaming gate (processing.canStream, which the join host hands the
+// spec of its Joins-stripped request) and predict's computeStreamable
+// and memory-arm decision all read it, so the verdict and the reason
+// agree on both sides.
+func JoinBufferedReason(spec *types.JoinSpec) string {
+	if spec != nil && JoinKindOf(spec) == types.JoinKindOuter {
+		return JoinOuterBufferedReason
+	}
+	return ""
+}

@@ -358,7 +358,7 @@ The pack has two shapes. **Atomic** skills cover one registered surface each, an
 | `crosstab-guide` | Rows × columns grids, margins, normalization, fused vs buffered |
 | `compose-requests` | Batched requests against one cohort, parallel Compose |
 | `process-chain` | Source-rooted linear pipelines |
-| `join-design` | Pushdown hash joins: inner, left and anti kinds |
+| `join-design` | Pushdown hash joins: inner, left, anti and outer kinds |
 | `join-keys` | Join key types and the `as` prefix |
 | `facet-design` | Per-field summaries: discrete, numeric and set kinds |
 | `facet-overlays` | Facet population-comparison overlays |

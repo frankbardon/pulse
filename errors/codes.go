@@ -2192,9 +2192,9 @@ const (
 	PULSE_JOIN_TYPE_MISMATCH Code = "PULSE_JOIN_TYPE_MISMATCH"
 
 	// PULSE_JOIN_KIND_NOT_IMPLEMENTED indicates a join spec whose Kind
-	// is not one a join runs: "inner" (empty == "inner"), "left" and
-	// "anti" run; "outer" is known but not implemented yet, and any
-	// other kind is unknown. details.kind names the refused kind.
+	// is not one a join runs: "inner" (empty == "inner"), "left",
+	// "anti" and "outer" run; any other kind is unknown. details.kind
+	// names the refused kind.
 	PULSE_JOIN_KIND_NOT_IMPLEMENTED Code = "PULSE_JOIN_KIND_NOT_IMPLEMENTED"
 
 	// PULSE_UNION_COHORT_CONFLICT indicates a request set both Cohort
