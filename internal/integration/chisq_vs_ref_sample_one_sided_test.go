@@ -21,9 +21,10 @@ import (
 // lacks; neither observes B x Z. The crosstab leaves a one-sided
 // combination not Present on the other slot, and the cell set C is the
 // union of both grids (E4-S4 decision): the two one-sided cells count
-// (read as 0 on the empty side), B x Z drops. (A row or column LEVEL
-// one slot lacks entirely never reaches the kernel: the Compose
-// key-set gate refuses it PULSE_OVERLAY_KEY_SET_DIVERGENT.)
+// (read as 0 on the empty side), B x Z drops. Both grids hold the same
+// levels here, so summary.zero_read_levels stays absent. (A row or
+// column LEVEL one slot lacks entirely reads 0 the same way since #818
+// — TestChiSqVsRefSample_AbsentLevelEndToEnd.)
 //
 // Hand computation (2 x k: χ² = Σ_j (t_j·R − r_j·T)² / (T·R·col_j)):
 // C = A·X (4,0), A·Y (2,3), A·Z (2,1), B·X (0,2), B·Y (3,4); T = 11,
@@ -99,6 +100,9 @@ func TestChiSqVsRefSample_OneSidedCellsEndToEnd(t *testing.T) {
 	}
 	if s.Parameters["df"] != 4 {
 		t.Errorf("df = %v, want 4", s.Parameters["df"])
+	}
+	if s.ZeroReadLevels != nil {
+		t.Errorf("zero_read_levels = %+v, want nil (no level one slot lacks)", s.ZeroReadLevels)
 	}
 	for _, w := range resp.Warnings {
 		if w.Code == "PULSE_OVERLAY_REF_ZERO" {

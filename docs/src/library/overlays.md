@@ -47,7 +47,14 @@ and target slots must share a result shape (a crosstab, a series or a
 scalar; else `PULSE_OVERLAY_SLOT_SHAPE_DIVERGENT`). Keys are joined by
 label; `options.dict_prefix_fast` compares dictionary indexes instead
 and fails with `PULSE_OVERLAY_DICT_PREFIX_DRIFT` when the slots'
-dictionaries do not share a prefix.
+dictionaries do not share a prefix. Slots must also hold the same keys,
+else `PULSE_OVERLAY_KEY_SET_DIVERGENT` at run time. The one exception is
+`OVERLAY_CHISQ_VS_REF` with `params.reference_kind: "sample"`: it reads
+a row or column level one slot lacks as zero counts and lists those
+levels in the layer's `summary.zero_read_levels` (`ref_only_rows`,
+`ref_only_columns`, `target_only_rows`, `target_only_columns`; absent
+when both slots hold the same levels). Slots that share no row level,
+or no column level, still refuse.
 
 An index is 100 × value / reference, a delta value − reference, a z-score
 (value − reference) / SD. Some kinds model the whole table instead of

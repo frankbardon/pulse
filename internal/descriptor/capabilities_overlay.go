@@ -343,6 +343,8 @@ func overlayCapabilityFor(kind types.OverlayKind) descriptor.OverlayCapability {
 				"PULSE_OVERLAY_EXPECTED_LOW once. params.reference_kind sample treats the reference as a second " +
 				"sample: the 2 x |C| homogeneity test, R's chisq.test(rbind(target[C], ref[C])), over C, the cells " +
 				"with target + ref > 0 (a cell absent on one side reads 0 there), df = |C| − 1; a probability-weighted slot is scaled to its own Kish n_eff. " +
+				"Under sample a row or column level one slot lacks entirely also reads 0 (no PULSE_OVERLAY_KEY_SET_DIVERGENT) and summary.zero_read_levels " +
+				"lists those levels by side; slots sharing no row or no column level still refuse PULSE_OVERLAY_KEY_SET_DIVERGENT at run time. " +
 				composeFanOutNote,
 		}
 	case types.OverlayKindDeltaVsBaseline:

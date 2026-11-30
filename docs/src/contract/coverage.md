@@ -35,7 +35,7 @@ Legend: `yes` documented; **gap** required and missing; blank optional and missi
 
 | Row kind | Rows | Gaps |
 |---|---:|---:|
-| [Go API symbols](#go-api-symbols) | 2864 | 0 |
+| [Go API symbols](#go-api-symbols) | 2865 | 0 |
 | [Options fields](#options-fields) | 36 | 0 |
 | [Request slots](#request-slots) | 31 | 0 |
 | [Response slots](#response-slots) | 12 | 0 |
@@ -2777,6 +2777,7 @@ Legend: `yes` documented; **gap** required and missing; blank optional and missi
 | `types.OverlaySummary.MarshalJSON` |  |  | yes |
 | `types.OverlayWarning` |  |  | yes |
 | `types.OverlayYoYRef` |  |  | yes |
+| `types.OverlayZeroReadLevels` |  |  | yes |
 | `types.PairwiseKindUsesWeightedMoments` |  |  | yes |
 | `types.PairwiseKindUsesWelford` |  |  | yes |
 | `types.PairwiseLetterCell` | yes |  | yes |

@@ -358,6 +358,14 @@ TODO numbers are roadmap items, not GitHub issues.
   pending `PULSE_WEIGHT_UNSUPPORTED` carries `no_weighted_form`;
   `PULSE_FORMULA_COMPILE_ERROR` carries `parse` or `compile`. Codes and
   messages are unchanged.
+- **`OVERLAY_CHISQ_VS_REF` sample mode reads an absent level as zero**
+  (TODO-818). Under `params.reference_kind: "sample"` a row or column
+  level one Compose slot lacks no longer refuses
+  `PULSE_OVERLAY_KEY_SET_DIVERGENT`: it counts as zero on that side,
+  and the layer's new `summary.zero_read_levels` lists those levels
+  (absent when the slots hold the same levels). Slots sharing no row or
+  no column level, the `fixed` mode and every other Compose kind still
+  refuse.
 - **`PULSE_WEIGHT_UNSUPPORTED` `details.reason` is always a token.**
   A permanent refusal's `reason` was its prose sentence; every arm now
   carries a token naming its cause: `unweighted_inputs`,

@@ -311,6 +311,8 @@ var (
 				overlayChiSqScale,
 				"Cells the reference never shows (reference count 0) are left out of the statistic, the target's total and df, so the target is compared over the cells both share. " +
 					"Target counts in such a cell are impossible under the reference mix: Pulse warns (PULSE_OVERLAY_REF_ZERO) once per cell. Read those warnings as departures in their own right.",
+				"Under params.reference_kind sample a row or column level one table lacks entirely is read as zero counts on that side, and summary.zero_read_levels lists those levels. " +
+					"A zero read this way pushes the statistic up: check the list before reading a small p-value as a difference in mix, since a filter or label binding that drops a level on one side looks the same.",
 			},
 		},
 		{

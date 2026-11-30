@@ -6552,12 +6552,18 @@ pulse/types: type OverlaySummary field PValue *float64 "json:\"p_value,omitempty
 pulse/types: type OverlaySummary field Parameters map[string]float64 "json:\"parameters,omitempty\""
 pulse/types: type OverlaySummary field SignificantAdjusted *bool "json:\"significant_adjusted,omitempty\""
 pulse/types: type OverlaySummary field Statistic *float64 "json:\"statistic,omitempty\""
+pulse/types: type OverlaySummary field ZeroReadLevels *pulse/types.OverlayZeroReadLevels "json:\"zero_read_levels,omitempty\""
 pulse/types: type OverlaySummary method (OverlaySummary) MarshalJSON() ([]byte, error)
 pulse/types: type OverlayWarning struct
 pulse/types: type OverlayWarning field Code string "json:\"code\""
 pulse/types: type OverlayWarning field Details map[string]any "json:\"details,omitempty\""
 pulse/types: type OverlayWarning field Message string "json:\"message\""
 pulse/types: type OverlayYoYRef struct
+pulse/types: type OverlayZeroReadLevels struct
+pulse/types: type OverlayZeroReadLevels field RefOnlyColumns []string "json:\"ref_only_columns,omitempty\""
+pulse/types: type OverlayZeroReadLevels field RefOnlyRows []string "json:\"ref_only_rows,omitempty\""
+pulse/types: type OverlayZeroReadLevels field TargetOnlyColumns []string "json:\"target_only_columns,omitempty\""
+pulse/types: type OverlayZeroReadLevels field TargetOnlyRows []string "json:\"target_only_rows,omitempty\""
 pulse/types: func PairwiseKindUsesWeightedMoments(kind pulse/types.OverlayKind) bool
 pulse/types: func PairwiseKindUsesWelford(kind pulse/types.OverlayKind) bool
 pulse/types: type PairwiseLetterCell struct
@@ -7249,4 +7255,4 @@ pulse/types: type Window field Type pulse/types.WindowType "json:\"type\""
 pulse/types: type WindowType string
 pulse/types: type WindowType method (WindowType) Streamable() bool
 
-// golden-hash: e2b1c11556789bdc43c8b7ab51494ec6320af64a8189b7973396839c89f3c311
+// golden-hash: 029c07573d60b8d47d39eedf24066b895af1f47b2abee9bfdcbe22b33fedb4ca

@@ -4,6 +4,7 @@ import (
 	"sort"
 
 	"github.com/frankbardon/pulse/errors"
+	"github.com/frankbardon/pulse/internal/overlayhost"
 	"github.com/frankbardon/pulse/types"
 )
 
@@ -248,6 +249,15 @@ func checkKeySetAlignmentShaped(refResp *types.Response, targetResps []*types.Re
 		if len(missing) == 0 && len(extra) == 0 {
 			continue
 		}
+		if readsAbsentLevelsAsZero(&spec, shapes.ref) && matrixAxesShareLevels(readMatrix(refResp), readMatrix(tResp)) {
+			// OVERLAY_CHISQ_VS_REF under reference_kind "sample" reads
+			// a level one slot lacks as zero counts (#818); its layer
+			// lists those levels in summary.zero_read_levels. Grids
+			// sharing no row or no column level stay refused: nothing
+			// is comparable, and that is the shape of a key-spelling
+			// mismatch (a labelled vs an unlabelled slot).
+			continue
+		}
 		targetLabel := ""
 		if i < len(spec.Targets) {
 			targetLabel = spec.Targets[i]
@@ -264,6 +274,62 @@ func checkKeySetAlignmentShaped(refResp *types.Response, targetResps []*types.Re
 			})
 	}
 	return nil
+}
+
+// readsAbsentLevelsAsZero reports whether a MATRIX-host spec's handler
+// reads a row / column level one slot lacks as zero counts, so the
+// key-set gate lets that divergence through: only OVERLAY_CHISQ_VS_REF
+// under params.reference_kind "sample" (applyChiSqHomogeneity builds
+// its cell set over the union of both grids). The param is parsed by
+// the same overlayhost helper the dispatch branches on, so the gate
+// and the handler never disagree on the mode; a refused value answers
+// false and the param refusal owns it.
+func readsAbsentLevelsAsZero(spec *types.ComposeOverlaySpec, refShape types.OverlayShape) bool {
+	return refShape == types.OverlayShapeMatrix &&
+		spec.Kind == types.OverlayKindChiSqVsRef &&
+		overlayhost.ChiSqVsRefReadsReference(spec)
+}
+
+// matrixAxesShareLevels reports whether two grids share at least one
+// row level AND at least one column level (canonical axis key text).
+// A nil grid shares nothing.
+func matrixAxesShareLevels(a, b *types.MatrixPayload) bool {
+	if a == nil || b == nil {
+		return false
+	}
+	return axisLevelsOverlap(a.RowKeys, b.RowKeys) && axisLevelsOverlap(a.ColumnKeys, b.ColumnKeys)
+}
+
+func axisLevelsOverlap(a, b []types.AxisKey) bool {
+	seen := make(map[string]struct{}, len(a))
+	for _, k := range a {
+		seen[axisKeyToString(k)] = struct{}{}
+	}
+	for _, k := range b {
+		if _, ok := seen[axisKeyToString(k)]; ok {
+			return true
+		}
+	}
+	return false
+}
+
+// axisOnlyLevels returns the canonical key text of each level on `own`
+// that `other` lacks, in `own`'s axis order, each once; nil when none.
+func axisOnlyLevels(own, other []types.AxisKey) []string {
+	in := make(map[string]struct{}, len(other))
+	for _, k := range other {
+		in[axisKeyToString(k)] = struct{}{}
+	}
+	var out []string
+	for _, k := range own {
+		s := axisKeyToString(k)
+		if _, ok := in[s]; ok {
+			continue
+		}
+		in[s] = struct{}{}
+		out = append(out, s)
+	}
+	return out
 }
 
 // symmetricKeyDifference returns the sorted symmetric difference of

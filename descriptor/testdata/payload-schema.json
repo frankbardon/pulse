@@ -5231,6 +5231,9 @@
             "number",
             "null"
           ]
+        },
+        "zero_read_levels": {
+          "$ref": "#/$defs/OverlayZeroReadLevels"
         }
       },
       "type": "object"
@@ -5258,6 +5261,48 @@
     "OverlayYoYRef": {
       "additionalProperties": false,
       "properties": {},
+      "type": "object"
+    },
+    "OverlayZeroReadLevels": {
+      "additionalProperties": false,
+      "properties": {
+        "ref_only_columns": {
+          "items": {
+            "type": "string"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "ref_only_rows": {
+          "items": {
+            "type": "string"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "target_only_columns": {
+          "items": {
+            "type": "string"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "target_only_rows": {
+          "items": {
+            "type": "string"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        }
+      },
       "type": "object"
     },
     "PopulationRef": {
@@ -8670,4 +8715,4 @@
   ],
   "title": "Pulse payload contract"
 }
-// golden-hash: 509183ab30a8da67802c94438346f5186607ca64cb68b7203f78c943d58b5441
+// golden-hash: 6ca7bcfb9ef7d1fbbfb902a4f7c553d071e01de1ecf08b29846c539190e056ad

@@ -352,3 +352,63 @@ func TestApplyComposeOverlays_KeySetDivergenceFailsLoud(t *testing.T) {
 	}
 	requireDetailCode(t, err, pulseerrors.PULSE_OVERLAY_KEY_SET_DIVERGENT)
 }
+
+// TestKeySetAlignment_ChiSqVsRefSampleReadsAbsentLevels (#818): only
+// OVERLAY_CHISQ_VS_REF under reference_kind "sample" lets a row or
+// column level one slot lacks through the key-set gate (its handler
+// reads it as zero). The fixed mode, a refused reference_kind and
+// every other kind still refuse PULSE_OVERLAY_KEY_SET_DIVERGENT, and
+// so does the sample mode when the grids share no row (or no column)
+// level — the shape of a key-spelling mismatch.
+func TestKeySetAlignment_ChiSqVsRefSampleReadsAbsentLevels(t *testing.T) {
+	t.Parallel()
+
+	ref := composeMatrixSlot(
+		[]types.AxisKey{{"rowA"}, {"rowB"}},
+		[]types.AxisKey{{"colX"}, {"colZ"}},
+	)
+	ragged := composeMatrixSlot(
+		[]types.AxisKey{{"rowA"}, {"rowB"}, {"rowC"}},
+		[]types.AxisKey{{"colX"}},
+	)
+	disjointRows := composeMatrixSlot(
+		[]types.AxisKey{{"rowa"}, {"rowb"}},
+		[]types.AxisKey{{"colX"}, {"colZ"}},
+	)
+	disjointCols := composeMatrixSlot(
+		[]types.AxisKey{{"rowA"}, {"rowB"}},
+		[]types.AxisKey{{"colx"}, {"colz"}},
+	)
+	spec := func(kind types.OverlayKind, params map[string]any) types.ComposeOverlaySpec {
+		return types.ComposeOverlaySpec{Kind: kind, Scope: types.OverlayScopeMatrix,
+			Reference: "baseline", Targets: []string{"treatment"}, Params: params}
+	}
+	sample := map[string]any{"reference_kind": "sample"}
+	cases := []struct {
+		name   string
+		spec   types.ComposeOverlaySpec
+		target *types.Response
+		admit  bool
+	}{
+		{"sample_ragged", spec(types.OverlayKindChiSqVsRef, sample), ragged, true},
+		{"fixed_explicit", spec(types.OverlayKindChiSqVsRef, map[string]any{"reference_kind": "fixed"}), ragged, false},
+		{"fixed_default", spec(types.OverlayKindChiSqVsRef, nil), ragged, false},
+		{"bad_reference_kind", spec(types.OverlayKindChiSqVsRef, map[string]any{"reference_kind": "Sample"}), ragged, false},
+		{"other_kind_with_sample_param", spec(types.OverlayKindDeltaVsRef, sample), ragged, false},
+		{"sample_disjoint_rows", spec(types.OverlayKindChiSqVsRef, sample), disjointRows, false},
+		{"sample_disjoint_columns", spec(types.OverlayKindChiSqVsRef, sample), disjointCols, false},
+	}
+	for _, tc := range cases {
+		err := checkKeySetAlignment(ref, []*types.Response{tc.target}, tc.spec, 0)
+		if tc.admit {
+			if err != nil {
+				t.Errorf("%s: err = %v, want the absent levels admitted", tc.name, err)
+			}
+			continue
+		}
+		var coded *pulseerrors.CodedError
+		if !stderrors.As(err, &coded) || coded.Code != pulseerrors.PULSE_OVERLAY_KEY_SET_DIVERGENT {
+			t.Errorf("%s: err = %v, want PULSE_OVERLAY_KEY_SET_DIVERGENT", tc.name, err)
+		}
+	}
+}

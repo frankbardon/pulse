@@ -429,6 +429,25 @@ func TestCompose_OverlayAcrossLabelledAndUnlabelledSlot(t *testing.T) {
 	if len(resp.Overlays) != 1 || resp.Overlays[0].Payload.Matrix == nil || len(resp.Overlays[0].Payload.Matrix.Cells) == 0 {
 		t.Fatalf("both slots labelled: overlay layer empty: %+v", resp.Overlays)
 	}
+
+	// OVERLAY_CHISQ_VS_REF under reference_kind "sample" reads a level
+	// one slot lacks as zero (#818), but a relabelled axis shares no
+	// level with the raw one, so the spelling mismatch stays refused.
+	countSlot := func(label string, labels []*types.LabelBinding) *types.Request {
+		r := slot(label, labels)
+		r.Crosstab.Cell = &types.Aggregation{Type: types.AGG_COUNT, Field: "value", Label: "n"}
+		return r
+	}
+	_, err = labelledCrosstabService(t, false).Compose(context.Background(), &types.ComposedRequest{
+		Requests: []*types.Request{countSlot("a", bind), countSlot("b", nil)},
+		Overlays: []types.ComposeOverlaySpec{{
+			Name: "x", Kind: types.OverlayKindChiSqVsRef, Scope: types.OverlayScopeMatrix,
+			Reference: "a", Targets: []string{"b"}, Params: map[string]any{"reference_kind": "sample"},
+		}},
+	})
+	if !stderrors.As(err, &ce) || ce.Code != errors.PULSE_OVERLAY_KEY_SET_DIVERGENT {
+		t.Fatalf("CHISQ_VS_REF sample, labelled vs unlabelled slot: err = %v, want PULSE_OVERLAY_KEY_SET_DIVERGENT", err)
+	}
 }
 
 func anyContains(ss []string, sub string) bool {
