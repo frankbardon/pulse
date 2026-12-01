@@ -23,22 +23,23 @@ const removedNamesAllowlist = "removed-names"
 
 // removedNamesSkipDocs are docs/src pages the scan skips: the generated
 // coverage matrix names every public identifier verbatim, so a mention
-// scan over it is vacuous.
+// scan over it is vacuous, and the embedder migration guide names every
+// removed spelling in its Old column by design.
 var removedNamesSkipDocs = map[string]bool{
 	"docs/src/contract/coverage.md": true,
+	doccheck.MigrationGuide:         true,
 }
 
 // TestNoRemovedNamesInDocs (U32 E2-S3, PRD FR-14–FR-16): no served text
 // names a removed or pre-1.0 spelling from doccheck.RemovedNames (an
 // io.<Name> entry also as pio.<Name>), matched as a
 // whole word. Served text is docs/src/** (the generated guide included,
-// the coverage page skipped), the repo-root README / CONTRIBUTING /
+// the coverage page and the migration guide skipped), the repo-root README / CONTRIBUTING /
 // SECURITY / STABILITY, and what a default instance serves: every skill body and the
 // skill metadata, every MCP tool description, the manifest's string values
 // (descriptions and guidance), every error code's message and fixup
-// hints, and every example. docs/roadmap/**, CLAUDE.md, .claude/reference/
-// and tests are history or contributor notes, not served, and are out of
-// scope.
+// hints, and every example. CLAUDE.md, .claude/reference/ and tests are
+// contributor notes, not served, and are out of scope.
 //
 // Today's hits are baselined in the shrink-only allowlist
 // internal/doccheck/allowlists/removed-names.txt (path = source, entry =

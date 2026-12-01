@@ -132,7 +132,7 @@ func TestGlossary_OrphanReport(t *testing.T) {
 
 	orphans := glossaryOrphans(BuiltinPurposes())
 	t.Logf("glossary orphans (%d): %s", len(orphans), strings.Join(orphans, ", "))
-	assertExempted(t, "glossary-orphan", orphans, glossaryOrphanExemptions, roadmapUnitStatus())
+	assertExempted(t, "glossary-orphan", orphans, glossaryOrphanExemptions)
 }
 
 // glossaryOrphans returns the sorted glossary IDs no purpose links.

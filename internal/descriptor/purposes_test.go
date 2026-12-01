@@ -164,7 +164,7 @@ func TestSkillsCoverAllPurposes(t *testing.T) {
 		}
 	}
 	t.Logf("Purpose coverage: %d of %d built-ins declare one; %d lack a Purpose:%s", declared, total, missing, report.String())
-	assertExempted(t, "purpose", purposeCoverageGaps(builtinPurposes), purposeExemptions, roadmapUnitStatus())
+	assertExempted(t, "purpose", purposeCoverageGaps(builtinPurposes), purposeExemptions)
 }
 
 // purposeCoverageGaps returns every registered built-in reg declares no
@@ -184,9 +184,9 @@ func purposeCoverageGaps(reg map[string]descriptor.Purpose) []string {
 // assertExempted fails on every gap the ledger does not exempt and on
 // every ledger problem (unjustified, ownerless, unknown or done owner,
 // duplicate, stale).
-func assertExempted(t *testing.T, table string, gaps []string, ledger []guidanceExemption, status unitStatusReader) {
+func assertExempted(t *testing.T, table string, gaps []string, ledger []guidanceExemption) {
 	t.Helper()
-	remaining, problems := applyExemptions(table, gaps, ledger, status)
+	remaining, problems := applyExemptions(table, gaps, ledger)
 	for _, p := range problems {
 		t.Error(p)
 	}
@@ -251,9 +251,8 @@ func TestPurposeQuestionsResolve(t *testing.T) {
 	thin, untagged := intentCoverageGaps(builtinPurposes, examples.Intents())
 	t.Logf("Intent coverage: %d intents declared by fewer than %d operators: %s", len(thin), intentMinDeclarers, strings.Join(thin, ", "))
 	t.Logf("Intent coverage: %d intents with no tagged example: %s", len(untagged), strings.Join(untagged, ", "))
-	status := roadmapUnitStatus()
-	assertExempted(t, "intent-declarers", thin, intentDeclarerExemptions, status)
-	assertExempted(t, "intent-example", untagged, intentExampleExemptions, status)
+	assertExempted(t, "intent-declarers", thin, intentDeclarerExemptions)
+	assertExempted(t, "intent-example", untagged, intentExampleExemptions)
 }
 
 // intentMinDeclarers is how many built-in Purposes must declare an intent.
@@ -416,14 +415,14 @@ func TestExamples_EveryExampleHasIntent(t *testing.T) {
 	t.Parallel()
 
 	gaps := untaggedExampleCategories(examples.Search("", nil, ""), examples.Intents())
-	assertExempted(t, "example-intent", gaps, exampleIntentExemptions, roadmapUnitStatus())
+	assertExempted(t, "example-intent", gaps, exampleIntentExemptions)
 
 	// Negative arm: an untagged example outside the ledger is a gap.
 	fx := []examples.ExampleSummary{
 		{Name: "a", Category: "aggregations"},
 		{Name: "b", Category: "windows"},
 	}
-	rem, _ := applyExemptions("example-intent", untaggedExampleCategories(fx, map[string][]string{"b": {IntentDescribe}}), exampleIntentExemptions, roadmapUnitStatus())
+	rem, _ := applyExemptions("example-intent", untaggedExampleCategories(fx, map[string][]string{"b": {IntentDescribe}}), exampleIntentExemptions)
 	if !slices.Equal(rem, []string{"aggregations"}) {
 		t.Errorf("untagged aggregations example not reported: remaining %v", rem)
 	}

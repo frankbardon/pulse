@@ -17,7 +17,7 @@
 //	make sites ARGS="op OVERLAY_MARKOV"
 //
 // Flags (anywhere on the line): --json (machine output), --all (also
-// list history/roadmap files and single-operator sites), --root DIR.
+// list history files and single-operator sites), --root DIR.
 //
 // Everything is derived from code, never from a hand-maintained site
 // list, so it stays current:

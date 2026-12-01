@@ -42,7 +42,7 @@ var slotManualOptions = []string{
 	".claude/reference/architecture.md",
 	refFeatures,
 	"docs/src/library/options.md",
-	"docs/roadmap/v1.0.0-api-and-release/03-embedder-migration.md",
+	"docs/src/upgrading/v1.md",
 }
 
 // slotManualCompose is the extra reading for a Compose-level slot.

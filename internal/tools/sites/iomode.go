@@ -38,7 +38,7 @@ var ioManual = []string{
 	".claude/reference/update-demand/io-import.md",
 	".claude/reference/update-demand/io-export.md",
 	".claude/reference/architecture.md",
-	"docs/roadmap/v1.0.0-api-and-release/03-embedder-migration.md",
+	"docs/src/upgrading/v1.md",
 	"docs/src/internals/adding-io-format.md",
 }
 

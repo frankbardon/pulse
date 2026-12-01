@@ -40,8 +40,8 @@ go test ./encoding/... -fuzz FuzzPulseFileHeader -fuzztime 30s
 The root package holds only in-package (`package pulse`) tests. The black-box
 suite (`package integration_test`) lives in `internal/integration/`: a
 `TestMain` there walks up to the module root's `go.mod` and changes into it
-(so fixture paths like `docs/roadmap/...` resolve), forces panic recovery off,
-and owns that package's `-update` flag. A root gate test moved here is run as
+(so repo-root-relative fixture paths like `internal/examples/fixtures/...`
+resolve), forces panic recovery off, and owns that package's `-update` flag. A root gate test moved here is run as
 `go test ./internal/integration/ -run X`; `go test . -run X` matches nothing
 and passes silently, so confirm a gate ran with `-list` or `-v`.
 

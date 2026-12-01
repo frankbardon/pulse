@@ -5,6 +5,8 @@ import (
 	"regexp"
 	"sort"
 	"strings"
+
+	"github.com/frankbardon/pulse/internal/doccheck"
 )
 
 var updateFlagRe = regexp.MustCompile(`flag\.Bool\("(update[\w-]*)"`)
@@ -79,7 +81,7 @@ var classTable = []siteClass{
 	{ID: "golden", Title: "Goldens / fixtures (testdata/) — regenerate, never hand-edit"},
 	{ID: "docs-generated", Title: "Generated book pages (docs/src/guide/, the coverage page) — `make docs`, never hand-edit",
 		Gates: []string{"TestDocsGeneratedCurrent"}},
-	{ID: "history", Title: "History (docs/roadmap/, CHANGELOG) — informational, not a site"},
+	{ID: "history", Title: "History (the v1 migration guide, history.md slices, CHANGELOG) — informational, not a site"},
 }
 
 func classByID(id string) siteClass {
@@ -110,7 +112,7 @@ func classify(p string) string {
 	dir := path.Dir(p)
 	isGo := strings.HasSuffix(p, ".go")
 	switch {
-	case strings.HasPrefix(p, "docs/roadmap/") || strings.HasPrefix(base, "CHANGELOG"):
+	case p == doccheck.MigrationGuide || strings.HasPrefix(base, "CHANGELOG"):
 		return "history"
 	case strings.HasSuffix(p, "_test.go"):
 		return "test"

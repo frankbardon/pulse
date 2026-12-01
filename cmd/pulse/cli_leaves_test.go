@@ -63,6 +63,7 @@ import (
 
 	pcli "github.com/frankbardon/pulse/internal/cli"
 
+	"github.com/frankbardon/pulse/internal/doccheck"
 	"github.com/frankbardon/pulse/internal/doccoverage"
 	"github.com/frankbardon/pulse/internal/docgen"
 )
@@ -99,8 +100,9 @@ func docCorpus(t *testing.T, roots ...string) string {
 				return nil
 			}
 			// The generated coverage matrix names every leaf; counting it
-			// would make this gate vacuous.
-			if filepath.ToSlash(p) == "../../"+doccoverage.PagePath {
+			// would make this gate vacuous. The migration guide records
+			// changes, it does not document a leaf.
+			if sp := filepath.ToSlash(p); sp == "../../"+doccoverage.PagePath || sp == "../../"+doccheck.MigrationGuide {
 				return nil
 			}
 			data, err := os.ReadFile(p)

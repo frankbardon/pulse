@@ -390,7 +390,7 @@ func (r *repo) familyReport(f *family, name string, opts options, hook func(*fam
 	rep.Regenerate = r.regens(c.regen)
 	rep.Manual = append([]string{}, f.Manual...)
 	if len(history) > 0 && !opts.All {
-		rep.Omitted = append(rep.Omitted, fmt.Sprintf("%d history files (docs/roadmap, CHANGELOG) also name %s — pass --all to list them", len(history), c.target.Name))
+		rep.Omitted = append(rep.Omitted, fmt.Sprintf("%d history files (the v1 migration guide, CHANGELOG) also name %s — pass --all to list them", len(history), c.target.Name))
 	}
 	return rep, nil
 }

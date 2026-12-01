@@ -307,8 +307,9 @@ in the multiplicity sites, a facet overlay in the facet sites). Each
 symbol carries an exemplar (`e.g. OVERLAY_T_CELL L2274`) to open and
 copy the shape from.
 
-`--all` adds what the default view folds away: history files under
-`docs/roadmap/`, single-operator sites, cross-references inside other
+`--all` adds what the default view folds away: history files (the v1
+migration guide `docs/src/upgrading/v1.md`, the reference `history.md`
+slices, a CHANGELOG), single-operator sites, cross-references inside other
 operators' own files, and (for `op`) tests, goldens and generated
 files as sites. `--json` emits the same report as JSON.
 

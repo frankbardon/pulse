@@ -1,11 +1,8 @@
 package descriptor
 
 import (
-	"bufio"
-	"os"
-	"path/filepath"
-	"regexp"
 	"sort"
+	"strconv"
 	"strings"
 )
 
@@ -19,15 +16,14 @@ import (
 // closes a gap by declaring the guidance AND deleting its entry here (an
 // entry whose gap is closed is stale and fails, so the two land together).
 //
-// Every entry carries a mandatory Why and an Owner: the roadmap unit
-// (`docs/roadmap/units/<Owner>-*.md`) that will close the gap. When that
-// unit's frontmatter flips to `status: done` the entry fails as stale —
-// the owner shipped without closing it. Owner ownerPermanent marks a gap
-// that is closed by design and never by a unit (the `lookup` intent,
-// which routes to tooling, never an operator, and the glossary terms read
-// off a capability no Purpose describes).
+// Every entry carries a mandatory Why and an Owner, and the Owner is
+// always ownerPermanent: an exemption marks a gap closed by design, never
+// one waiting on later work (the `lookup` intent, which routes to tooling,
+// never an operator; the glossary terms read off a capability no Purpose
+// describes). A gap that is merely not done yet is not exempted — the
+// change that opens it declares its guidance in the same PR.
 
-// ownerPermanent is the Owner of an exemption no roadmap unit will close.
+// ownerPermanent is the one valid Owner: the gap stays by design.
 const ownerPermanent = "permanent"
 
 // guidanceExemption exempts one coverage gap, keyed per table.
@@ -88,35 +84,13 @@ func exemptionTables() map[string][]guidanceExemption {
 	}
 }
 
-// entriesOwnedBy returns "<table>/<key>" for every entry owned by unit,
-// sorted.
-func entriesOwnedBy(unit string, tables map[string][]guidanceExemption) []string {
-	var out []string
-	for table, ledger := range tables {
-		for _, e := range ledger {
-			if strings.TrimSpace(e.Owner) == unit {
-				out = append(out, table+"/"+e.Key)
-			}
-		}
-	}
-	sort.Strings(out)
-	return out
-}
-
 // ---- applying a table ------------------------------------------------
 
-// unitStatusReader returns a roadmap unit's frontmatter status, ok=false
-// when no unit doc carries that ID. Injected so tests never depend on the
-// live roadmap.
-type unitStatusReader func(unit string) (status string, ok bool)
-
-var ownerUnitPattern = regexp.MustCompile(`^U[0-9]+[a-z]?$`)
-
 // applyExemptions drops exempted gaps from gaps and reports every ledger
-// problem: an entry with no Why or no Owner, an Owner that is neither
-// ownerPermanent nor a known unit, a non-permanent entry whose owner unit
-// is done, a key listed twice, and an entry matching no current gap.
-func applyExemptions(table string, gaps []string, ledger []guidanceExemption, status unitStatusReader) (remaining, problems []string) {
+// problem: an entry with no Why, an Owner other than ownerPermanent, a key
+// listed twice, and a STALE entry — one matching no current gap (the gap
+// is covered; delete the entry with the change that closes it).
+func applyExemptions(table string, gaps []string, ledger []guidanceExemption) (remaining, problems []string) {
 	entry := func(e guidanceExemption) string { return table + " exemption " + e.Key }
 	byKey := map[string]bool{}
 	for _, e := range ledger {
@@ -127,19 +101,8 @@ func applyExemptions(table string, gaps []string, ledger []guidanceExemption, st
 		if strings.TrimSpace(e.Why) == "" {
 			problems = append(problems, entry(e)+" has no justification")
 		}
-		switch owner := strings.TrimSpace(e.Owner); {
-		case owner == "":
-			problems = append(problems, entry(e)+" has no owner unit")
-		case owner == ownerPermanent:
-		case !ownerUnitPattern.MatchString(owner):
-			problems = append(problems, entry(e)+" owner "+owner+" is not a roadmap unit ID or "+ownerPermanent)
-		default:
-			st, ok := status(owner)
-			if !ok {
-				problems = append(problems, entry(e)+" owner "+owner+" has no docs/roadmap/units doc")
-			} else if st == "done" {
-				problems = append(problems, entry(e)+" is stale: owner "+owner+" is done without closing the gap")
-			}
+		if owner := strings.TrimSpace(e.Owner); owner != ownerPermanent {
+			problems = append(problems, entry(e)+" owner "+strconv.Quote(owner)+" is not "+ownerPermanent+": only a gap closed by design is exempted; close any other gap in the change that opens it")
 		}
 	}
 	open := map[string]bool{}
@@ -156,59 +119,4 @@ func applyExemptions(table string, gaps []string, ledger []guidanceExemption, st
 	}
 	sort.Strings(remaining)
 	return remaining, problems
-}
-
-// roadmapUnitStatus reads every docs/roadmap/units/*.md frontmatter `id`
-// and `status` (repo-relative to this package) — the live reader the
-// gates use. Test-only: production code never reads the roadmap.
-func roadmapUnitStatus() unitStatusReader {
-	return roadmapUnitStatusIn(filepath.Join("..", "..", "docs", "roadmap", "units"))
-}
-
-// roadmapUnitStatusIn is roadmapUnitStatus over any units directory.
-func roadmapUnitStatusIn(dir string) unitStatusReader {
-	st := map[string]string{}
-	paths, _ := filepath.Glob(filepath.Join(dir, "U*.md"))
-	for _, p := range paths {
-		id, status := readUnitFrontmatter(p)
-		if id != "" {
-			st[id] = status
-		}
-	}
-	return func(unit string) (string, bool) {
-		s, ok := st[unit]
-		return s, ok
-	}
-}
-
-// readUnitFrontmatter returns the id and status of one unit doc's
-// leading `---` frontmatter block.
-func readUnitFrontmatter(path string) (id, status string) {
-	f, err := os.Open(path)
-	if err != nil {
-		return "", ""
-	}
-	defer f.Close()
-	sc := bufio.NewScanner(f)
-	for i := 0; sc.Scan(); i++ {
-		line := strings.TrimSpace(sc.Text())
-		if line == "---" {
-			if i == 0 {
-				continue
-			}
-			break
-		}
-		if i == 0 {
-			return "", ""
-		}
-		if k, v, ok := strings.Cut(line, ":"); ok {
-			switch strings.TrimSpace(k) {
-			case "id":
-				id = strings.TrimSpace(v)
-			case "status":
-				status = strings.TrimSpace(v)
-			}
-		}
-	}
-	return id, status
 }

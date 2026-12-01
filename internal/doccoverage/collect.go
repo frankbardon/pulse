@@ -296,7 +296,8 @@ func envNames(s string) []string {
 }
 
 // bookPages reads every markdown page under docs/src except the coverage
-// page itself.
+// page itself and the embedder migration guide (doccheck.MigrationGuide),
+// whose Old / New tables name identifiers as changes, not as documentation.
 func bookPages(fsys afero.Fs) (map[string]string, error) {
 	out := map[string]string{}
 	err := afero.Walk(fsys, doccheck.BookRoot, func(p string, info os.FileInfo, err error) error {
@@ -304,7 +305,7 @@ func bookPages(fsys afero.Fs) (map[string]string, error) {
 			return err
 		}
 		p = path.Clean(filepath.ToSlash(p))
-		if info.IsDir() || !strings.HasSuffix(p, ".md") || p == PagePath {
+		if info.IsDir() || !strings.HasSuffix(p, ".md") || p == PagePath || p == doccheck.MigrationGuide {
 			return nil
 		}
 		b, err := afero.ReadFile(fsys, p)

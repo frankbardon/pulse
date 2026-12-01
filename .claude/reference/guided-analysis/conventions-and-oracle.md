@@ -36,7 +36,7 @@ Every p-value, critical value and interval rests on a small set of shared distri
 
 ## Review record
 
-Statistics reviews of the guidance and of the weighted-inference formulas are committed under `docs/roadmap/reviews/` (method, every finding with its disposition and fixing commit, open items). A later guidance change that needs review appends its own section to the existing review file rather than starting a new one.
+The v1 statistics reviews of the guidance and of the weighted-inference formulas (method, every finding with its disposition and fixing commit) were committed under `docs/roadmap/reviews/`, retired with the roadmap after v1.0.0-rc.1; recover them from git history (`git log --all -- docs/roadmap/reviews`).
 
 ## Extension hook
 

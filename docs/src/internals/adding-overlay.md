@@ -199,4 +199,4 @@ extensions.
 | public registration + handler types | `extensions.go` (`OverlayRegistration`), `extend/overlay.go` |
 | lift onto the engine, snapshot, probe | `extensions_overlay.go` |
 | the one request / output rule predict and runtime share | `internal/overlayhost/extension.go` |
-| migration rows for each public symbol | `docs/roadmap/v1.0.0-api-and-release/03-embedder-migration.md` |
+| migration rows for each public symbol | `docs/src/upgrading/v1.md` |

@@ -1,5 +1,14 @@
 package doccheck
 
+// MigrationGuide is the embedder migration guide, a book page that names
+// old, removed and pre-1.0 spellings by design (its Old column). Every
+// mention scan over docs/src skips it, as it skips the generated coverage
+// page: the removed-name scans (TestNoRemovedNamesInDocs, the removednames
+// sweep, which instead seeds the denylist from its removals tables), the
+// documentation-coverage book corpus and the CLI-leaf corpus. The link
+// check, the snippet runs and the reference-pointer check still read it.
+const MigrationGuide = "docs/src/upgrading/v1.md"
+
 // RemovedNames is the removed-name denylist: spellings that existed before
 // v1 (at v0.39.0, or only in pre-1.0 plans) and are gone, so served text
 // must not use them. Seeded by `go run ./internal/tools/removednames`
@@ -47,7 +56,7 @@ var RemovedNames = []DeniedName{
 	// Pre-1.0 spellings that never shipped or were replaced.
 	{Name: "OVERLAY_CORR_PVALUE", Reason: "planned overlay dropped in favour of MatrixSpec.multiplicity"},
 	{Name: "MCP version 1.0.0", Reason: "pre-1.0 MCP server version; the server reports pulse.Version()"},
-	// Migration-guide removals (docs/roadmap/v1.0.0-api-and-release/03-embedder-migration.md).
+	// Migration-guide removals (MigrationGuide, docs/src/upgrading/v1.md).
 	{Name: "service.Cohort", Reason: "removed with (*Pulse).Service() in U02; use the facade methods"},
 	{Name: "io.NewConvertJob", Reason: "removed in U02; build &io.ConvertJob{} directly"},
 	{Name: "io.InferSchema", Reason: "moved internal in U02; inference runs inside io.ImportJob"},

@@ -7,6 +7,8 @@ import (
 	"path"
 	"sort"
 	"strings"
+
+	"github.com/frankbardon/pulse/internal/doccheck"
 )
 
 // Example fixture cohorts: the CSV + schema pairs under fixtureDir that
@@ -374,9 +376,11 @@ func fixtureReport(r *repo, name string, opts options) (*Report, error) {
 	return rep, nil
 }
 
-// isHistory reports a roadmap / history file the default view folds away.
+// isHistory reports a history file the default view folds away: the v1
+// migration guide (doccheck.MigrationGuide) and the reference history.md
+// slices.
 func isHistory(p string) bool {
-	return strings.HasPrefix(p, "docs/roadmap/") || strings.HasSuffix(p, "/history.md")
+	return p == doccheck.MigrationGuide || strings.HasSuffix(p, "/history.md")
 }
 
 // fileMentions returns the lines naming the cohort's files: <stem>.pulse,
