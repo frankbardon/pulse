@@ -111,9 +111,11 @@ const (
 	VarBoolean VarType = "boolean"
 
 	// VarField accepts a JSON string naming a cohort field. It is
-	// shape-identical to VarString and exists as a distinct type so that
-	// cohort-bound field-name constraining can be layered on later
-	// without a wire change.
+	// shape-identical to VarString at render: Render never opens a
+	// cohort, so it never checks the name. The distinct type is what a
+	// describe-against-cohort call (pulse.DescribeTemplate) binds — it
+	// lists the cohort fields a field variable may name, optionally
+	// narrowed by the declaration's Class.
 	VarField VarType = "field"
 
 	// VarEnum accepts a JSON string that is a member of the declaration's
@@ -181,6 +183,55 @@ func (v VarType) IsScalar() bool {
 // String returns the on-the-wire spelling of the variable type.
 func (v VarType) String() string { return string(v) }
 
+// FieldClass narrows the cohort fields a VarField variable (or a VarList
+// of VarField items) may name, for a describe-against-cohort call. It is
+// a closed enum spelled lowercase on the wire. It is declaration
+// metadata only: Render never opens a cohort, so it never checks a
+// supplied field name against it — Predict stays authoritative.
+type FieldClass string
+
+const (
+	// ClassNumeric admits the scalar number field types: u4, u8, u16,
+	// u32, u64, f32, f64 and decimal128 (not date, datetime or
+	// packed_bool).
+	ClassNumeric FieldClass = "numeric"
+
+	// ClassCategorical admits categorical_u8 / _u16 / _u32.
+	ClassCategorical FieldClass = "categorical"
+
+	// ClassDatetime admits date (epoch days) and datetime (epoch
+	// seconds).
+	ClassDatetime FieldClass = "datetime"
+
+	// ClassSet admits the set_* multi-select bitmask types.
+	ClassSet FieldClass = "set"
+)
+
+// allFieldClasses is the authoritative ordered list of field classes.
+var allFieldClasses = []FieldClass{
+	ClassNumeric,
+	ClassCategorical,
+	ClassDatetime,
+	ClassSet,
+}
+
+// AllFieldClasses returns every valid FieldClass in declaration order.
+// The returned slice is a copy.
+func AllFieldClasses() []FieldClass {
+	out := make([]FieldClass, len(allFieldClasses))
+	copy(out, allFieldClasses)
+	return out
+}
+
+// Valid reports whether c is one of the four recognised field classes.
+// The empty string is not valid; an absent class is simply unset.
+func (c FieldClass) Valid() bool {
+	return slices.Contains(allFieldClasses, c)
+}
+
+// String returns the on-the-wire spelling of the field class.
+func (c FieldClass) String() string { return string(c) }
+
 // Variable is one declared template parameter. The declaration is the
 // contract a caller's supplied variable map is checked against: it fixes
 // the accepted JSON type, whether a value is mandatory, and what stands in
@@ -218,6 +269,22 @@ type Variable struct {
 	// VarList, meaningless for every other type, and must name a scalar
 	// type — lists do not nest.
 	Items VarType `json:"items,omitempty"`
+
+	// Class optionally narrows the cohort fields a VarField variable —
+	// or a VarList whose Items is VarField — may name, for a
+	// describe-against-cohort call (pulse.DescribeTemplate). Legal only
+	// on those two shapes; must be one of AllFieldClasses. Render
+	// ignores it: it never opens a cohort.
+	Class FieldClass `json:"class,omitempty"`
+}
+
+// BindsFields reports whether v names cohort fields: a VarField, or a
+// VarList whose element type is VarField. Nil-safe.
+func (v *Variable) BindsFields() bool {
+	if v == nil {
+		return false
+	}
+	return v.Type == VarField || (v.Type == VarList && v.Items == VarField)
 }
 
 // Template is the parsed template document.

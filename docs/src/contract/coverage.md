@@ -35,18 +35,18 @@ Legend: `yes` documented; **gap** required and missing; blank optional and missi
 
 | Row kind | Rows | Gaps |
 |---|---:|---:|
-| [Go API symbols](#go-api-symbols) | 2863 | 0 |
+| [Go API symbols](#go-api-symbols) | 2891 | 0 |
 | [Options fields](#options-fields) | 36 | 0 |
 | [Request slots](#request-slots) | 31 | 0 |
 | [Response slots](#response-slots) | 12 | 0 |
-| [CLI leaves](#cli-leaves) | 79 | 0 |
-| [CLI flags](#cli-flags) | 138 | 0 |
-| [MCP tools](#mcp-tools) | 28 | 0 |
+| [CLI leaves](#cli-leaves) | 82 | 0 |
+| [CLI flags](#cli-flags) | 140 | 0 |
+| [MCP tools](#mcp-tools) | 30 | 0 |
 | [MCP prompts](#mcp-prompts) | 14 | 0 |
 | [MCP resources](#mcp-resources) | 3 | 0 |
 | [Operators](#operators) | 218 | 0 |
 | [Field types](#field-types) | 22 | 0 |
-| [Error codes](#error-codes) | 481 | 0 |
+| [Error codes](#error-codes) | 483 | 0 |
 | [Environment variables](#environment-variables) | 10 | 0 |
 
 ## Go API symbols
@@ -161,6 +161,7 @@ Legend: `yes` documented; **gap** required and missing; blank optional and missi
 | `pulse.FacetRequest.Hash` |  |  | yes |
 | `pulse.FacetResult` |  |  | yes |
 | `pulse.FacetResult.MarshalJSON` |  |  | yes |
+| `pulse.FacetSet` |  |  | yes |
 | `pulse.FacetValueCount` |  |  | yes |
 | `pulse.FeatureDescription` |  |  | yes |
 | `pulse.FeatureProfile` | yes |  | yes |
@@ -255,6 +256,7 @@ Legend: `yes` documented; **gap** required and missing; blank optional and missi
 | `pulse.Pulse.CountRecords` |  |  | yes |
 | `pulse.Pulse.CreateShardArchive` |  |  | yes |
 | `pulse.Pulse.Dedup` |  |  | yes |
+| `pulse.Pulse.DescribeTemplate` |  |  | yes |
 | `pulse.Pulse.Drop` |  |  | yes |
 | `pulse.Pulse.DropIndex` |  |  | yes |
 | `pulse.Pulse.ErrorLookup` |  |  | yes |
@@ -417,6 +419,16 @@ Legend: `yes` documented; **gap** required and missing; blank optional and missi
 | `pulse.Template.Summarize` |  |  | yes |
 | `pulse.Template.Variable` |  |  | yes |
 | `pulse.Template.VariableNames` |  |  | yes |
+| `pulse.TemplateDescription` | yes |  | yes |
+| `pulse.TemplateDictionaryLimit` | yes |  | yes |
+| `pulse.TemplateFieldClass` |  |  | yes |
+| `pulse.TemplateFieldClass.String` |  |  | yes |
+| `pulse.TemplateFieldClass.Valid` |  |  | yes |
+| `pulse.TemplateFieldClassCategorical` |  |  | yes |
+| `pulse.TemplateFieldClassDatetime` |  |  | yes |
+| `pulse.TemplateFieldClassNumeric` |  |  | yes |
+| `pulse.TemplateFieldClassSet` |  |  | yes |
+| `pulse.TemplateFieldOption` |  |  | yes |
 | `pulse.TemplateSummary` | yes |  | yes |
 | `pulse.TemplateTarget` | yes | yes | yes |
 | `pulse.TemplateTarget.String` |  |  | yes |
@@ -440,6 +452,8 @@ Legend: `yes` documented; **gap** required and missing; blank optional and missi
 | `pulse.TemplateVarType.String` |  |  | yes |
 | `pulse.TemplateVarType.Valid` |  |  | yes |
 | `pulse.TemplateVariable` |  |  | yes |
+| `pulse.TemplateVariable.BindsFields` |  |  | yes |
+| `pulse.TemplateVariableDescription` |  |  | yes |
 | `pulse.TestRegistration` | yes |  | yes |
 | `pulse.TestTier` |  |  | yes |
 | `pulse.TestTierPost` | yes |  | yes |
@@ -1343,6 +1357,7 @@ Legend: `yes` documented; **gap** required and missing; blank optional and missi
 | `errors.PULSE_SPSS_VALUE_COLLISION` |  |  | yes |
 | `errors.PULSE_SPSS_VALUE_LABELS_DROPPED` |  |  | yes |
 | `errors.PULSE_SPSS_VERY_LONG_STRING_INVALID` |  |  | yes |
+| `errors.PULSE_SPSS_WALL_CLOCK_AMBIGUOUS` |  |  | yes |
 | `errors.PULSE_SPSS_WIDTH_OVERFLOW` |  |  | yes |
 | `errors.PULSE_SPSS_ZSAV_BLOCK_CORRUPT` |  |  | yes |
 | `errors.PULSE_SPSS_ZSAV_INVALID` |  |  | yes |
@@ -1377,6 +1392,7 @@ Legend: `yes` documented; **gap** required and missing; blank optional and missi
 | `errors.PULSE_SYNTH_RULE_VALUE_INVALID` |  |  | yes |
 | `errors.PULSE_SYNTH_SOURCE_REQUIRED` |  |  | yes |
 | `errors.PULSE_TEMPLATE_AXIS_COLLISION` |  |  | yes |
+| `errors.PULSE_TEMPLATE_EACH_LIMIT` |  |  | yes |
 | `errors.PULSE_TEMPLATE_EXPR_SPLICE` |  |  | yes |
 | `errors.PULSE_TEMPLATE_INVALID` |  |  | yes |
 | `errors.PULSE_TEMPLATE_NOT_FOUND` |  |  | yes |
@@ -1476,6 +1492,7 @@ Legend: `yes` documented; **gap** required and missing; blank optional and missi
 | `extend.FittedRegression` | yes |  | yes |
 | `extend.Grouper` | yes |  | yes |
 | `extend.GrouperFactory` |  |  | yes |
+| `extend.KeyRanker` | yes |  | yes |
 | `extend.MarginalEffect` | yes |  | yes |
 | `extend.MarginsOutput` |  |  | yes |
 | `extend.MarginsRegression` | yes |  | yes |
@@ -1550,7 +1567,7 @@ Legend: `yes` documented; **gap** required and missing; blank optional and missi
 | `io.CohortWriter` | yes | yes | yes |
 | `io.ColumnAwareWriter` | yes |  | yes |
 | `io.ColumnFields` | yes |  | yes |
-| `io.ConvertJob` | yes |  | yes |
+| `io.ConvertJob` | yes | yes | yes |
 | `io.ConvertJob.Hash` |  |  | yes |
 | `io.ConvertJob.Predict` |  |  | yes |
 | `io.ConvertJob.Run` |  |  | yes |
@@ -1634,6 +1651,11 @@ Legend: `yes` documented; **gap** required and missing; blank optional and missi
 | `io.ResetReader` | yes |  | yes |
 | `io.RowError` |  |  | yes |
 | `io.RowError.MarshalJSON` |  |  | yes |
+| `io.SPSSCompression` |  |  | yes |
+| `io.SPSSCompressionBytecode` |  |  | yes |
+| `io.SPSSCompressionNone` |  |  | yes |
+| `io.SPSSCompressionZSAV` |  |  | yes |
+| `io.SPSSCompressions` |  |  | yes |
 | `io.SPSSMissingAuto` |  |  | yes |
 | `io.SPSSMissingMode` |  |  | yes |
 | `io.SPSSMissingModes` |  |  | yes |
@@ -2489,6 +2511,7 @@ Legend: `yes` documented; **gap** required and missing; blank optional and missi
 | `types.FacetRequest.Hash` |  |  | yes |
 | `types.FacetResult` | yes |  | yes |
 | `types.FacetResult.MarshalJSON` |  |  | yes |
+| `types.FacetSet` |  |  | yes |
 | `types.FacetValueCount` |  |  | yes |
 | `types.Feature` | yes |  | yes |
 | `types.FeatureType` |  |  | yes |
@@ -2537,6 +2560,10 @@ Legend: `yes` documented; **gap** required and missing; blank optional and missi
 | `types.IsPanelOverlayParamsKind` |  |  | yes |
 | `types.IsValidNormalize` |  |  | yes |
 | `types.IsValidShape` |  |  | yes |
+| `types.JoinKindAnti` |  |  | yes |
+| `types.JoinKindInner` |  |  | yes |
+| `types.JoinKindLeft` |  |  | yes |
+| `types.JoinKindOuter` |  |  | yes |
 | `types.JoinSpec` |  |  | yes |
 | `types.LabelBinding` |  |  | yes |
 | `types.LabelBinding.AugmentFieldName` |  |  | yes |
@@ -2776,6 +2803,7 @@ Legend: `yes` documented; **gap** required and missing; blank optional and missi
 | `types.OverlaySummary.MarshalJSON` |  |  | yes |
 | `types.OverlayWarning` |  |  | yes |
 | `types.OverlayYoYRef` |  |  | yes |
+| `types.OverlayZeroReadLevels` |  |  | yes |
 | `types.PairwiseKindUsesWeightedMoments` |  |  | yes |
 | `types.PairwiseKindUsesWelford` |  |  | yes |
 | `types.PairwiseLetterCell` | yes |  | yes |
@@ -3179,6 +3207,9 @@ Legend: `yes` documented; **gap** required and missing; blank optional and missi
 | `pulse skills show` | yes |  | yes |
 | `pulse synth from-profile` | yes | yes | yes |
 | `pulse synth from-schema` | yes | yes | yes |
+| `pulse templates get` | yes |  | yes |
+| `pulse templates list` | yes | yes | yes |
+| `pulse templates render` | yes |  | yes |
 | `pulse version` | yes |  | yes |
 | `pulse widen` | yes | yes | yes |
 
@@ -3193,6 +3224,7 @@ Legend: `yes` documented; **gap** required and missing; blank optional and missi
 | `--category` | yes |  | yes |
 | `--charset` | yes | yes | yes |
 | `--cohort` | yes | yes | yes |
+| `--compression` | yes | yes | yes |
 | `--conditional` | yes | yes | yes |
 | `--constraints` | yes | yes | yes |
 | `--correlation-top-k` | yes | yes | yes |
@@ -3308,6 +3340,7 @@ Legend: `yes` documented; **gap** required and missing; blank optional and missi
 | `--ttl` | yes |  | yes |
 | `--tz` | yes | yes | yes |
 | `--uncompressed` | yes | yes | yes |
+| `--vars` | yes | yes | yes |
 | `--vector` | yes | yes | yes |
 | `--vector-kind` | yes | yes | yes |
 | `--version` | yes |  | yes |
@@ -3357,6 +3390,8 @@ Legend: `yes` documented; **gap** required and missing; blank optional and missi
 | `pulse_sample` | yes | yes |
 | `pulse_skills_get` | yes | yes |
 | `pulse_skills_list` | yes | yes |
+| `pulse_template_render` | yes | yes |
+| `pulse_templates` | yes | yes |
 
 ## MCP prompts
 
@@ -4038,8 +4073,8 @@ Legend: `yes` documented; **gap** required and missing; blank optional and missi
 | `PULSE_SPSS_CHARSET_UNENCODABLE` | yes | yes |
 | `PULSE_SPSS_CHARSET_UNSUPPORTED` | yes | yes |
 | `PULSE_SPSS_COLUMN_UNMAPPED` | yes | yes |
-| `PULSE_SPSS_COMPRESSION_INVALID` | yes |  |
-| `PULSE_SPSS_COMPRESSION_UNSUPPORTED` | yes | yes |
+| `PULSE_SPSS_COMPRESSION_INVALID` | yes | yes |
+| `PULSE_SPSS_COMPRESSION_UNSUPPORTED` | yes |  |
 | `PULSE_SPSS_DATA_CASE_COUNT_MISMATCH` | yes |  |
 | `PULSE_SPSS_DATA_TRUNCATED` | yes |  |
 | `PULSE_SPSS_DATE_WIDENED` | yes | yes |
@@ -4070,6 +4105,7 @@ Legend: `yes` documented; **gap** required and missing; blank optional and missi
 | `PULSE_SPSS_VALUE_COLLISION` | yes | yes |
 | `PULSE_SPSS_VALUE_LABELS_DROPPED` | yes |  |
 | `PULSE_SPSS_VERY_LONG_STRING_INVALID` | yes |  |
+| `PULSE_SPSS_WALL_CLOCK_AMBIGUOUS` | yes | yes |
 | `PULSE_SPSS_WIDTH_OVERFLOW` | yes | yes |
 | `PULSE_SPSS_ZSAV_BLOCK_CORRUPT` | yes |  |
 | `PULSE_SPSS_ZSAV_INVALID` | yes |  |
@@ -4104,15 +4140,16 @@ Legend: `yes` documented; **gap** required and missing; blank optional and missi
 | `PULSE_SYNTH_RULE_VALUE_INVALID` | yes | yes |
 | `PULSE_SYNTH_SOURCE_REQUIRED` | yes | yes |
 | `PULSE_TEMPLATE_AXIS_COLLISION` | yes | yes |
+| `PULSE_TEMPLATE_EACH_LIMIT` | yes |  |
 | `PULSE_TEMPLATE_EXPR_SPLICE` | yes | yes |
 | `PULSE_TEMPLATE_INVALID` | yes | yes |
-| `PULSE_TEMPLATE_NOT_FOUND` | yes |  |
+| `PULSE_TEMPLATE_NOT_FOUND` | yes | yes |
 | `PULSE_TEMPLATE_RENDER_INVALID` | yes |  |
 | `PULSE_TEMPLATE_TARGET_MISMATCH` | yes |  |
 | `PULSE_TEMPLATE_TARGET_UNKNOWN` | yes |  |
 | `PULSE_TEMPLATE_UNRESOLVED` | yes |  |
 | `PULSE_TEMPLATE_VAR_ENUM` | yes |  |
-| `PULSE_TEMPLATE_VAR_MISSING` | yes |  |
+| `PULSE_TEMPLATE_VAR_MISSING` | yes | yes |
 | `PULSE_TEMPLATE_VAR_TYPE` | yes |  |
 | `PULSE_TEMPLATE_VAR_UNKNOWN` | yes |  |
 | `PULSE_TEST_BALANCED_DESIGN_REQUIRED` | yes | yes |
@@ -4186,4 +4223,4 @@ Legend: `yes` documented; **gap** required and missing; blank optional and missi
 | `PULSE_MCP_NO_COHORT_SCAN` | yes | yes | yes |
 | `PULSE_POPULATIONS_DIR` | yes | yes |  |
 | `PULSE_RANGE_TABLES_DIR` | yes | yes |  |
-| `PULSE_TEMPLATES_DIR` | yes | yes |  |
+| `PULSE_TEMPLATES_DIR` | yes | yes | yes |

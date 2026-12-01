@@ -913,13 +913,15 @@ for writers that used it.
 ## Compression
 
 A `.sav` data section arrives in one of three encodings, and the file
-header says which. All three import.
+header says which. All three import, and all three are written back by
+[`pulse export spss`](export-spss.md) (`--compression none|bytecode|zsav`;
+a `.zsav` output path selects ZSAV on its own).
 
 | Encoding | Header flag | Header magic | Status |
 |---|---|---|---|
-| Uncompressed | 0 | `$FL2` | Read |
-| Bytecode | 1 | `$FL2` | Read — **this is what SPSS writes by default** |
-| ZSAV (zlib blocks) | 2 | `$FL3` | Read — **this is what a `.zsav` carries** |
+| Uncompressed | 0 | `$FL2` | Read and written |
+| Bytecode | 1 | `$FL2` | Read and written — **this is what SPSS writes by default**, and Pulse's export default |
+| ZSAV (zlib blocks) | 2 | `$FL3` | Read and written — **this is what a `.zsav` carries** |
 
 Nothing needs to be passed to select one. The flag is read from the
 header and the right decoder runs:
@@ -1024,8 +1026,10 @@ the bytecode codes above (`PULSE_SPSS_COMPRESSION_INVALID`,
 `PULSE_SPSS_DATA_TRUNCATED`), not a ZSAV code — the zlib layer was
 intact, so pointing at it would send you to the wrong place.
 
-> **ZSAV is read-only.** [`pulse export spss`](export-spss.md) writes
-> uncompressed or bytecode `.sav`, never ZSAV.
+> **ZSAV round-trips.** [`pulse export spss -o out.zsav`](export-spss.md)
+> (or `--compression zsav`) writes a ZSAV, and `pulse convert in.zsav
+> out.zsav` keeps one; a `.sav` output path writes bytecode unless
+> `--compression` says otherwise.
 
 ## Fatal errors
 

@@ -4,7 +4,7 @@ description: Time zones end to end — which zone a request uses, how a datetime
 type: guide
 kind: design
 applies_to: process, compose, predict, inspect
-covers: [time_zone, tz, tz_field, time_zone_field, datetime, week_start, hour, source_tz, source_tz_field, dst_policy]
+covers: [time_zone, tz, tz_field, time_zone_field, datetime, week_start, hour, source_tz, source_tz_field, dst_policy, date_instants, period_start_at]
 ```
 
 # Time zones
@@ -19,17 +19,7 @@ UTC, `Etc/UTC` and absent give identical output.
 
 ## Per-row zones
 
-When each record has its own zone, name a `categorical_*` field of IANA names: slot `tz_field` on `groups` / `filterers` / `attributes` / `features` (and crosstab axes), or request-wide `time_zone_field` on `Request` / `FacetRequest`. `tz` + `tz_field` on one slot is `PROCESSING_CONFIG`; so is a zone field that is not `categorical_*`, one on a non-capable operator, or an explicit `tz_field` on a `date` field. Predict checks every dictionary entry (`PULSE_TIMEZONE_UNKNOWN`, `details.dictionary_index`), as the run does. Echo: `tz: null`, `source: "field"`.
-
-A cohort can store its own default zone field in its schema (`zone_field`, the `.pulse` ZONE section): it must be a `categorical_*` field whose every dictionary entry is a valid zone, the same rule as `time_zone_field`, checked on write and read (`ENCODING_INVALID` for a missing or non-categorical field, `PULSE_TIMEZONE_UNKNOWN` for a bad entry). Such a cohort is format `0x02` (older builds refuse it). `pulse cohort inspect` / `pulse_inspect` show it as `zone_field`.
-
-It is inherited like `time_zone_field`, below any request zone (echo `source: "cohort"`, `tz_field`, `tz: null`): skipped on a `date` field, refused on a derived field (override: request `time_zone`, e.g. `UTC`). A join takes the LEFT cohort's default, never the right's. A chain stage 1+ takes NO per-row zone, permanently: no datetime survives a stage, so its `time_zone_field` / `tz_field` is `SERVICE_VALIDATION`.
-
-A NULL zone cell (or an out-of-dictionary code) gives the row NO local value, never a UTC fallback: groupers count it in `n_null` (no bucket).
-`ATTR_DATE_PART` / `FEAT_DATE_FEATURES` output null for it.
-`FILTER_DATE_RANGES` drops it and counts it in `n_null_input`.
-`OVERLAY_YOY` follows its host's keys.
-Expressions (`to_day`, `weekday`) stay request-zone only (`time_zone`), never per-row: filter per row through a derived date feature plus a filter.
+When each record has its own zone, name a `categorical_*` field of IANA names: slot `tz_field`, request `time_zone_field`, or the cohort's stored `zone_field`. Refusals, inheritance and null zone cells: [`time-zones-per-row`](time-zones-per-row.md).
 
 ## Stored instants
 
@@ -40,6 +30,7 @@ A `datetime` stores whole seconds since the epoch, naive UTC. Synthetic ones: [`
 A `datetime` is read on its LOCAL calendar day in every mode (process, stream, compose, parallel, shards, crosstab, join, chain, facet); a Berlin request's days are Berlin calendar days, DST changes included. Say so: "days are Berlin calendar days".
 
 - `GROUP_DATE` keys are local labels. `component: hour` keys `YYYY-MM-DDTHH` (`hour_of_day`: `HH`) local wall clock (datetime only; the skipped DST hour has no bucket, the repeated hour is one bucket). `week_start` (week only) defaults to `monday` (ISO `YYYY-Www`); any other day keys by the week's first local date.
+- Bucket instants: `return: {"date_instants": true}` adds `period_start_at` to each `GROUP_DATE` bucket in the grouper components (and crosstab axis key components): RFC 3339 with the slot zone's offset, the period's first instant — local midnight (`2026-10-01T00:00:00+02:00`), an `hour` bucket's start, the EARLIER instant of a repeated fall-back hour. Absent where no single instant exists: per-row zones, a `date` column, `fiscal_offset`, `day_of_week`, `hour_of_day`. Keys and order never change ([`response-shaping`](response-shaping.md)).
 - Range literals are LOCAL calendar days in the slot's zone.
 - `RangeTables` carry no zone: the slot's zone applies.
 - Filter-to-file zones `FILTER_DATE_RANGES` like `Process`; the zone keys the output name.
@@ -53,8 +44,7 @@ A naive literal (no `Z`, no offset) imports as UTC unless the import names a sou
 
 ## Export in a zone
 
-`export --tz Zone` renders each `datetime` with its local offset (`2024-03-10T08:00:00+05:30`); the stored instant is unchanged. Default: UTC `Z`. `convert` has no `--tz`.
-SPSS export refuses a non-UTC `--tz` (`PULSE_SPSS_EXPORT_UNSUPPORTED`).
+`export` / `convert --tz Zone` render each `datetime` in the zone; the stored instant is unchanged. Default: UTC `Z`. Per-format forms (offset literals, the SPSS local wall clock), convert, re-import: [`time-zones-export`](time-zones-export.md).
 
 ## Gotchas
 
@@ -62,4 +52,4 @@ SPSS export refuses a non-UTC `--tz` (`PULSE_SPSS_EXPORT_UNSUPPORTED`).
 
 ## See
 
-[`import-source-zones`](import-source-zones.md), [`grouper-design`](grouper-design.md), [`calendar-formulas`](calendar-formulas.md), [`type-datetime`](type-datetime.md), [`type-date`](type-date.md), [`request-envelope`](request-envelope.md), [`session-format-flags`](session-format-flags.md), [`overlay-system`](overlay-system.md).
+[`import-source-zones`](import-source-zones.md), [`time-zones-per-row`](time-zones-per-row.md), [`time-zones-export`](time-zones-export.md), [`grouper-design`](grouper-design.md), [`calendar-formulas`](calendar-formulas.md), [`type-datetime`](type-datetime.md), [`type-date`](type-date.md), [`request-envelope`](request-envelope.md), [`session-format-flags`](session-format-flags.md), [`overlay-system`](overlay-system.md).

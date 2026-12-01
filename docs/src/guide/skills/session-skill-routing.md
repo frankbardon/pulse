@@ -50,6 +50,7 @@ Map the operator family prefix through this table for the design skill. The oper
 | `ComposedRequest` | [`compose-requests`](compose-requests.md) |
 | `ChainRequest` | [`process-chain`](process-chain.md) |
 | `FacetRequest` / `FacetSchemaRequest` | [`facet-design`](facet-design.md) |
+| `FacetRequest.Overlays` (population comparisons) | [`facet-overlays`](facet-overlays.md) |
 | streaming, watch, request hashing | [`streaming-and-watching`](streaming-and-watching.md) |
 | extension operator (anything in `manifest.extensions`) | `docs/src/internals/extension-points.md` |
 | predict failed — fix loop | `docs/src/internals/debugging-predict.md` |

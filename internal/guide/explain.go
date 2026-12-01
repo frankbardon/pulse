@@ -9,6 +9,7 @@ import (
 	"github.com/frankbardon/pulse/errors"
 	"github.com/frankbardon/pulse/internal/banner"
 	descx "github.com/frankbardon/pulse/internal/descriptor"
+	encx "github.com/frankbardon/pulse/internal/encoding"
 	"github.com/frankbardon/pulse/internal/postfit"
 	"github.com/frankbardon/pulse/internal/vectors"
 	"github.com/frankbardon/pulse/types"
@@ -585,9 +586,26 @@ func (e *explainer) requestSteps(prefix string, r *types.Request, inferred map[s
 			pairs = append(pairs, tick(on.LeftField)+" matches "+tick(on.RightField))
 		}
 		e.counts[roleJoin]++
-		text := "Join " + strconv.Itoa(i+1) + " adds the fields of " + tick(j.Right)
+		text := "Join " + strconv.Itoa(i+1)
+		where := ""
 		if len(pairs) > 0 {
-			text += " to each row where " + andList(pairs)
+			where = " where " + andList(pairs)
+		}
+		switch encx.JoinKindOf(j) {
+		case types.JoinKindAnti:
+			text += " keeps only the rows with no row of " + tick(j.Right) + where
+		case types.JoinKindLeft:
+			text += " adds the fields of " + tick(j.Right) + " to each row" + where +
+				", keeping every row (an unmatched row's added fields are null)"
+		case types.JoinKindOuter:
+			text += " adds the fields of " + tick(j.Right) + " to each row" + where +
+				", keeping every row, then adds each row of " + tick(j.Right) +
+				" no row matched (an unmatched row's missing fields are null)"
+		default:
+			text += " adds the fields of " + tick(j.Right)
+			if where != "" {
+				text += " to each row" + where
+			}
 		}
 		e.plainStep(prefix+"joins["+strconv.Itoa(i)+"]", fields, text+".")
 	}

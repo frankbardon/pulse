@@ -11,8 +11,8 @@ import (
 	"github.com/frankbardon/pulse/errors"
 )
 
-// The three pieces of template syntax the body carries. They are the whole
-// grammar — there is no expression language here, and deliberately so: a
+// The pieces of template syntax the body carries (the fourth, the `$each`
+// block, is in each.go). They are the whole grammar — there is no expression language here, and deliberately so: a
 // template body is a request with holes in it, not a program.
 const (
 	// markerKey is the lone key that turns an object into a slot marker.
@@ -50,7 +50,7 @@ const rootGuardMessage = "template body carries a `" + guardKey +
 // shaped like the target request, but it has not yet been decoded into the
 // target type. Strict decode is a separate step.
 //
-// The walk applies exactly three transformations:
+// The walk applies exactly four transformations:
 //
 //  1. Slot markers. `{"$var": "bucket"}` is replaced, whole, by the
 //     resolved value of `bucket` — TYPE-PRESERVING, so
@@ -74,6 +74,10 @@ const rootGuardMessage = "template body carries a `" + guardKey +
 //     hole is left behind, which would decode to a nil operator slot) or
 //     its key is removed from its parent object. `$when` on the root body
 //     is an error.
+//
+//  4. `$each` blocks (each.go). `{"$each": "segs", "as": "s", "body": …}`
+//     as an array element expands to one rendered `body` per item of the
+//     list variable `segs`, `s` bound to the item inside it.
 //
 // Guards evaluate BEFORE the walk descends, so an unresolved marker inside
 // a dropped block never raises. That ordering is the whole point of the
@@ -112,7 +116,7 @@ func RenderJSON(t *Template, supplied map[string]any) (json.RawMessage, error) {
 	}
 
 	r := &renderer{t: t, res: res}
-	rendered, keep, err := r.value(body, bodyPath, nil)
+	rendered, keep, err := r.value(body, bodyPath, nil, nil)
 	if err != nil {
 		return nil, err
 	}
@@ -141,28 +145,33 @@ func marshalRendered(t *Template, tree any) (json.RawMessage, error) {
 	return json.RawMessage(bytes.TrimRight(buf.Bytes(), "\n")), nil
 }
 
-// renderer carries the walk's immutable inputs. It holds no cursor: the
-// walk is a pure recursion and the path is threaded as an argument, so a
-// renderer is safe to reuse and impossible to leave in a half-walked
-// state.
+// renderer carries the walk's inputs. Its one piece of state is the
+// running `$each` element count the MaxEachElements cap reads; the path
+// and the scopes are threaded as arguments, so a renderer serves exactly
+// one RenderJSON call.
 type renderer struct {
 	t   *Template
 	res *Resolution
+	// eachElements counts the elements every `$each` block has expanded
+	// to so far in this render.
+	eachElements int
 }
 
 // value renders one node. The bool reports whether the node survives; a
 // false means a `$when` guard dropped it and the parent must omit it
 // entirely rather than substitute a null. axes is the for_each axis scope
 // in force at the node (see for_each.go): a placeholder naming one of
-// them passes through for the item's own expansion.
-func (r *renderer) value(v any, path string, axes axisScope) (any, bool, error) {
+// them passes through for the item's own expansion. binds is the `$each`
+// binding scope (see each.go): a placeholder naming one splices the
+// current item.
+func (r *renderer) value(v any, path string, axes axisScope, binds bindings) (any, bool, error) {
 	switch node := v.(type) {
 	case map[string]any:
-		return r.object(node, path, axes, nil)
+		return r.object(node, path, axes, nil, binds)
 	case []any:
-		return r.array(node, path, axes)
+		return r.array(node, path, axes, binds)
 	case string:
-		s, err := r.interpolate(node, path, axes)
+		s, err := r.interpolate(node, path, axes, binds)
 		if err != nil {
 			return nil, false, err
 		}
@@ -183,8 +192,16 @@ func (r *renderer) value(v any, path string, axes axisScope) (any, bool, error) 
 // swept is non-nil only when obj is the `sweep` value of a parent that
 // declared sweep axes: it is the scope the sweep's request, overlays and
 // label walk in (see for_each.go).
-func (r *renderer) object(obj map[string]any, path string, axes, swept axisScope) (any, bool, error) {
+func (r *renderer) object(obj map[string]any, path string, axes, swept axisScope, binds bindings) (any, bool, error) {
+	if isEach(obj) {
+		// Unreachable after declaration validation; the shared rule.
+		return nil, false, eachOutsideArray(r.t, path)
+	}
 	if name, ok := markerName(obj); ok {
+		if item, bound := binds[name]; bound {
+			// A `$each` binding: the current item, spliced as data.
+			return item, true, nil
+		}
 		if axes.has(name) {
 			// An enclosing for_each item's axis marker: left whole for
 			// that item's expansion to splice.
@@ -197,17 +214,8 @@ func (r *renderer) object(obj map[string]any, path string, axes, swept axisScope
 		return val, true, nil
 	}
 
-	if raw, guarded := obj[guardKey]; guarded {
-		name, ok := guardVarName(raw)
-		if !ok {
-			return nil, false, invalidGuardValue(r.t, path, raw)
-		}
-		if !r.res.Declared(name) {
-			return nil, false, r.undeclared(name, path, subjectGuard)
-		}
-		if !r.res.IsResolved(name) {
-			return nil, false, nil // dropped — do not descend
-		}
+	if keep, err := r.guard(obj, path, binds); err != nil || !keep {
+		return nil, false, err // dropped — do not descend
 	}
 
 	// A for_each item scopes its axes over its other keys; the for_each
@@ -222,6 +230,11 @@ func (r *renderer) object(obj map[string]any, path string, axes, swept axisScope
 	sweepDeclared, err := sweepAxes(r.t, obj, path)
 	if err != nil {
 		return nil, false, err
+	}
+	for _, a := range append(declared, sweepDeclared...) {
+		if err := checkScope(r.t, a, r.res.Declared, axes, binds); err != nil {
+			return nil, false, err
+		}
 	}
 
 	// Keys are walked in sorted order so the first fault reported for a
@@ -244,9 +257,9 @@ func (r *renderer) object(obj map[string]any, path string, axes, swept axisScope
 			keep  bool
 		)
 		if sub, ok := obj[key].(map[string]any); ok && key == sweepKey && len(sweepDeclared) > 0 {
-			child, keep, err = r.object(sub, childPath(path, key), scope, scope.with(sweepDeclared))
+			child, keep, err = r.object(sub, childPath(path, key), scope, scope.with(sweepDeclared), binds)
 		} else {
-			child, keep, err = r.value(obj[key], childPath(path, key), scope)
+			child, keep, err = r.value(obj[key], childPath(path, key), scope, binds)
 		}
 		if err != nil {
 			return nil, false, err
@@ -263,10 +276,20 @@ func (r *renderer) object(obj map[string]any, path string, axes, swept axisScope
 // compaction is the point: leaving a null behind would decode to a nil
 // operator slot, which is exactly the silent-omission failure this whole
 // surface exists to prevent.
-func (r *renderer) array(elems []any, path string, axes axisScope) (any, bool, error) {
+//
+// A `$each` element expands in place to zero or more elements (each.go).
+func (r *renderer) array(elems []any, path string, axes axisScope, binds bindings) (any, bool, error) {
 	out := make([]any, 0, len(elems))
 	for i, e := range elems {
-		child, keep, err := r.value(e, indexPath(path, i), axes)
+		if obj, ok := e.(map[string]any); ok && isEach(obj) {
+			expanded, err := r.each(obj, indexPath(path, i), axes, binds)
+			if err != nil {
+				return nil, false, err
+			}
+			out = append(out, expanded...)
+			continue
+		}
+		child, keep, err := r.value(e, indexPath(path, i), axes, binds)
 		if err != nil {
 			return nil, false, err
 		}
@@ -276,6 +299,69 @@ func (r *renderer) array(elems []any, path string, axes axisScope) (any, bool, e
 		out = append(out, child)
 	}
 	return out, true, nil
+}
+
+// guard evaluates obj's `$when` guard, if any: whether obj survives. A
+// guard naming a `$each` binding always passes — the item is present.
+func (r *renderer) guard(obj map[string]any, path string, binds bindings) (bool, error) {
+	raw, guarded := obj[guardKey]
+	if !guarded {
+		return true, nil
+	}
+	name, ok := guardVarName(raw)
+	if !ok {
+		return false, invalidGuardValue(r.t, path, raw)
+	}
+	if binds.has(name) {
+		return true, nil
+	}
+	if !r.res.Declared(name) {
+		return false, r.undeclared(name, path, subjectGuard)
+	}
+	return r.res.IsResolved(name), nil
+}
+
+// each expands the `$each` block obj at path into its elements: one
+// rendered body per item of the list variable, in list order, each with
+// the binding in scope. A body a nested `$when` drops contributes no
+// element. The rules are each.go's, shared with the declaration scan.
+func (r *renderer) each(obj map[string]any, path string, axes axisScope, binds bindings) ([]any, error) {
+	blk, err := parseEach(r.t, obj, path)
+	if err != nil {
+		return nil, err
+	}
+	if err := checkScope(r.t, itemAxis{name: blk.as, owner: eachKey, path: blk.asPath},
+		r.res.Declared, axes, binds); err != nil {
+		return nil, err
+	}
+	if keep, err := r.guard(obj, path, binds); err != nil || !keep {
+		return nil, err
+	}
+	val, ok := r.res.Get(blk.list)
+	if !ok {
+		return nil, r.unresolved(blk.list, path, subjectEach)
+	}
+	items, ok := val.([]any)
+	if !ok {
+		// Unreachable: Resolve has checked the value is a list.
+		return nil, invalidAt(r.t, path, blk.list, "template body at "+path+": "+string(subjectEach)+
+			" names variable "+strconv.Quote(blk.list)+", which resolved to "+observedKind(val))
+	}
+	if r.eachElements+len(items) > MaxEachElements {
+		return nil, eachLimit(r.t, blk.list, path, r.eachElements+len(items))
+	}
+	r.eachElements += len(items)
+	out := make([]any, 0, len(items))
+	for _, item := range items {
+		child, keep, err := r.value(blk.body, blk.bodyPath, axes, binds.with(blk.as, item))
+		if err != nil {
+			return nil, err
+		}
+		if keep {
+			out = append(out, child)
+		}
+	}
+	return out, nil
 }
 
 // substitute resolves a slot marker to its value, spliced whole so the
@@ -295,7 +381,7 @@ func (r *renderer) substitute(name, path string) (any, error) {
 // with no token is returned untouched, so the common case allocates
 // nothing. A token naming an axis in scope is written back as `{{name}}`
 // for the enclosing for_each item's expansion.
-func (r *renderer) interpolate(s, path string, axes axisScope) (string, error) {
+func (r *renderer) interpolate(s, path string, axes axisScope, binds bindings) (string, error) {
 	if !strings.Contains(s, interpOpen) {
 		return s, nil
 	}
@@ -306,6 +392,14 @@ func (r *renderer) interpolate(s, path string, axes axisScope) (string, error) {
 		func(name string) error {
 			if axes.has(name) {
 				b.WriteString(interpOpen + name + interpClose)
+				return nil
+			}
+			if item, bound := binds[name]; bound {
+				text, err := r.textOf(name, path, item)
+				if err != nil {
+					return err
+				}
+				b.WriteString(text)
 				return nil
 			}
 			text, err := r.scalarText(name, path)
@@ -333,6 +427,12 @@ func (r *renderer) scalarText(name, path string) (string, error) {
 	if !ok {
 		return "", r.unresolved(name, path, subjectInterp)
 	}
+	return r.textOf(name, path, val)
+}
+
+// textOf renders a resolved value — a variable's, or a `$each` item — as
+// interpolation text.
+func (r *renderer) textOf(name, path string, val any) (string, error) {
 	switch v := val.(type) {
 	case string:
 		return v, nil
@@ -464,6 +564,7 @@ const (
 	subjectMarker subject = "slot marker `{\"" + markerKey + "\": …}`"
 	subjectGuard  subject = "`" + guardKey + "` guard"
 	subjectInterp subject = "interpolation token `" + interpOpen + interpClose + "`"
+	subjectEach   subject = "`" + eachKey + "` block"
 )
 
 // undeclared builds the reference-to-an-undeclared-variable fault. It is a

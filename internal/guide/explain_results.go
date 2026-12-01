@@ -310,7 +310,9 @@ func facetOverlayHosts(res *types.FacetResult, req *types.FacetRequest) map[int]
 }
 
 // facetFieldFinding reads one facet field's summary: descriptive, or
-// not_computable when a numeric field holds no value.
+// not_computable when a numeric field holds no value. A set field reads
+// its members and empty selections; a datetime numeric field spells its
+// range by its ISO bounds.
 func (e *explainer) facetFieldFinding(rr *responseReader, slot, name, qualifier string, f *types.FacetField) {
 	fd := descriptor.ExplainFinding{Slot: slot, Subject: name + qualifier, Verdict: descriptor.VerdictDescriptive, Numbers: map[string]*float64{}}
 	setNum(fd.Numbers, "null_count", float64(f.NullCount))
@@ -334,6 +336,22 @@ func (e *explainer) facetFieldFinding(rr *responseReader, slot, name, qualifier 
 			setNum(fd.Numbers, "truncated_at", float64(d.TruncatedAt))
 			text += " The result lists the " + strconv.Itoa(len(d.Values)) + " most common values and leaves out " + strconv.Itoa(d.TruncatedAt) + "."
 		}
+	case f.Set != nil:
+		d := f.Set
+		setNum(fd.Numbers, "distinct_count", float64(d.DistinctCount))
+		setNum(fd.Numbers, "empty_count", float64(d.EmptyCount))
+		text += " has " + count64(d.DistinctCount, "distinct member", "distinct members")
+		if len(d.Members) > 0 {
+			top := d.Members[0]
+			setNum(fd.Numbers, "top_count", float64(top.Count))
+			text += "; the most often selected is " + tick(top.Value) + ", by " + count64(top.Count, "record", "records")
+		}
+		text += "; " + count64(d.EmptyCount, "record selects", "records select") + " none, and " +
+			count64(f.NullCount, "record has", "records have") + " no value."
+		if d.TruncatedAt > 0 {
+			setNum(fd.Numbers, "truncated_at", float64(d.TruncatedAt))
+			text += " The result lists the " + strconv.Itoa(len(d.Members)) + " most often selected members and leaves out " + strconv.Itoa(d.TruncatedAt) + "."
+		}
 	case f.Numeric != nil:
 		m := f.Numeric
 		setNum(fd.Numbers, "count", float64(m.Count))
@@ -349,7 +367,11 @@ func (e *explainer) facetFieldFinding(rr *responseReader, slot, name, qualifier 
 		for k, v := range m.Percentiles {
 			setNum(fd.Numbers, "percentiles."+k, v)
 		}
-		text += " has " + count64(m.Count, "value", "values") + " from " + fmtNum(m.Min) + " to " + fmtNum(m.Max) +
+		lo, hi := fmtNum(m.Min), fmtNum(m.Max)
+		if m.MinISO != "" && m.MaxISO != "" {
+			lo, hi = m.MinISO, m.MaxISO
+		}
+		text += " has " + count64(m.Count, "value", "values") + " from " + lo + " to " + hi +
 			", with mean " + fmtNum(m.Mean) + " and standard deviation " + fmtNum(m.StdDev) +
 			", and " + count64(f.NullCount, "record has", "records have") + " no value."
 	default:

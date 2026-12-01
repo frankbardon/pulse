@@ -338,6 +338,11 @@ TODO numbers are roadmap items, not GitHub issues.
   a byte size or `N%` of the memory ceiling (RAM lowered to the cgroup
   v2 `memory.max`). A refusal is `CLI_INPUT`. The host still applies
   the result with `debug.SetMemoryLimit`.
+- **`extend.KeyRanker`** (TODO-816) lets an extension grouper declare
+  its key order, as the built-in numeric groupers do: implement
+  `KeyRank(key string) (float64, bool)` and its buckets emit by rank on
+  every arm instead of as strings (`"2"` before `"10"`). The rank must
+  depend only on the key and the grouper's configuration.
 
 ### Wire and manifest
 
@@ -353,6 +358,121 @@ TODO numbers are roadmap items, not GitHub issues.
   pending `PULSE_WEIGHT_UNSUPPORTED` carries `no_weighted_form`;
   `PULSE_FORMULA_COMPILE_ERROR` carries `parse` or `compile`. Codes and
   messages are unchanged.
+- **`OVERLAY_CHISQ_VS_REF` sample mode reads an absent level as zero**
+  (TODO-818). Under `params.reference_kind: "sample"` a row or column
+  level one Compose slot lacks no longer refuses
+  `PULSE_OVERLAY_KEY_SET_DIVERGENT`: it counts as zero on that side,
+  and the layer's new `summary.zero_read_levels` lists those levels
+  (absent when the slots hold the same levels). Slots sharing no row or
+  no column level, the `fixed` mode and every other Compose kind still
+  refuse.
+- **`pulse_facet_schema` summarises set and datetime fields** (TODO-817).
+  A `set_*` field is `kind: "set"`: `set.members` counts the records
+  holding each member (once per member a record holds), `empty_count`
+  counts empty selections apart from nulls, and `discrete_top_k` cuts
+  the member list. A `datetime` field is `kind: "numeric"` over epoch
+  seconds, with `min_iso` / `max_iso` in the request's time zone. Both
+  were refused; `vec_*` still is. The population overlays refuse a set
+  field. `FacetField.kind` may gain values, so give it a default arm.
+- **`pulse export spss --tz` writes the local wall clock** (TODO-751).
+  A non-UTC zone was refused `PULSE_SPSS_EXPORT_UNSUPPORTED`; a `.sav`
+  DATETIME has no offset slot, so the export now writes each
+  `datetime`'s naive local reading (`date` never moves) and the
+  manifest labels spss `export.formats[].time_zone` `local_wall_clock`,
+  a new value beside `local_offset`. Re-import with
+  `pulse import spss --source-tz <zone>`. A value in a fall-back hour,
+  which the clock shows twice, warns the new
+  `PULSE_SPSS_WALL_CLOCK_AMBIGUOUS` (field and count) and re-imports
+  only under `--dst-policy earlier|later`. No zone, or UTC, is
+  byte-identical.
+- **`pulse convert --tz`** (TODO-750) renders the converted
+  `datetime` cells on a zone's clock with its offset, as `export --tz`
+  does (`ConvertJob.TimeZone`, also on `convert predict`). A naive cell
+  is read as UTC unless `--source-tz` names its zone, an unparseable
+  cell passes through unchanged, and a `--keep-pulse` cohort stays UTC.
+  A `.sav` target writes the local wall clock. No zone, or UTC, is
+  byte-identical.
+- **`return.date_instants` places `GROUP_DATE` buckets on a timeline**
+  (TODO-752). `GROUP_DATE` keys stay calendar labels; with
+  `"return": {"date_instants": true}` each bucket in the grouper
+  components (and a crosstab's axis key components) also carries
+  `period_start_at`, the RFC 3339 instant with the zone's offset at
+  which its period starts (local midnight, or the hour's start; the
+  earlier instant of a fall-back hour). It is absent for per-row zones,
+  `date` columns, fiscal keys, `day_of_week` and `hour_of_day`. Keys,
+  order and the `return` digest are unchanged; predict echoes the
+  switch, a Compose-level `return` refuses it, and without it the
+  response is byte-identical.
+- **`$each` repeats an array element in a request template**
+  (TODO-754). `{"$each": "segs", "as": "s", "body": ...}` standing
+  as an array element renders to one copy of `body` per item of the
+  list variable `segs`, with `s` bound to the item (`{"$var": "s"}`,
+  `{{s}}`); an empty list gives none. It works in any array slot and
+  the engine never sees it. A misplaced or malformed block is refused
+  `PULSE_TEMPLATE_INVALID` at load, a binding named like a variable or
+  axis `PULSE_TEMPLATE_AXIS_COLLISION`, and a render past 10,000
+  expanded elements the new `PULSE_TEMPLATE_EACH_LIMIT`. Templates
+  without `$each` render byte-identically.
+- **Request templates from the CLI and over MCP** (TODO-753).
+  `pulse templates list`, `pulse templates get NAME` and
+  `pulse templates render NAME --vars JSON|@FILE` list, print and
+  render the templates in `PULSE_TEMPLATES_DIR`; render prints the
+  request JSON and never runs it. Two MCP tools do the same for an
+  agent: `pulse_templates` lists the templates, or with `name` returns
+  one template's variable declarations, and `pulse_template_render`
+  returns `{name, target, rendered}`. The MCP output names no host
+  path: a file is `<name>.json` and shadowed copies are a
+  `shadow_count`. Both tools need `capability:templates`, so a
+  deployment whose feature profile already lists it (as the
+  `read-only-analyst` example does) gains them on upgrade. An error
+  fixup whose request example names a hidden operator is now stripped
+  like one whose text does.
+- **`DescribeTemplate` binds a template's field variables to a
+  cohort** (TODO-755). `Pulse.DescribeTemplate(ctx, name, cohort)`
+  returns a template's variable declarations and, for each `field`
+  variable (or `list` of `field` items), the cohort fields it may name,
+  narrowed by an optional new `class` on the declaration (`numeric`,
+  `categorical`, `datetime` or `set`); a categorical or set field lists
+  its dictionary values, capped at 100 with a `truncated` flag. It
+  reads the cohort header only, never a record, and drops what the
+  feature profile hides from the template's prose and enum values.
+  `pulse templates get NAME --cohort PATH` and `pulse_templates` with
+  `name` + `cohort` serve it. Render still never opens a cohort, and
+  predict stays the authority.
+- **`pulse export spss` writes ZSAV** (TODO-680). A `.zsav` output
+  path now writes a ZSAV (magic `$FL3`: the bytecode stream in level-6
+  zlib blocks behind a block index), where it used to write a bytecode
+  `$FL2` file under that name. The new `--compression none|bytecode|zsav`
+  (on `export spss`, `export predict`, `convert` and `convert predict`;
+  `io.SPSSWriterOptions.Compression`) chooses explicitly and wins over
+  the extension and over `--uncompressed`, which stays as the alias for
+  `none`. Any other value is `PULSE_SPSS_COMPRESSION_INVALID`. All three
+  encodings carry the same case data, a `--tz` export writes the same
+  local wall clock under each, and a `.sav` path without the flag is
+  byte-identical.
+- **Left and anti joins** (TODO-679). `JoinSpec.Kind` now takes
+  `"left"` and `"anti"` beside `"inner"`, with SQL semantics. A left
+  join keeps every left row; one with no match (a null key never
+  matches) reads every right field as null on every type, never 0 or an
+  empty set, and predict treats the right fields as nullable. An anti
+  join keeps only the left rows with no match, over the left fields
+  alone, so `as` and the collision rule do not apply. Both run through
+  plain requests, crosstabs, chain stage 0 and Compose slots, on a
+  single file or a shard archive. `PULSE_JOIN_KIND_NOT_IMPLEMENTED`'s
+  message now lists the implemented kinds (outer joins: next bullet).
+  New constants `types.JoinKindInner`,
+  `JoinKindLeft`, `JoinKindAnti` and `JoinKindOuter`.
+- **Outer joins** (TODO-679). `JoinSpec.Kind` `"outer"` now runs, with
+  SQL semantics: every left row as a left join keeps it, then every
+  right row no left row matched (a null key never matches, on either
+  side), once, with every left field null. Every field of the joined
+  schema is nullable, so predict's null advisories cover the left
+  fields too. An outer join runs the buffered path, and predict names
+  the reason in `streamable_reasons`; its memory estimate counts the
+  unmatched right rows. It works in plain requests, crosstabs, chain
+  stage 0 and Compose slots, on a single file or a shard archive. The
+  manifest join `kinds` lists all four kinds;
+  `PULSE_JOIN_KIND_NOT_IMPLEMENTED` now refuses only unknown kinds.
 - **`PULSE_WEIGHT_UNSUPPORTED` `details.reason` is always a token.**
   A permanent refusal's `reason` was its prose sentence; every arm now
   carries a token naming its cause: `unweighted_inputs`,
@@ -477,6 +597,27 @@ TODO numbers are roadmap items, not GitHub issues.
 - **Example search** widens plain words through a synonym tier
   (TODO-803).
 
+### Release assets
+
+- **SBOMs and build-provenance attestations** (TODO-681). Each release
+  archive now has an SPDX JSON SBOM beside it
+  (`pulse_<version>_<os>_<arch>.tar.gz.spdx.json`, `.zip.spdx.json` on
+  Windows) listing the Go modules in the binary. The release workflow
+  signs a GitHub build-provenance attestation over every archive and
+  `checksums.txt`, and an SBOM attestation per archive; check a
+  download with `gh attestation verify <file> --repo frankbardon/pulse`.
+  A failed attestation blocks the release. `checksums.txt` still
+  covers the archives only.
+- **A container image on GHCR** (TODO-683).
+  `ghcr.io/frankbardon/pulse:<version>` (linux/amd64, linux/arm64) holds
+  the release's linux binary on a distroless base, runs as a non-root
+  user with `PULSE_DATA_DIR=/data` as a volume, and takes a `pulse`
+  command as its arguments (`docker run -i --rm -v pulse-data:/data
+  ghcr.io/frankbardon/pulse:<version> mcp` for an MCP host). `:latest`
+  follows the newest release that is not a pre-release. The image is
+  attested; check it with `gh attestation verify
+  oci://ghcr.io/frankbardon/pulse:<version> --repo frankbardon/pulse`.
+
 ## Every migration section
 
 This table lists every section of the
@@ -566,7 +707,7 @@ caller needs no action.
 | [Changes from regression-depth-2 (U69)](https://github.com/frankbardon/pulse/blob/main/docs/roadmap/v1.0.0-api-and-release/03-embedder-migration.md#changes-from-regression-depth-2-u69) | 16 | Refusals lifted for penalized and resampled fits; bootstrap seed moved; `TEST_ANOVA_RM` duplicate cells refused |
 | [Changes from docs-content (U32b)](https://github.com/frankbardon/pulse/blob/main/docs/roadmap/v1.0.0-api-and-release/03-embedder-migration.md#changes-from-docs-content-u32b) | 9 | Native Arrow / Parquet inference; registered CLI codes; messages and fixups name wire keys |
 | [Changes from docs-validation (U32c)](https://github.com/frankbardon/pulse/blob/main/docs/roadmap/v1.0.0-api-and-release/03-embedder-migration.md#changes-from-docs-validation-u32c) | 5 | Facet population code; served example `data_dir` |
-| [Changes from pre-v1 (U33)](https://github.com/frankbardon/pulse/blob/main/docs/roadmap/v1.0.0-api-and-release/03-embedder-migration.md#changes-from-pre-v1-u33) | 54 | Listed one row per bullet in "Changes in the final pre-release cycle" above |
+| [Changes from pre-v1 (U33)](https://github.com/frankbardon/pulse/blob/main/docs/roadmap/v1.0.0-api-and-release/03-embedder-migration.md#changes-from-pre-v1-u33) | 74 | Listed one row per bullet in "Changes in the final pre-release cycle" above |
 | [Third-party dependency](https://github.com/frankbardon/pulse/blob/main/docs/roadmap/v1.0.0-api-and-release/03-embedder-migration.md#third-party-dependency) | — | `afero.Fs` stays in the frozen API |
 
 ## Reporting a problem

@@ -175,13 +175,19 @@ func TestEmittedFile_ValuesReadInReadStatAndForeign(t *testing.T) {
 	for _, mode := range []struct {
 		name string
 		opts WriterOptions
+		ext  string
+		// foreign is false for ZSAV: R's foreign does not implement it
+		// and refuses every `$FL3` on the magic alone (spsstest.go), so
+		// haven (ReadStat) is the independent reader there.
+		foreign bool
 	}{
-		{"bytecode", WriterOptions{}},
-		{"uncompressed", WriterOptions{Uncompressed: true}},
+		{"bytecode", WriterOptions{}, ".sav", true},
+		{"uncompressed", WriterOptions{Uncompressed: true}, ".sav", true},
+		{"zsav", WriterOptions{Compression: CompressionModeZSAV}, ".zsav", false},
 	} {
 		t.Run(mode.name, func(t *testing.T) {
 			plan := planFor(t, s, mode.opts)
-			path := filepath.Join(dir, mode.name+".sav")
+			path := filepath.Join(dir, mode.name+mode.ext)
 			if err := os.WriteFile(path, encodeCases(t, plan, s, cases...), 0o644); err != nil {
 				t.Fatalf("writing %s: %v", path, err)
 			}
@@ -232,14 +238,17 @@ cat(h, "\n", g, "\n", sep="")
 				"2024-03-04|2024-03-05|2024-03-06|" +
 				"1.0000|1.0000|0.0000|" +
 				"0.0000|1.0000|0.0000"
-			for prefix, want := range map[string]string{
+			readers := map[string]string{
 				// Column order is asserted for haven only: it is the
 				// reader that names them, and the names are also proof
 				// the set expanded into two indicator variables rather
 				// than staying one column.
-				"HAVEN OK|":   "HAVEN OK|ID|INCOME|REGION|WHEN|tv|web|" + values,
-				"FOREIGN OK|": "FOREIGN OK|" + values,
-			} {
+				"HAVEN OK|": "HAVEN OK|ID|INCOME|REGION|WHEN|tv|web|" + values,
+			}
+			if mode.foreign {
+				readers["FOREIGN OK|"] = "FOREIGN OK|" + values
+			}
+			for prefix, want := range readers {
 				line := readerLine(text, prefix)
 				if line != want {
 					t.Errorf("%s reported\n  %q\nwant\n  %q", strings.TrimSuffix(prefix, "|"), line, want)

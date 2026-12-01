@@ -1,6 +1,7 @@
 package descriptor
 
 import (
+	"encoding/json"
 	"sort"
 	"strings"
 
@@ -124,7 +125,8 @@ func searchScore(r errors.LookupResult, q string) int {
 }
 
 // stripHiddenFixups drops every fixup naming a hidden token in its hint
-// or a string example (whole-token match, as the manifest prose scrub).
+// or an example — a string as is, a structured one as its JSON (whole-
+// token match, as the manifest prose scrub).
 // r.Fixups is already a defensive copy, so filtering in a fresh slice
 // leaves the errors package's table untouched.
 func stripHiddenFixups(r errors.LookupResult, hidden map[string]struct{}) errors.LookupResult {
@@ -149,7 +151,17 @@ func fixupNamesHidden(f errors.Fixup, hidden map[string]struct{}) bool {
 		return true
 	}
 	for _, e := range f.Examples {
-		if s, ok := e.(string); ok && mentionsHidden(s, hidden) {
+		// A structured example (a request fragment) is scanned as the
+		// JSON a client receives: its operator names are wire strings.
+		s, ok := e.(string)
+		if !ok {
+			b, err := json.Marshal(e)
+			if err != nil {
+				continue
+			}
+			s = string(b)
+		}
+		if mentionsHidden(s, hidden) {
 			return true
 		}
 	}

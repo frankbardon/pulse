@@ -83,6 +83,7 @@ Map the operator family prefix through this table for the design skill. The oper
 <!-- /feature -->
 <!-- feature: capability:facet -->
 | `FacetRequest` / `FacetSchemaRequest` | `facet-design` |
+| `FacetRequest.Overlays` (population comparisons) | `facet-overlays` |
 <!-- /feature -->
 | streaming, watch, request hashing | `streaming-and-watching` |
 | extension operator (anything in `manifest.extensions`) | `docs/src/internals/extension-points.md` |

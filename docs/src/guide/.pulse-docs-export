@@ -62,6 +62,7 @@ skills/decimal-formulas.md
 skills/derived-cohorts.md
 skills/expression-language.md
 skills/facet-design.md
+skills/facet-overlays.md
 skills/feature-engineering.md
 skills/financial-cohorts.md
 skills/formula-totals.md
@@ -72,6 +73,7 @@ skills/import-source-zones.md
 skills/intents.md
 skills/item-fan-out.md
 skills/join-design.md
+skills/join-keys.md
 skills/label-display.md
 skills/lookup-formulas.md
 skills/materialize-casts.md
@@ -328,6 +330,7 @@ skills/request-envelope.md
 skills/request-params.md
 skills/request-templating.md
 skills/response-components.md
+skills/response-shaping-compute.md
 skills/response-shaping.md
 skills/sem-bootstrap.md
 skills/sem-comparison.md
@@ -377,7 +380,10 @@ skills/synth-set-fields.md
 skills/synth-shape-fit.md
 skills/synth-structural-rules.md
 skills/synthetic-data.md
+skills/template-substitution.md
 skills/test-variant-options.md
+skills/time-zones-export.md
+skills/time-zones-per-row.md
 skills/time-zones.md
 skills/tool-cohorts-list.md
 skills/tool-compose.md
@@ -407,6 +413,8 @@ skills/tool-recommend.md
 skills/tool-sample.md
 skills/tool-skills-get.md
 skills/tool-skills-list.md
+skills/tool-template-render.md
+skills/tool-templates.md
 skills/type-categorical-u16.md
 skills/type-categorical-u32.md
 skills/type-categorical-u8.md

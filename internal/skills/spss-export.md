@@ -4,7 +4,7 @@ description: Writing .sav — the dictionary + data-section writer, bytecode com
 type: guide
 kind: design
 applies_to: inspect, predict, process, compose, sample, facet
-covers: [SPSS, sav, export, convert, export predict, CohortWriter]
+covers: [SPSS, sav, zsav, export, convert, export predict, CohortWriter]
 requires: [io_format:spss]
 ---
 
@@ -16,17 +16,16 @@ Part of the SPSS surface; entry skill `spss-cohorts`. Names, nulls and value rul
 
 `BuildDictionary(DictionaryRequest{Schema, Sidecar, Cases, Compression, Options})` (`internal/io/spss`) emits the dictionary section — header, record `2` variable records, records `3`/`4` value labels, the `7/*` subtypes, the `999` terminator — returning a `DictionaryPlan`. `NewDataEncoder(plan, schema)` writes the data section (`WriteCohort(r)` drains a `.pulse` record stream, `WriteCase` takes one record, `Finish()` returns bytes). File = `plan.Bytes` + those.
 
-- **Bytecode compression is the default** (what SPSS's own SAVE writes). `WriterOptions{Uncompressed: true}` (`.Compression()` resolves the header flag) writes flat 8-byte elements; losslessly equivalent, so the knob trades size for a readable hex dump.
-- **ZSAV emission is not implemented** — `PULSE_SPSS_COMPRESSION_UNSUPPORTED`.
+- **Bytecode is the default** (SPSS's SAVE). `--compression none|bytecode|zsav` (`WriterOptions.Compression`; `Uncompressed` = `none`, flat elements for a hex dump) wins; else a `.zsav` path writes **ZSAV** (`$FL3`, the bytecode stream in level-6 zlib blocks). `HeaderCompression(path)` picks; identical cases; bad value ⇒ `PULSE_SPSS_COMPRESSION_INVALID`.
 - `Cases: -1` when the count is unknown up front: `Finish` patches it via `DictionaryPlan.SetCaseCount`, which writes the header int32 **and** record `7/16` together — two disagreeing counts are a file no reader can adjudicate. A `-1` plan emits no `7/16`, carrying the header count alone.
 
 ### The CLI surface, and the one contract mismatch behind it
 
-`pulse export spss -i cohort.pulse -o out.sav`; `pulse convert data.csv out.sav` reaches the same writer. Writer flags: `--ignore-sidecar`, `--uncompressed`, `--charset`, `--sanitize-names` and `--labels` (each an `io.SPSSWriterOptions` field), plus `--strict` (`ExportJob.Strict`). Per-flag detail: `session-bootstrap`, `docs/src/cli/export-spss.md`.
+`pulse export spss -i cohort.pulse -o out.sav`; `pulse convert data.csv out.sav` reaches the same writer. Writer flags: `--ignore-sidecar`, `--compression`, `--uncompressed`, `--charset`, `--sanitize-names` and `--labels` (each an `io.SPSSWriterOptions` field), plus `--strict` (`ExportJob.Strict`). Per-flag detail: `session-bootstrap`, `docs/src/cli/export-spss.md`.
 
 **The writer is a `pio.CohortWriter`, not a row writer.** A `.sav` value derives from a categorical's dictionary **ID**, a `set_*`'s mask **bits** and the **null bitmap** — all three gone once `ExportJob` rendered a row (a categorical resolves to label text and two codes may share one label; a null renders `""`, which a string categorical can legitimately hold). So `ExportJob.Run` hands over the cohort path and **skips its row loop**; `WriteRow` is never called. Hence:
 
-- `--include` / non-UTC `--tz` **refused** with `PULSE_SPSS_EXPORT_UNSUPPORTED`, not silently ignored — project into a narrowed cohort, then export that; a `.sav` DATETIME has no offset slot, so it stays UTC.
+- `--include` **refused** with `PULSE_SPSS_EXPORT_UNSUPPORTED`, not silently ignored — project into a narrowed cohort, then export that. Non-UTC `--tz`: the naive local wall clock<!-- feature: capability:export --> (`time-zones-export`)<!-- /feature -->.
 - `--labels field=table` (or `io.SPSSWriterOptions.ValueLabels`) writes **value labels**: the bound categorical becomes a NUMERIC variable — codes are the dictionary's integers when every entry is one, else the table's entry order (its file's key order: entry i → code i+1, unlisted entries after, sorted), else sorted dictionary order — never first-seen; label = the table's, else the entry text. Synthesised path only: beside a sidecar it is `PULSE_SPSS_EXPORT_UNSUPPORTED` (the sidecar already carries the labels; `--ignore-sidecar` to relabel). `u4`–`u32` fields take labels too (`spss-export-values`). Bad field → `PULSE_LABEL_FIELD_UNKNOWN` / `_NOT_CATEGORICAL`; predict refuses alike.
 - Overlays **warn-and-skip**, like CSV.
 - A `vec_*` vector becomes one numeric variable per element, `<name>_<label>` (`<name>_1..N`), element label as variable label, under the same name policy; NaN / null vector → system-missing. Beside a sidecar it is `PULSE_SPSS_SIDECAR_INVALID` — `--ignore-sidecar`.

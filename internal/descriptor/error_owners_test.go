@@ -286,6 +286,16 @@ func TestErrorLookup_FixupStrip(t *testing.T) {
 	if again, _ := errors.Lookup("PULSE_FIELD_TYPE_UNSUPPORTED"); len(again.Fixups) != 4 {
 		t.Error("strip wrote through to the errors package table")
 	}
+	// A structured example (a request fragment, not a string) is
+	// scanned as its JSON: PULSE_TEMPLATE_EXPR_SPLICE's params fixup
+	// carries a FILTER_EXPRESSION filterer.
+	if full, _ := errors.Lookup("PULSE_TEMPLATE_EXPR_SPLICE"); !strings.Contains(lookupJSON(t, full), "FILTER_EXPRESSION") {
+		t.Fatalf("fixture drifted: %+v", full.Fixups)
+	}
+	got, ok = ErrorLookup(scopedExcept("FILTER_EXPRESSION"), "PULSE_TEMPLATE_EXPR_SPLICE")
+	if !ok || strings.Contains(lookupJSON(t, got), "FILTER_EXPRESSION") {
+		t.Errorf("structured example naming hidden FILTER_EXPRESSION survived: %+v", got.Fixups)
+	}
 }
 
 // TestErrorsSearch_NeverMatchesHiddenText: a query that only matched a

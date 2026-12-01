@@ -324,8 +324,8 @@ var utcIdentityExports = []pio.Format{pio.FormatCSV, pio.FormatTSV, pio.FormatND
 
 // TestUTCZoneIsIdentity_Export: naming "UTC" or "Etc/UTC" on an export
 // writes bytes identical to naming no zone; the Europe/Berlin control
-// proves the fixture notices an applied zone on every row-stream format
-// (spss refuses a non-UTC zone instead).
+// proves the fixture notices an applied zone on every format (spss
+// writes the local wall clock).
 func TestUTCZoneIsIdentity_Export(t *testing.T) {
 	t.Parallel()
 
@@ -358,12 +358,6 @@ func TestUTCZoneIsIdentity_Export(t *testing.T) {
 		}
 		t.Run(f.String()+"/control-Europe/Berlin", func(t *testing.T) {
 			got, err := export(t, f, berlinZone)
-			if f == pio.FormatSPSS {
-				if err == nil {
-					t.Fatal("spss exported under a non-UTC zone")
-				}
-				return
-			}
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -379,6 +373,55 @@ func TestUTCZoneIsIdentity_Export(t *testing.T) {
 				}
 				if !bytes.Equal(got, want) {
 					t.Fatalf("export differs from the zone-free baseline (%d vs %d bytes)", len(got), len(want))
+				}
+			})
+		}
+	}
+}
+
+// TestUTCZoneIsIdentity_Convert: the convert row of the identity gate —
+// identity.csv converted to every format through the pulse.Convert
+// facade, ConvertJob.TimeZone "UTC" / "Etc/UTC" writing bytes identical to
+// no zone, and a Europe/Berlin control proving the fixture notices an
+// applied zone on every format (spss through its local wall clock).
+func TestUTCZoneIsIdentity_Convert(t *testing.T) {
+	t.Parallel()
+
+	fs := afero.NewMemMapFs()
+	identityCohort(t, fs)
+	p, err := pulse.New(pulse.Options{FS: fs})
+	if err != nil {
+		t.Fatal(err)
+	}
+	convert := func(t *testing.T, f pio.Format, tz string) []byte {
+		t.Helper()
+		r, err := pio.NewReader(pio.FormatCSV, fs, "identity.csv", pio.ReaderOptions{})
+		if err != nil {
+			t.Fatal(err)
+		}
+		w, err := pio.NewWriterToBuffer(f, pio.WriterOptions{})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := p.Convert(context.Background(), &pio.ConvertJob{Source: r, Target: w, TimeZone: tz}); err != nil {
+			t.Fatalf("%s tz=%q: %v", f, tz, err)
+		}
+		if err := w.Close(); err != nil {
+			t.Fatal(err)
+		}
+		return w.Bytes()
+	}
+	for _, f := range utcIdentityExports {
+		want := convert(t, f, "")
+		t.Run(f.String()+"/control-Europe/Berlin", func(t *testing.T) {
+			if bytes.Equal(convert(t, f, berlinZone), want) {
+				t.Fatal("fixture proves nothing: a Berlin convert equals the UTC one")
+			}
+		})
+		for _, tz := range []string{"UTC", "Etc/UTC"} {
+			t.Run(f.String()+"/"+tz, func(t *testing.T) {
+				if got := convert(t, f, tz); !bytes.Equal(got, want) {
+					t.Fatalf("convert differs from the zone-free baseline (%d vs %d bytes)", len(got), len(want))
 				}
 			})
 		}

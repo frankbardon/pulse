@@ -591,6 +591,9 @@ type CohortSource struct {
 	// UTC-equivalent, and empty otherwise — so a cohort writer sees it
 	// only when the row stream would have rendered datetimes off UTC.
 	// A writer that cannot honour it must refuse rather than ignore it.
+	// The `.sav` writer honours it by writing each `datetime` as its LOCAL
+	// wall-clock reading (a DATETIME has no offset slot), warning
+	// PULSE_SPSS_WALL_CLOCK_AMBIGUOUS for a repeated fall-back hour.
 	TimeZone string
 
 	// Strict is ExportJob.Strict: a writer that would otherwise WARN that

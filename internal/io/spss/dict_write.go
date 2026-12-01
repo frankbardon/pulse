@@ -49,9 +49,9 @@ package spss
 // encoding moved and lays out the physical segments that width needs, so the
 // [SegmentPlan] list this file walks is already true of the encoded value.
 //
-// Deliberately NOT done here, each owned by a later story:
-//
-//   - ZSAV emission, which is out of scope for the whole effort.
+// ZSAV (compression flag 2) changes exactly one byte run here: the magic,
+// `$FL3` instead of `$FL2`. The dictionary itself is laid out identically,
+// and the zlib packaging belongs to the data section (zsav_write.go).
 //
 // Name validation and derived-column fold-back are E5-S5's and live beside
 // this file rather than in it: validateNames (dict_names.go) runs between the
@@ -175,8 +175,9 @@ type DictionaryRequest struct {
 	Cases int64
 
 	// Compression is the header compression flag the data section will be
-	// written under: 0 for uncompressed, 1 for SPSS bytecode. ZSAV (2) is
-	// rejected — emission of it is out of scope for this effort.
+	// written under: 0 for uncompressed, 1 for SPSS bytecode, 2 for ZSAV.
+	// It also picks the magic — `$FL3` for ZSAV, `$FL2` otherwise. See
+	// [WriterOptions.HeaderCompression] for how a writer resolves it.
 	Compression int32
 
 	// Options are the caller's knobs.
@@ -661,14 +662,11 @@ func BuildDictionary(req DictionaryRequest) (*DictionaryPlan, error) {
 			"spss.BuildDictionary: no .pulse schema; the writer cannot emit a dictionary without the cohort's own schema")
 	}
 	switch req.Compression {
-	case compressionNone, compressionBytecode:
-	case compressionZSAV:
-		return nil, errors.NewCodedError(errors.PULSE_SPSS_COMPRESSION_UNSUPPORTED,
-			"spss.BuildDictionary: ZSAV emission is out of scope; write an uncompressed or bytecode-compressed file instead")
+	case compressionNone, compressionBytecode, compressionZSAV:
 	default:
 		return nil, errors.NewCodedError(errors.PULSE_SPSS_COMPRESSION_INVALID,
 			"spss.BuildDictionary: compression flag "+strconv.Itoa(int(req.Compression))+
-				" is not one the format defines; use 0 (uncompressed) or 1 (bytecode)")
+				" is not one the format defines; use 0 (uncompressed), 1 (bytecode) or 2 (ZSAV)")
 	}
 
 	var (
@@ -921,10 +919,15 @@ func assignIndices(f *outFile) error {
 // writeFileHeader emits the 176-byte header record and returns the byte
 // offset of its ncases field.
 func writeFileHeader(e *dictEncoder, f *outFile, elements int32) int {
-	// "$FL2" covers both encodings this writer emits; "$FL3" marks ZSAV,
-	// which it does not. The magic is derived from the compression choice
-	// rather than declared, so the two can never disagree.
-	e.ascii(magicSAV, 4)
+	// "$FL2" covers uncompressed and bytecode; "$FL3" marks ZSAV. The
+	// magic is derived from the compression choice rather than declared,
+	// so the two can never disagree (a reader refuses a pair that does:
+	// PULSE_SPSS_MAGIC_FLAG_MISMATCH).
+	magic := magicSAV
+	if f.compression == compressionZSAV {
+		magic = magicZSAV
+	}
+	e.ascii(magic, 4)
 	e.ascii(writerProductName, 60)
 	e.i32(writerLayoutCode)
 	e.i32(elements)

@@ -596,6 +596,7 @@ var errorOwners = map[errors.Code][]string{
 	errors.PULSE_TEMPLATE_RENDER_INVALID:  own(featTemplates),
 	errors.PULSE_TEMPLATE_AXIS_COLLISION:  own(featTemplates),
 	errors.PULSE_TEMPLATE_EXPR_SPLICE:     own(featTemplates),
+	errors.PULSE_TEMPLATE_EACH_LIMIT:      own(featTemplates),
 
 	// SPSS: every code is raised by the .sav / .zsav reader or writer or
 	// the SPSS metadata sidecar, all gated by io_format:spss.
@@ -620,6 +621,7 @@ var errorOwners = map[errors.Code][]string{
 	errors.PULSE_SPSS_DATE_WIDENED:             ownSPSS,
 	errors.PULSE_SPSS_TYPE_NOT_RESTORED:        ownSPSS,
 	errors.PULSE_SPSS_INTEGER_INEXACT:          ownSPSS,
+	errors.PULSE_SPSS_WALL_CLOCK_AMBIGUOUS:     ownSPSS,
 	errors.PULSE_SPSS_VALUE_COLLISION:          ownSPSS,
 	errors.PULSE_SPSS_MEASURE_LEVEL_MISMATCH:   ownSPSS,
 	errors.PULSE_SPSS_NULL_TOKEN_COLLISION:     ownSPSS,

@@ -23,6 +23,8 @@
 package mcp
 
 import (
+	"encoding/json"
+
 	"github.com/frankbardon/pulse"
 	"github.com/frankbardon/pulse/descriptor"
 	perr "github.com/frankbardon/pulse/errors"
@@ -267,6 +269,23 @@ type RangeTablesIn struct{}
 // LookupTablesIn is the (empty) input contract for pulse_lookup_tables.
 type LookupTablesIn struct{}
 
+// TemplatesIn is the input contract for pulse_templates: no name lists
+// every template, a name gets one template's variable declarations, and
+// a cohort beside the name binds its field variables to that cohort
+// (pulse.DescribeTemplate).
+type TemplatesIn struct {
+	Name   string `json:"name,omitempty" jsonschema:"Template name to get (directory-relative, minus .json, e.g. 'finance/revenue'); omit to list every template"`
+	Cohort string `json:"cohort,omitempty" jsonschema:"With name: a .pulse cohort path (as pulse_inspect takes it) to bind the field variables to: each lists the cohort fields it may name (narrowed by its class) and a categorical or set field's dictionary values (capped at 100, truncated flag). Reads the header only"`
+}
+
+// TemplateRenderIn is the input contract for pulse_template_render.
+// Each variable value stays raw JSON so an integer reaches the render
+// as the literal the caller wrote (no float64 round trip).
+type TemplateRenderIn struct {
+	Name string                     `json:"name" jsonschema:"Template name, from pulse_templates"`
+	Vars map[string]json.RawMessage `json:"vars,omitempty" jsonschema:"Variable values keyed by variable name; an omitted variable takes its declared default"`
+}
+
 // LabelResolveIn is the input contract for pulse_label_resolve.
 type LabelResolveIn struct {
 	Table string `json:"table" jsonschema:"Label table name (from pulse_label_tables, e.g. 'brand')"`
@@ -488,6 +507,47 @@ type CohortsListOut struct {
 // LabelTablesOut is the output contract for pulse_label_tables.
 type LabelTablesOut struct {
 	Tables []pulse.LabelTableInfo `json:"tables" jsonschema:"Registered label tables (name, row count, enumerable flag)"`
+}
+
+// TemplatesOut is the output contract for pulse_templates: Templates
+// when listing (non-nil, possibly empty), Template when getting one.
+// Neither carries a host path (TemplateEntry, TemplateDetail).
+type TemplatesOut struct {
+	Templates *[]TemplateEntry `json:"templates,omitempty" jsonschema:"Every template in name order (list mode): name, description, target, variable names, shadow_count, broken + error"`
+	Template  *TemplateDetail  `json:"template,omitempty" jsonschema:"One template's declaration (get mode): name, description, target and each variable's full declaration"`
+}
+
+// TemplateEntry is one pulse_templates listing entry: the library's
+// TemplateSummary with every host path removed. Path is dropped, the
+// shadowed paths become a count, and a broken file's fault text names
+// the file directory-relative (<name>.json).
+type TemplateEntry struct {
+	Name        string   `json:"name" jsonschema:"Template name: directory-relative path minus .json, forward-slash separated"`
+	Description string   `json:"description,omitempty" jsonschema:"What the template produces"`
+	Target      string   `json:"target,omitempty" jsonschema:"Request root the template renders into: request, composed, chain, facet or sample; absent on a broken entry that never parsed"`
+	Variables   []string `json:"variables,omitempty" jsonschema:"Declared variable names in author order; get the template for their declarations"`
+	ShadowCount int      `json:"shadow_count,omitempty" jsonschema:"Same-named templates in lower-precedence directories this entry overrides"`
+	Broken      bool     `json:"broken,omitempty" jsonschema:"The file stopped parsing: a get serves its last good parse; with no target it never parsed and cannot be fetched"`
+	Error       string   `json:"error,omitempty" jsonschema:"The parse or validation fault behind broken, the file named as <name>.json"`
+}
+
+// TemplateDetail is one template's declaration as pulse_templates gets
+// it: the variable schema a caller builds pulse_template_render's vars
+// from (pulse.DescribeTemplate). The body is left out — render it to
+// see the request.
+type TemplateDetail struct {
+	Name        string                               `json:"name" jsonschema:"Template name"`
+	Description string                               `json:"description,omitempty" jsonschema:"What the template produces"`
+	Target      string                               `json:"target" jsonschema:"Request root the template renders into: request, composed, chain, facet or sample"`
+	Cohort      string                               `json:"cohort,omitempty" jsonschema:"The cohort the field variables are bound to, when one was given"`
+	Variables   []*pulse.TemplateVariableDescription `json:"variables" jsonschema:"Every declared variable in author order: name, type, required, default, values (enum), items (list), class (field), description; with a cohort, a field variable's fields [{name, type, class, dictionary}]"`
+}
+
+// TemplateRenderOut is the output contract for pulse_template_render.
+type TemplateRenderOut struct {
+	Name     string          `json:"name" jsonschema:"The rendered template's name"`
+	Target   string          `json:"target" jsonschema:"Request root rendered: request, composed, chain, facet or sample. pulse_predict takes a request as is and a composed, chain or facet body under that root key; then execute with that root's tool"`
+	Rendered json.RawMessage `json:"rendered" jsonschema:"The substituted request JSON, strictly decoded against the target's request shape. Not run"`
 }
 
 // LabelResolveOut is the output contract for pulse_label_resolve.

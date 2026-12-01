@@ -3327,6 +3327,31 @@ type OverlaySummary struct {
 	// multiplicity alpha (OverlayLayer.Multiplicity.Alpha, default
 	// 0.05). Nil when no correction ran or PAdjusted is undefined.
 	SignificantAdjusted *bool `json:"significant_adjusted,omitempty"`
+
+	// ZeroReadLevels lists the row and column levels one slot's grid
+	// lacks entirely and the test therefore read as zero counts on that
+	// side. Set only by OVERLAY_CHISQ_VS_REF under params.reference_kind
+	// "sample", and only when at least one such level exists; nil
+	// (omitted) otherwise, so a layer over aligned slots is unchanged.
+	ZeroReadLevels *OverlayZeroReadLevels `json:"zero_read_levels,omitempty"`
+}
+
+// OverlayZeroReadLevels names the axis levels a two-sample Compose
+// overlay read as zero on one side because that slot's grid lacks the
+// level entirely (OverlaySummary.ZeroReadLevels). Each list holds the
+// level's canonical key text (a multi-grouper axis key joined by "|"),
+// in the owning slot's axis order; an empty list is omitted.
+type OverlayZeroReadLevels struct {
+	// RefOnlyRows are row levels only the reference slot has; the
+	// target reads zero there.
+	RefOnlyRows []string `json:"ref_only_rows,omitempty"`
+	// RefOnlyColumns are column levels only the reference slot has.
+	RefOnlyColumns []string `json:"ref_only_columns,omitempty"`
+	// TargetOnlyRows are row levels only the target slot has; the
+	// reference reads zero there.
+	TargetOnlyRows []string `json:"target_only_rows,omitempty"`
+	// TargetOnlyColumns are column levels only the target slot has.
+	TargetOnlyColumns []string `json:"target_only_columns,omitempty"`
 }
 
 // OverlayLayer is the response-side wrapper for one executed overlay

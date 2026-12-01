@@ -41,6 +41,7 @@ row data, filter values or error messages. An unknown value is
 | `PULSE_IMPORTS_DIR`     | `pulse import auto / list / drop`                                    | no | Managed-imports subdir under the data root. Defaults to `imports` |
 | `PULSE_IMPORT_TTL`      | `pulse import auto`                                                  | no | Default TTL for managed imports. Go duration (`24h`, `30m`), day form (`7d`, `30d`), or `pin`. Defaults to `7d` |
 | `PULSE_LABEL_TABLES_DIR`| `pulse api sample --labels`, `pulse api facet --labels`, `pulse export * --labels`, `pulse convert [predict] --labels` | no | Directory of JSON files auto-loaded as label tables at `pulse.New` time; each `*.json` becomes one table keyed by its filename, its key order the table's entry order (the `.sav` value-label code order) |
+| `PULSE_TEMPLATES_DIR`   | [`pulse templates list / get / render`](templates.md), `pulse mcp` (`pulse_templates`, `pulse_template_render`) | no | Request-template directories, separated by the OS path-list separator; the first directory wins a name clash. Read at `pulse.New` time; a malformed template file there fails the leaf. There is no flag form |
 | `PULSE_MCP_NO_COHORT_SCAN`| `pulse mcp`                                                        | no | Skip the startup walk that enumerates `.pulse` files as `pulse://` resources. Same as `--no-cohort-scan`; cohorts stay readable by URI, only `resources/list` loses them |
 | `PULSE_FEATURE_PROFILE` | `pulse mcp` only                                                     | no | OS path (cwd-relative or absolute) to a feature profile JSON file. Same as `--feature-profile`, which wins when both are set. Every other leaf ignores it |
 
@@ -498,9 +499,9 @@ handle is never reused across zones — re-importing in another zone needs
 `--overwrite`. `import predict` and `convert predict` raise the refusal
 the real run would and report the resolved count. `convert` is a text
 pass, so a zoned naive value is written to the target as the canonical
-UTC literal of the instant it names (`2026-07-01T16:00:00Z`); a value
-with its own `Z` / offset, an unparseable cell and every other column
-pass through verbatim, and a `--keep-pulse` cohort is imported in the
+UTC literal of the instant it names (`2026-07-01T16:00:00Z`), or on the
+`--tz` zone's clock when one is given; a value with its own `Z` / offset,
+an unparseable cell and every other column pass through verbatim, and a `--keep-pulse` cohort is imported in the
 same zone. Under `--source-tz-field` a row whose zone cannot be resolved
 is dropped before the target (`PULSE_IMPORT_ROWS_DROPPED` with `stage`
 `source`) rather than written as a naive literal. `pulse_import` (MCP)
@@ -546,7 +547,7 @@ pulse import csv -i shipments.csv -o shipments.pulse \
   --source-tz-field warehouse_tz --zone-field warehouse_tz
 ```
 
-### `--tz` (export)
+### `--tz` (export, convert)
 
 `--tz Zone` renders every `datetime` cell on `Zone`'s wall clock with
 its numeric offset — an RFC 3339 literal such as
@@ -563,16 +564,50 @@ form. An instant whose historical offset is not a whole minute (a
 pre-1900 local mean time) keeps the `…Z` form: RFC 3339 cannot spell it.
 
 Text formats carry the literal as text, and so do `arrow` / `parquet`,
-whose `datetime` columns are UTF8 strings. `export spss` refuses a
-non-UTC zone (`PULSE_SPSS_EXPORT_UNSUPPORTED`, `details.option` =
-`--tz`), and `export predict --format spss --tz ...` predicts that: a
-`.sav` DATETIME is a naive wall-clock count with no offset slot. The
-library knob is `io.ExportJob.TimeZone`; the manifest's
-`export.formats[].time_zone` says per format (`local_offset` /
-`refused`).
+whose `datetime` columns are UTF8 strings. A `.sav` DATETIME is a naive
+wall-clock count with no offset slot, so `export spss --tz Zone` writes
+each instant's LOCAL wall-clock reading (`2026-03-29T08:00:00` under
+`Asia/Kolkata`); re-import it with `pulse import spss --source-tz Zone`
+to recover the instants. A fall-back hour's two instants read the same,
+so a value in it warns `PULSE_SPSS_WALL_CLOCK_AMBIGUOUS` (details name the
+field and the count; never a refusal), and re-importing that hour needs
+`--dst-policy earlier|later`. `export predict --format spss --tz ...`
+accepts the zone. The library knob is `io.ExportJob.TimeZone`; the
+manifest's `export.formats[].time_zone` says per format (`local_offset`,
+`local_wall_clock` for spss, or `refused`).
+
+**On `convert`** (and `convert predict`; library `io.ConvertJob.TimeZone`)
+`--tz` renders the export half the same way. Convert is a text pass, so
+each present cell of a `datetime` column is read back to an instant
+first: a naive cell is UTC unless `--source-tz` names its zone
+(`--source-tz` fixes the instant, `--tz` picks the rendering), a `Z` /
+offset cell is its own instant, and a cell no datetime layout accepts
+passes through unchanged. A `--keep-pulse` cohort stays canonical UTC
+storage. One zone only — a per-row zone column is not a `--tz` concern.
+A `.sav` target writes the local wall clock and warns as `export spss`
+does. An unknown zone is `PULSE_TIMEZONE_UNKNOWN` from `convert predict`
+too, before the source is read.
 
 ```bash
 pulse export csv -i orders.pulse -o orders.csv --tz Asia/Kolkata
+pulse convert orders.csv orders-local.csv --tz Asia/Kolkata --source-tz America/New_York
+```
+
+### `--compression` (SPSS export, convert)
+
+`--compression none|bytecode|zsav` picks the data-section encoding of a
+written `.sav` on `export spss`, `export predict`, `convert` and
+`convert predict` (library `io.SPSSWriterOptions.Compression`). Omitted,
+a `.zsav` output path writes ZSAV (zlib blocks, magic `$FL3`) and any
+other path SPSS bytecode; `--uncompressed` is the older alias for `none`.
+An explicit value wins over both. All three encodings carry identical
+case data, and a zoned export (`--tz`) writes the same local wall clock
+under each. Any other value is `PULSE_SPSS_COMPRESSION_INVALID`, before
+anything is written. Detail: [`pulse export spss`](export-spss.md).
+
+```bash
+pulse export spss -i survey.pulse -o survey.zsav            # ZSAV, by extension
+pulse convert survey.zsav survey.sav --compression zsav     # ZSAV into a .sav name
 ```
 
 ### `--time-zone` (cohort filter)

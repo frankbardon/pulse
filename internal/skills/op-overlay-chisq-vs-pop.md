@@ -23,7 +23,7 @@ Rides on facet `overlays`. Overlays decorate the host; no `Response.Components`.
 
 ## Host shape
 
-FACET — discrete arm only; numeric host → `PULSE_OVERLAY_REF_INCOMPATIBLE_WITH_SHAPE`.
+FACET — discrete arm only; a numeric or `set_*` host → `PULSE_OVERLAY_REF_INCOMPATIBLE_WITH_SHAPE`.
 
 ## Output
 
@@ -43,4 +43,4 @@ SCALAR — `payload.scalar` carries χ²; layer `summary` `statistic`, `p_value`
 
 ## See
 
-- Skills: `overlay-system`, `facet-design`, `op-overlay-ks-vs-pop`, `op-overlay-index-vs-pop`.
+- Skills: `overlay-system`, `facet-overlays`, `op-overlay-ks-vs-pop`, `op-overlay-index-vs-pop`.

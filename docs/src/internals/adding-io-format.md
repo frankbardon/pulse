@@ -906,9 +906,11 @@ with a file carrying every column, which is the quiet wrong answer this
 whole surface exists to avoid. Return a coded error naming the option
 instead. The returned count becomes `ExportReport.RowsExported`.
 `TimeZone` is set only when the row stream would have rendered
-`datetime` cells off UTC (`--tz`); a writer whose format cannot carry an
-offset-bearing instant refuses it — `internal/io/spss` does, because a
-`.sav` DATETIME is a naive wall-clock count. A label binding is the one
+`datetime` cells off UTC (`--tz`); a writer must honour it or refuse it,
+never ignore it. `internal/io/spss` honours it in the one form a `.sav`
+DATETIME (a naive wall-clock count) can hold: each instant's LOCAL
+wall-clock reading, warning `PULSE_SPSS_WALL_CLOCK_AMBIGUOUS` for a
+fall-back hour; declare that as the manifest's `local_wall_clock` label. A label binding is the one
 exception a format can honour natively: `ExportJob` resolves it onto the
 cohort's dictionaries as `ValueLabels` (in both `Run` and `Predict`), plus
 each bound table's entry order as `ValueLabelOrder` when the resolver
@@ -945,9 +947,10 @@ recoverable downstream:
 
 ```go
 type ConvertSource struct {
-    Schema  *encoding.Schema // the source's DECLARED schema, or nil
-    Sidecar SidecarEmitter   // the source Reader itself, or nil
-    Strict  bool             // ConvertJob.StrictRows; offered even for an unfaithful stream
+    Schema   *encoding.Schema // the source's DECLARED schema, or nil
+    Sidecar  SidecarEmitter   // the source Reader itself, or nil
+    Strict   bool             // ConvertJob.StrictRows; offered even for an unfaithful stream
+    TimeZone string           // ConvertJob.TimeZone when non-UTC; offered even for an unfaithful stream
 }
 
 type SourceAwareWriter interface {

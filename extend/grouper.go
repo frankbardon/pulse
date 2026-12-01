@@ -24,11 +24,10 @@ var ErrGrouperKeyNull = stderrors.New("extend: grouper key null")
 // out-of-range index is refused with a PROCESSING_INTERNAL coded error;
 // it never panics.
 //
-// Bucket keys emit in string (byte-wise) order on every arm: "10"
-// sorts before "2". Unlike the built-in GROUP_CATEGORY over a numeric
-// field, an extension grouper cannot declare a numeric key order, so
-// mint keys that sort as strings (zero-padded) or let the caller order
-// them with a crosstab axis include list or Request.Sort.
+// Bucket keys emit in string (byte-wise) order on every arm ("10"
+// sorts before "2") unless the grouper value also implements KeyRanker,
+// which declares an intrinsic key order the way the built-in
+// GROUP_CATEGORY over a numeric field does.
 type Grouper interface {
 	Group(rows Rows, field string) (map[string][]int, error)
 }
@@ -55,6 +54,33 @@ type StreamingGrouper interface {
 // ErrGrouperKeyNull error skips the row.
 type MultiKeyStreamingGrouper interface {
 	KeysForRow(rec Record, field string) (keys []string, ok bool, err error)
+}
+
+// KeyRanker is the optional key-order sibling of Grouper: a grouper
+// whose bucket keys carry an intrinsic order that string sorting would
+// scramble ("2" before "10", "-10" before "-1") declares it here, and
+// every emission site honours it — the grouped Data rows on the
+// buffered, streamed and sharded arms, a Request.Groups composite, a
+// crosstab axis on both the buffered and the fused arm, and every row
+// sort that follows a grouper's key order (Request.Sort on the key
+// column, window ORDER BY). Bucket keys themselves never change.
+//
+// KeyRank returns key's ascending sort position. Equal ranks tie-break
+// by string order. false marks a straggler — a key the grouper does not
+// rank — which sorts after every ranked key, stragglers among
+// themselves in string order.
+//
+// The rank MUST depend only on the key and the grouper's configuration
+// (its types.Group spec and schema), never on the records it has seen:
+// the engine builds fresh instances from the same spec (one per shard
+// or decode partition, the fused crosstab arm, a whole-set crosstab
+// axis, the sort pass) and calls KeyRank on any of them, so each must
+// rank a key identically. An explicit crosstab axis Include list and an
+// explicit Request.Sort still win over it (a sort on the key column
+// itself follows this order). A grouper without KeyRanker keeps the
+// string order, byte-identically.
+type KeyRanker interface {
+	KeyRank(key string) (rank float64, ok bool)
 }
 
 // MergeableGrouper is the optional merge sibling for groupers whose

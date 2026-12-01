@@ -69,6 +69,7 @@ import (
 	"encoding/hex"
 	stdjson "encoding/json"
 	"os"
+	"path/filepath"
 	"strconv"
 	"strings"
 
@@ -118,9 +119,17 @@ type WriterOptions struct {
 	// re-importing to identical cohorts — so this knob trades size for
 	// a data section a human can read in a hex dump, and nothing else.
 	//
-	// It does NOT select ZSAV. ZSAV emission is not implemented; asking
-	// for it is PULSE_SPSS_COMPRESSION_UNSUPPORTED.
+	// It is the older spelling of Compression: CompressionModeNone, kept
+	// as an alias. An explicit Compression wins over it; see
+	// [WriterOptions.HeaderCompression] for the whole precedence.
 	Uncompressed bool
+
+	// Compression selects the data-section encoding explicitly:
+	// CompressionModeNone, CompressionModeBytecode or CompressionModeZSAV.
+	// The zero value chooses nothing, and the precedence decides — see
+	// [WriterOptions.HeaderCompression]. A spelling outside the three is
+	// PULSE_SPSS_COMPRESSION_INVALID ([ParseCompression]).
+	Compression CompressionMode
 
 	// Charset overrides the character encoding the emitted file's strings
 	// are written in, and the record 7/20 declaration that names it.
@@ -231,16 +240,89 @@ type ValueLabels struct {
 	Order []string
 }
 
-// Compression is the header compression flag these options select: SPSS
-// bytecode by default, uncompressed when [WriterOptions.Uncompressed] is
-// set. It is what a caller passes as [DictionaryRequest.Compression], so
-// the flag the header declares and the encoding the data section is
-// written in are decided in one place.
-func (o WriterOptions) Compression() int32 {
-	if o.Uncompressed {
-		return compressionNone
+// CompressionMode names a `.sav` data-section encoding on the write side —
+// the `--compression` spelling. The zero value chooses nothing.
+type CompressionMode string
+
+const (
+	// CompressionModeNone writes flat 8-byte elements (header flag 0).
+	CompressionModeNone CompressionMode = "none"
+
+	// CompressionModeBytecode writes SPSS bytecode compression (flag 1),
+	// what SPSS's own SAVE writes and the default.
+	CompressionModeBytecode CompressionMode = "bytecode"
+
+	// CompressionModeZSAV writes the bytecode stream in zlib blocks behind
+	// a ZHEADER / ZTRAILER index (flag 2, magic `$FL3`) — what SPSS 21+
+	// writes into a `.zsav`.
+	CompressionModeZSAV CompressionMode = "zsav"
+)
+
+// CompressionModes returns every CompressionMode, in flag order (none,
+// bytecode, zsav). The slice is a fresh copy.
+func CompressionModes() []CompressionMode {
+	return []CompressionMode{CompressionModeNone, CompressionModeBytecode, CompressionModeZSAV}
+}
+
+// ParseCompression resolves a `--compression` spelling, case-folded and
+// trimmed. An empty string is not an instruction and resolves to the zero
+// CompressionMode. Anything outside the three names is
+// PULSE_SPSS_COMPRESSION_INVALID rather than a guess at the nearest one: a
+// misspelt "zsav" silently writing bytecode is a file the caller did not ask
+// for.
+func ParseCompression(s string) (CompressionMode, error) {
+	m := CompressionMode(strings.ToLower(strings.TrimSpace(s)))
+	switch m {
+	case "", CompressionModeNone, CompressionModeBytecode, CompressionModeZSAV:
+		return m, nil
 	}
-	return compressionBytecode
+	return "", errors.NewCodedErrorWithDetails(errors.PULSE_SPSS_COMPRESSION_INVALID,
+		"spss: compression "+strconv.Quote(s)+" is not a .sav encoding this writer emits; use none, bytecode or zsav",
+		map[string]any{"option": "compression", "value": s})
+}
+
+// flag is the header compression flag a resolved mode writes.
+func (m CompressionMode) flag() int32 {
+	switch m {
+	case CompressionModeNone:
+		return compressionNone
+	case CompressionModeZSAV:
+		return compressionZSAV
+	default:
+		return compressionBytecode
+	}
+}
+
+// HeaderCompression is the header compression flag these options select for
+// a file written at path. It is what a caller passes as
+// [DictionaryRequest.Compression], so the flag the header declares and the
+// encoding the data section is written in are decided in one place.
+//
+// The precedence, first match wins:
+//
+//  1. an explicit Compression;
+//  2. Uncompressed (the older alias for CompressionModeNone);
+//  3. a `.zsav` extension on path (case-folded) — ZSAV;
+//  4. otherwise SPSS bytecode, what SPSS's own SAVE writes.
+//
+// path may be empty (an in-memory writer), which skips rule 3. An explicit
+// Compression beats the extension both ways: `--compression bytecode` into a
+// `.zsav` writes a `$FL2` file, and a reader opens it by its magic, not its
+// name. An invalid Compression spelling is PULSE_SPSS_COMPRESSION_INVALID.
+func (o WriterOptions) HeaderCompression(path string) (int32, error) {
+	m, err := ParseCompression(string(o.Compression))
+	if err != nil {
+		return 0, err
+	}
+	switch {
+	case m != "":
+		return m.flag(), nil
+	case o.Uncompressed:
+		return compressionNone, nil
+	case strings.EqualFold(filepath.Ext(path), ".zsav"):
+		return compressionZSAV, nil
+	}
+	return compressionBytecode, nil
 }
 
 // ---------------------------------------------------------------------------

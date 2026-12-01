@@ -8,7 +8,7 @@ LLM-native by design: every command supports `--json`, every operator declares i
 
 ## Installation
 
-Download the archive for your platform from [GitHub Releases](https://github.com/frankbardon/pulse/releases): `pulse_<version>_<os>_<arch>.tar.gz` (Linux, macOS) or `pulse_<version>_windows_<arch>.zip`, for `amd64` and `arm64`, with `checksums.txt` beside them. Or, with Go 1.26.1+:
+Download the archive for your platform from [GitHub Releases](https://github.com/frankbardon/pulse/releases): `pulse_<version>_<os>_<arch>.tar.gz` (Linux, macOS) or `pulse_<version>_windows_<arch>.zip`, for `amd64` and `arm64`, with `checksums.txt` and an SPDX SBOM per archive (`<archive>.spdx.json`) beside them; [verify their provenance](https://frankbardon.github.io/pulse/getting-started/installation.html#verify-a-downloads-provenance) with `gh attestation verify`. Or, with Go 1.26.1+:
 
 ```bash
 go install github.com/frankbardon/pulse/cmd/pulse@latest
@@ -358,16 +358,19 @@ The pack has two shapes. **Atomic** skills cover one registered surface each, an
 | `crosstab-guide` | Rows × columns grids, margins, normalization, fused vs buffered |
 | `compose-requests` | Batched requests against one cohort, parallel Compose |
 | `process-chain` | Source-rooted linear pipelines |
-| `join-design` | Pushdown hash joins |
-| `facet-design` | Per-field summaries and facet overlays |
+| `join-design` | Pushdown hash joins: inner, left, anti and outer kinds |
+| `join-keys` | Join key types and the `as` prefix |
+| `facet-design` | Per-field summaries: discrete, numeric and set kinds |
+| `facet-overlays` | Facet population-comparison overlays |
 | `overlay-system` | Overlay composition and host wiring |
 | `pairwise-n-sources` | Sample-size vocabulary for pairwise overlays |
 | `response-components` | `Response.Components` — the parts behind every figure |
 | `label-display` | Display labels at output time |
 | `streaming-and-watching` | Request hashing, streaming, `Watch`, derived cohorts |
 | `request-templating` | Stored parameterised requests |
+| `template-substitution` | Template body syntax: `$var`, `{{}}`, `$when`, `$each` |
 | `financial-cohorts` | `decimal128` money semantics |
-| `spss-cohorts` | SPSS `.sav` / `.zsav` import and `.sav` writing |
+| `spss-cohorts` | SPSS `.sav` / `.zsav` import and `.sav` / `.zsav` writing |
 | `synthetic-data` | `synth from-schema` / `from-profile` entry point; routes to the focused `synth-*` skills (capture, marginals, set fields, correlations, conflicts, fidelity report, determinism) |
 | `synth-models` | `--fit-models` entry point; routes to selection, draw, residual correlations and the two recovery sections |
 | `synth-structural-rules` | Synth spec `rules[]` and `constraints[]` entry point; routes to expressions, nulls, validation, claims and profile-derived rules |
@@ -429,7 +432,8 @@ make vulncheck  # pinned govulncheck over ./..., GOOS=linux then GOOS=windows (n
 make docs     # Regenerate the Analysis Guide (docs/src/guide) and build mdBook
 make doc-checks  # fast documentation checks (links, snippets, CLI flags page, removed names, coverage matrix); CI's docs job
 make linkcheck-external  # HEAD-check every http(s) link in the docs (network, manual only)
-make dist     # 6-platform release archives (binary + completions/) + checksums.txt in ./dist (VERSION=v1.2.3)
+make dist     # 6-platform release archives (binary + completions/) + checksums.txt in ./dist (VERSION=v1.2.3); DIST_FLAGS=--sbom-only then adds one SPDX SBOM per archive (needs syft)
+make image    # release container image (linux/amd64 + linux/arm64) from make dist's linux archives, as an OCI tarball; needs docker buildx, never pushes
 make sites ARGS="op MAT_PCA"  # change-site checklist (op / new-op / slot) for contributors
 make clean    # Remove artifacts
 ```

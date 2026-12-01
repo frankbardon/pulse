@@ -119,6 +119,7 @@ type usageVariant struct {
 // unified or the count raised with a reason; a unified one fails until the
 // count drops.
 var usageVariants = map[string]usageVariant{
+	"cohort":            {2, "binds recommend's drafts; binds templates get's field variables"},
 	"charset":           {2, "decodes .sav input on import/convert; sets the written .sav encoding on export"},
 	"dedup-ratio-floor": {2, "import predict also judges --suggest-groups candidates against it"},
 	"echo-request":      {8, "each leaf echoes its own request type and says what streaming skips"},

@@ -1,4 +1,4 @@
-.PHONY: build clean dist test test-heavy smoke cover fmt fmt-check vet lint staticcheck staticcheck-fast staticcheck-heavy staticcheck-merge bench bench-scale sites tzdata reference reference-optimize reference-stan reference-stan-geo reference-mmm-hill-adstock reference-mcmc reference-statsmodels reference-sweep-de reference-sweep-bo reference-gp docs docs-generate docs-serve docs-clean doc-checks linkcheck-external vulncheck
+.PHONY: build clean dist image test test-heavy smoke cover fmt fmt-check vet lint staticcheck staticcheck-fast staticcheck-heavy staticcheck-merge bench bench-scale sites tzdata reference reference-optimize reference-stan reference-stan-geo reference-mmm-hill-adstock reference-mcmc reference-statsmodels reference-sweep-de reference-sweep-bo reference-gp docs docs-generate docs-serve docs-clean doc-checks linkcheck-external vulncheck
 
 BINARY_NAME=pulse
 BUILD_DIR=bin
@@ -33,9 +33,29 @@ clean:
 # DIST_FLAGS (empty by default) passes options through: release.yml builds
 # one platform per job with `DIST_FLAGS="--target linux/amd64
 # --no-checksums"`, then writes checksums.txt once over all six.
+# `make dist DIST_FLAGS=--sbom-only` (after a build, same VERSION) adds
+# one SPDX JSON SBOM per archive with syft (SYFT, default on PATH), as
+# release-build.yml does at its pinned syft version.
 DIST_FLAGS ?=
 dist:
 	LDFLAGS="$(LDFLAGS)" GO="$(GO)" ./scripts/release-dist.sh $(DIST_FLAGS) "$(VERSION)" "$(DIST_DIR)"
+
+# image builds the release container image (Dockerfile) for
+# IMAGE_PLATFORMS from the linux archives a `make dist` with the same
+# VERSION left in dist/ (the Dockerfile reads dist/, whatever DIST_DIR
+# says), so it runs the release binary. Needs docker buildx; it never
+# pushes. The default output is a multi-platform OCI layout tarball at
+# IMAGE_OCI. IMAGE_FLAGS replaces the output: to run the image locally,
+# load one platform, e.g.
+#   make image IMAGE_PLATFORMS=linux/arm64 IMAGE_FLAGS="--load -t pulse:dev"
+# release-snapshot.yml builds the OCI tarball and smoke-runs each
+# platform this way; release.yml pushes with IMAGE_FLAGS="--push ...".
+IMAGE_PLATFORMS ?= linux/amd64,linux/arm64
+IMAGE_OCI ?= $(BUILD_DIR)/pulse_$(VERSION)_image.oci.tar
+IMAGE_FLAGS ?= --output type=oci,dest=$(IMAGE_OCI)
+image:
+	mkdir -p $(dir $(IMAGE_OCI))
+	docker buildx build --platform $(IMAGE_PLATFORMS) --build-arg VERSION=$(VERSION) $(IMAGE_FLAGS) .
 
 # Two test tiers. `make test` is the fast tier: every untagged _test.go
 # file. Tests that take >= 1 s live in *_heavy_test.go files that start

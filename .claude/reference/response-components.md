@@ -5,7 +5,7 @@
 **The shape.** Every `Response` carries an optional `Components *ResponseComponents` (additive `omitempty`; `format_version` stays `"1.1"`) that mirrors the request:
 
 - `Aggregations []AggregationComponents` — one per aggregator slot: the universal floor `{n, n_null}` plus an operator-specific `Operator map[string]any` keyed by the manifest schema. Grouped: a cohort-wide floor plus per-row `Groups`.
-- `Groupers []GrouperComponents` — floor `{total_n, n_null}` plus the operator's bucket layout; `fit: "within"` adds per-refit `buckets`.
+- `Groupers []GrouperComponents` — floor `{total_n, n_null}` plus the operator's bucket layout; `fit: "within"` adds per-refit `buckets`; `return.date_instants` adds a `GROUP_DATE` bucket's `period_start_at`.
 - `Crosstab *CrosstabComponents` — `CellCounts[r][c]`, `CellComponents[r][c]`, the row / column / grand-total margin counterparts and axis-key components, coordinate-for-coordinate with `MatrixPayload`. Auxiliary `margin_aggregations` figures and multi-measure `Measures` extend it (slices below). A record reaches an auxiliary margin only if it reached a CELL.
 - `Filterers []FiltererComponents` — `{n_in, n_out, n_null_input}` on every filterer.
 - `Run *RunComponents` — `total_records`, `filtered_records`, `null_records`, `shard_count`, `partial_cohort_reason`. It coexists with `Response.Metadata`: `Metadata` keeps the non-numerical run facts (the cohort file name), `Run` the typed counters.
@@ -26,4 +26,4 @@ LLM-facing prose: `skills/response-components.md`, `skills/crosstab-margin-aggre
 |---|---|
 | `response-components/margins-and-opt-out.md` | Auxiliary crosstab margin aggregations (the admission rule, `present`, display gate, allocation vs emission); Multi-measure crosstabs; Opt-out and the Compose surface; Opt-out; Compute plan; Compose surface (v1.1); Compose envelope; Slot label echo; Sweep; Banner; Fits; Batch warnings; Optimize; Post-fit |
 | `response-components/notes-and-undefined.md` | Implementation notes displaced from the skill pack; Undefined figures on the wire; Under `Return.precision`; Run-time warnings in the envelope and the stream; Promotion; Streams; Per-slot failures (incl. Compose fits and readers of a failed fit) |
-| `response-components/matrix-group-attribute.md` | Matrix components; Per-group aggregation components; Grouper refit buckets; Attribute components |
+| `response-components/matrix-group-attribute.md` | Matrix components; Per-group aggregation components; Grouper refit buckets; GROUP_DATE bucket instants (`return.date_instants`); Attribute components |

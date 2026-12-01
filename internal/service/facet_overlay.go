@@ -143,6 +143,9 @@ func (s *Service) applyFacetOverlays(ctx context.Context, req *types.FacetReques
 		// (overlayhost.FacetHostArmRefusal), on the shape the host
 		// entry was tallied in — a labelled integer-coded field is
 		// discrete — before any population work.
+		if cerr := overlayhost.FacetHostSetRefusal(spec.Kind, hostFieldName, hostField.TypeName, hostField.Kind == "set", i); cerr != nil {
+			return cerr
+		}
 		coded := descx.FacetCodedField(req, schema.Field(hostFieldName))
 		if cerr := overlayhost.FacetHostArmRefusal(spec.Kind, hostFieldName, hostField.TypeName, hostField.Kind == "discrete", coded, i); cerr != nil {
 			return cerr

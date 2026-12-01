@@ -32,6 +32,21 @@ type Return struct {
 	// carries, 1–17. Zero means unlimited (the shortest round-trip
 	// form). Wire-only: the Go struct keeps full float64 precision.
 	Precision int `json:"precision,omitempty"`
+
+	// DateInstants is the one switch here that ADDS a field rather
+	// than selecting or rounding one: true gives every GROUP_DATE
+	// bucket in the grouper components (components.groupers[*] and the
+	// crosstab row / column key components) a `period_start_at` — the
+	// RFC 3339 instant, with its UTC offset, at which the bucket's
+	// period begins in the slot's zone (local midnight; the hour's
+	// start for `hour`, the earlier of the two instants for a
+	// fall-back hour). Left out where the bucket has no single
+	// instant: a per-row zone field, a `date` column, a fiscal-offset
+	// key, `day_of_week` and `hour_of_day`. Keys, sort order,
+	// overlays and the selection's digest are unchanged; false (the
+	// default) leaves the response byte-identical. A Compose-level
+	// `return` refuses it (each slot sets its own).
+	DateInstants bool `json:"date_instants,omitempty"`
 }
 
 // ReturnPreset names one predefined response selection.

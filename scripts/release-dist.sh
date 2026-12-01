@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # release-dist.sh [--target OS/ARCH]... [--no-checksums] VERSION [OUTDIR]
 # release-dist.sh --checksums-only VERSION [OUTDIR]
+# release-dist.sh --sbom-only VERSION [OUTDIR]
 #
 # Cross-compiles the pulse CLI for the six release targets
 # (linux/darwin/windows x amd64/arm64), packages each binary with
@@ -19,6 +20,16 @@
 # runs `--checksums-only`, which builds nothing, requires every target's
 # archive to be present and writes the same checksums.txt.
 #
+# --sbom-only builds nothing either: it requires every target's archive
+# in OUTDIR and writes one SPDX JSON SBOM beside each, named
+# <archive>.spdx.json (pulse_<version>_linux_amd64.tar.gz.spdx.json). It
+# runs syft (SYFT, default `syft` on PATH) over the archive; syft reads
+# the Go module list from the binary's embedded build info. The syft
+# version is pinned where CI installs it: release-build.yml's
+# download-syft step (TestRepoReleaseSBOM_Pinned). checksums.txt covers
+# the archives only; release.yml's `attest` job binds each SBOM to its
+# archive with an attestation instead.
+#
 # OUTDIR defaults to `dist` and is wiped before a build (never by
 # --checksums-only). LDFLAGS may be
 # supplied by the caller (`make dist` passes the Makefile's); when unset
@@ -34,12 +45,17 @@ ALL_TARGETS="linux/amd64 linux/arm64 darwin/amd64 darwin/arm64 windows/amd64 win
 usage() {
 	echo "usage: $0 [--target OS/ARCH]... [--no-checksums] VERSION [OUTDIR]" >&2
 	echo "       $0 --checksums-only VERSION [OUTDIR]" >&2
+	echo "       $0 --sbom-only VERSION [OUTDIR]" >&2
 	exit 2
 }
+
+# SBOM_SUFFIX follows the archive name in each SBOM's file name.
+SBOM_SUFFIX=".spdx.json"
 
 TARGETS=""
 CHECKSUMS=1
 CHECKSUMS_ONLY=0
+SBOM_ONLY=0
 while [ "$#" -gt 0 ]; do
 	case "$1" in
 	--target)
@@ -62,6 +78,10 @@ while [ "$#" -gt 0 ]; do
 		CHECKSUMS_ONLY=1
 		shift
 		;;
+	--sbom-only)
+		SBOM_ONLY=1
+		shift
+		;;
 	--) shift && break ;;
 	-*) usage ;;
 	*) break ;;
@@ -69,6 +89,10 @@ while [ "$#" -gt 0 ]; do
 done
 if [ "$CHECKSUMS_ONLY" -eq 1 ] && { [ -n "$TARGETS" ] || [ "$CHECKSUMS" -eq 0 ]; }; then
 	echo "release-dist: --checksums-only takes no --target or --no-checksums" >&2
+	exit 2
+fi
+if [ "$SBOM_ONLY" -eq 1 ] && { [ -n "$TARGETS" ] || [ "$CHECKSUMS" -eq 0 ] || [ "$CHECKSUMS_ONLY" -eq 1 ]; }; then
+	echo "release-dist: --sbom-only takes no --target, --no-checksums or --checksums-only" >&2
 	exit 2
 fi
 TARGETS="${TARGETS:-$ALL_TARGETS}"
@@ -94,15 +118,40 @@ archive_name() {
 	fi
 }
 
-# write_checksums DIR: SHA-256 of every archive into DIR/checksums.txt,
-# after checking that each of the six targets' archives is there.
-write_checksums() {
+# require_archives DIR: refuses unless each of the six targets' archives
+# is in DIR.
+require_archives() {
 	for t in $ALL_TARGETS; do
 		if [ ! -f "$1/$(archive_name "$t")" ]; then
 			echo "release-dist: missing $(archive_name "$t") in $1" >&2
 			exit 1
 		fi
 	done
+}
+
+# write_sboms DIR: one SPDX JSON SBOM per archive, DIR/<archive>${SBOM_SUFFIX}.
+write_sboms() {
+	require_archives "$1"
+	SYFT="${SYFT:-syft}"
+	if ! command -v "$SYFT" >/dev/null 2>&1; then
+		echo "release-dist: --sbom-only needs syft (set SYFT or put syft on PATH)" >&2
+		exit 1
+	fi
+	for t in $ALL_TARGETS; do
+		a="$(archive_name "$t")"
+		echo "release-dist: SBOM for $a"
+		"$SYFT" scan "file:$1/$a" --quiet --output "spdx-json=$1/$a$SBOM_SUFFIX"
+		if [ ! -s "$1/$a$SBOM_SUFFIX" ]; then
+			echo "release-dist: syft wrote no $a$SBOM_SUFFIX" >&2
+			exit 1
+		fi
+	done
+}
+
+# write_checksums DIR: SHA-256 of every archive into DIR/checksums.txt,
+# after checking that each of the six targets' archives is there.
+write_checksums() {
+	require_archives "$1"
 	if command -v sha256sum >/dev/null 2>&1; then
 		SHA="sha256sum"
 	else
@@ -122,6 +171,16 @@ if [ "$CHECKSUMS_ONLY" -eq 1 ]; then
 	fi
 	write_checksums "$(cd "$OUTDIR" && pwd)"
 	echo "release-dist: wrote $OUTDIR/checksums.txt"
+	exit 0
+fi
+
+if [ "$SBOM_ONLY" -eq 1 ]; then
+	if [ ! -d "$OUTDIR" ]; then
+		echo "release-dist: no $OUTDIR directory to describe" >&2
+		exit 1
+	fi
+	write_sboms "$(cd "$OUTDIR" && pwd)"
+	echo "release-dist: wrote the SBOMs to $OUTDIR"
 	exit 0
 fi
 
@@ -170,7 +229,9 @@ for target in $TARGETS; do
 	if [ "$goos" = "windows" ]; then
 		(cd "$stage" && zip -q "$OUTDIR_ABS/$name.zip" "$bin" LICENSE THIRD_PARTY_NOTICES.md README.md $COMPLETION_FILES)
 	else
-		tar -czf "$OUTDIR_ABS/$name.tar.gz" -C "$stage" "$bin" LICENSE THIRD_PARTY_NOTICES.md README.md $COMPLETION_FILES
+		# COPYFILE_DISABLE keeps macOS bsdtar from adding AppleDouble ._*
+		# entries (extended attributes); GNU tar ignores it.
+		COPYFILE_DISABLE=1 tar -czf "$OUTDIR_ABS/$name.tar.gz" -C "$stage" "$bin" LICENSE THIRD_PARTY_NOTICES.md README.md $COMPLETION_FILES
 	fi
 done
 

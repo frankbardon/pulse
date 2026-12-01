@@ -38,7 +38,9 @@ const JoinKeyU64FloatRejection = "a u64 join key cannot pair with an f32 / f64 k
 // returns every refusal, in the order the runtime meets them:
 //
 //   - no OnPair at all — PULSE_JOIN_KEYS_EMPTY (no details);
-//   - a kind other than inner — PULSE_JOIN_KIND_NOT_IMPLEMENTED {kind};
+//   - a kind other than inner, left, anti or outer (empty is inner) —
+//     PULSE_JOIN_KIND_NOT_IMPLEMENTED {kind} with
+//     JoinKindNotImplementedMessage;
 //   - per OnPair i, in order: a blank side — PULSE_JOIN_KEYS_EMPTY
 //     {index}; a LeftField the left schema lacks, then a RightField the
 //     right schema lacks — PULSE_JOIN_FIELD_UNKNOWN {field, index}; key
@@ -63,9 +65,9 @@ func JoinKeysRefusals(left, right *encoding.Schema, spec *types.JoinSpec) []*err
 		out = append(out, errors.NewCodedError(errors.PULSE_JOIN_KEYS_EMPTY,
 			"a join's on is empty; at least one {left_field, right_field} pair is required"))
 	}
-	if kind := spec.Kind; kind != "" && kind != "inner" {
+	if kind := JoinKindOf(spec); !JoinKindImplemented(kind) {
 		out = append(out, errors.NewCodedErrorWithDetails(errors.PULSE_JOIN_KIND_NOT_IMPLEMENTED,
-			"only inner join is implemented in v1",
+			JoinKindNotImplementedMessage,
 			map[string]any{"kind": kind}))
 	}
 	for i, pair := range spec.On {

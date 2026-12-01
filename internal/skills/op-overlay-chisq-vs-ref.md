@@ -36,7 +36,7 @@ SCALAR — `payload.scalar` carries the p-value (= `summary.p_value`), NOT χ²;
 ## Gotchas
 
 - `fixed`: the reference is a KNOWN distribution (population / benchmark). C = reference count > 0, `expected = ref_cell × target_N / ref_N`, `df = |C| - 1` — R `chisq.test(target[C], p = ref[C], rescale.p = TRUE)`; a target count in a zero-reference cell is dropped + one `PULSE_OVERLAY_REF_ZERO` per cell. Between two samples it overstates the evidence (experiment.pulse variant vs control: χ² 37.3).
-- `sample`: the reference is a second sample — the 2 × |C| table R `chisq.test(rbind(target[C], ref[C]))`, C = cells with target + ref > 0 (a cell absent on one side reads 0, no `REF_ZERO`), `df = |C| - 1` (same data: χ² 14.6). A row/col LEVEL one slot lacks → `PULSE_OVERLAY_KEY_SET_DIVERGENT` at run time, not predict.
+- `sample`: the reference is a second sample — the 2 × |C| table R `chisq.test(rbind(target[C], ref[C]))`, C = cells with target + ref > 0 (a cell absent on one side reads 0, no `REF_ZERO`), `df = |C| - 1` (same data: χ² 14.6). A row/col LEVEL one slot lacks reads 0, named in `summary.zero_read_levels`.
 - Weights: cells are Σw; under probability a read slot's table is scaled to its Kish `n_eff` (target only under `fixed`, each slot under `sample`) — not Rao-Scott. `summary.parameters` adds `sum_weights` (+ `n_eff`) of the slots read. Such a slot with components disabled ⇒ `PROCESSING_CONFIG`.
 - Any `expected < 5` → ONE `PULSE_OVERLAY_EXPECTED_LOW`; an empty side or table → NaN + `PULSE_OVERLAY_REF_ZERO`.
 - Dict-prefix drift → `PULSE_OVERLAY_COMPOSE_DICT_DIVERGENCE` (under `dict_prefix_fast`).

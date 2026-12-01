@@ -130,11 +130,11 @@ fell back to its declared default and spliced in as the **number**
 value supplied, no default — was dropped entirely, with the array
 compacted so no `null` hole was left behind.
 
-## Substitution — three forms, and nothing else
+## Substitution — four forms, and nothing else
 
 There is no expression language in a template body. A body is a
-request with holes in it, not a program. The whole grammar is three
-forms.
+request with holes in it, not a program. The whole grammar is four
+forms: slot markers, string sugar, `$when` guards and `$each` blocks.
 
 ### Slot markers — `{"$var": "name"}`
 
@@ -215,6 +215,78 @@ error.
 A surviving *unguarded* marker naming a variable that resolved to
 nothing is `PULSE_TEMPLATE_UNRESOLVED`. A marker never silently
 vanishes — optionality is spelled `$when`, always.
+
+### Repeated elements — `{"$each": "list", "as": "x", "body": ...}`
+
+A `$each` block standing as an **array element** expands, at render
+time, to one rendered copy of `body` per item of a `list` variable, in
+list order. Inside `body`, the `as` name is bound to the current item:
+`{"$var": "x"}` splices it type-preserving and `{{x}}` interpolates
+its text, exactly as for a scalar variable.
+
+```json
+{
+  "variables": [{"name": "metrics", "type": "list", "items": "field"}],
+  "body": {
+    "aggregations": [
+      {"type": "AGG_COUNT", "label": "n"},
+      {"$each": "metrics", "as": "m",
+       "body": {"type": "AGG_SUM", "field": {"$var": "m"}, "label": "sum_{{m}}"}}
+    ]
+  }
+}
+```
+
+Rendered with `{"metrics": ["spend", "reach"]}`, `aggregations` holds
+three elements: the count, then `AGG_SUM` over `spend` and over
+`reach`. Literal siblings keep their places, and several blocks may
+share one array. It works in any array slot — `filterers`, `groups`,
+`aggregations`, crosstab axes, a `FILTER_INCLUDE` `values` list —
+because nothing downstream ever sees the block: the engine receives an
+ordinary request.
+
+The rules, shared by declaration validation and the render walk:
+
+- **Array elements only.** `$each` is a reserved key: any object
+  carrying it is a block, and a block anywhere else — an object value,
+  the root body, another block's `body` — is `PULSE_TEMPLATE_INVALID`
+  at `pulse.New()`. To fill a whole array, make the block its only
+  element.
+- **The block is closed.** It holds `$each`, `as`, `body` and an
+  optional `$when`; any other key is `PULSE_TEMPLATE_INVALID`. `$each`
+  names a declared `list` variable; `as` is a non-empty literal name;
+  `body` is any JSON value except `null`.
+- **Items are scalars.** A list's items are always scalars (lists do
+  not nest), so an item is a string, number, boolean or date.
+- **Empty is zero.** An empty list yields zero elements. An unresolved
+  list is `PULSE_TEMPLATE_UNRESOLVED`, unless the block carries a
+  `$when` — `{"$each": "metrics", "$when": "metrics", ...}` drops the
+  whole expansion instead.
+- **Guards inside work.** A `$when` inside `body` is evaluated per
+  element; a dropped body contributes no element.
+- **Names never collide.** An `as` name sharing its name with a
+  declared variable, an enclosing `for_each` / `sweep` axis or an
+  enclosing block's binding — or a `for_each` / `sweep` axis inside the
+  body named like the binding — is `PULSE_TEMPLATE_AXIS_COLLISION`.
+- **Never inside an expression.** A `{{x}}` binding token in an
+  expression string is `PULSE_TEMPLATE_EXPR_SPLICE`, as a variable's
+  is. A whole-value `{"$var": "x"}` marker may still supply the
+  expression.
+- **Capped.** One render expands at most 10,000 elements across all
+  its blocks, a nested block counted once per outer item
+  (`template.MaxEachElements`); past it, `PULSE_TEMPLATE_EACH_LIMIT`.
+  Splicing a list whole with `{"$var": "list"}` is not capped.
+
+Blocks nest: a block whose `body` holds an array with another block in
+it expands as a cross product, outer item outermost.
+
+**`$each` or `for_each`?** `$each` repeats at render time, in any
+array, and the engine never sees it. `for_each` (below) is a request
+feature that fans one window, feature, attribute, aggregation or matrix
+item out over parameter axes after render, with `zip` / `product`
+modes, and works in a request written without a template. Inside a
+template, a list variable can feed a `for_each` axis's `values`
+directly.
 
 ### Items that fan out — `for_each`
 
@@ -306,7 +378,7 @@ reference.
 | `number` | any JSON number | — | integral or fractional |
 | `integer` | a JSON number with no fractional part | — | `1` and `1.0` qualify; `1.5` does not |
 | `boolean` | a JSON bool | — | |
-| `field` | a JSON string naming a cohort field | — | shape-identical to `string`; tells a form or an agent the value is a field name |
+| `field` | a JSON string naming a cohort field | `class` (optional) | shape-identical to `string` at render; tells a form or an agent the value is a field name, and [`DescribeTemplate`](#describing-a-template-against-a-cohort) lists the cohort fields it may name |
 | `enum` | a string in the declared set | `values` (required) | membership is exact and **case-sensitive** |
 | `list` | a JSON array | `items` (required) | `items` must be a **scalar** type — lists do not nest |
 | `date` | a string parsing as `YYYY-MM-DD` | — | a strict subset of `encoding.DateFormats`; `03/04/2024` is ambiguous and rejected |
@@ -331,6 +403,19 @@ Every declaration also carries:
   explicit JSON `null` means "no default", identical to omitting it.
 - **`description`** — optional prose, so a caller can build a form or
   a prompt from the declaration alone.
+
+A `field` variable — or a `list` whose `items` is `field` — may also
+declare **`class`**, narrowing the cohort fields
+[`DescribeTemplate`](#describing-a-template-against-a-cohort) lists for
+it: `numeric` (u4, u8, u16, u32, u64, f32, f64, decimal128),
+`categorical` (categorical_u8 / _u16 / _u32), `datetime` (date,
+datetime) or `set` (the set_* types). A `class` on any other variable,
+or one outside those four, is `PULSE_TEMPLATE_INVALID` at load. Render
+never checks it: render never opens a cohort.
+
+```json
+{"name": "metric", "type": "field", "class": "numeric", "required": true}
+```
 
 Unknown keys inside a `period` object, and inside each
 `{label, start, end}` range, are rejected — a `"startt"` typo must not
@@ -458,11 +543,12 @@ fine.
 
 ## The facade
 
-Five methods, all on `*pulse.Pulse`:
+Six methods, all on `*pulse.Pulse`:
 
 ```go
 summaries := p.ListTemplates()                        // []pulse.TemplateSummary
 tmpl, err := p.GetTemplate("finance/revenue")         // *pulse.Template
+desc, err := p.DescribeTemplate(ctx, "finance/revenue", "sales.pulse") // *pulse.TemplateDescription
 rendered, err := p.RenderTemplate(name, vars)         // *pulse.RenderedTemplate — all five targets
 req, err := p.RenderTemplateRequest(name, vars)       // *types.Request — the 95% path
 err = p.ReloadTemplates()                             // force a rescan now
@@ -495,6 +581,49 @@ from a round trip. If you echo, log, or diff a render, use
 The returned template from `GetTemplate` is the engine's own copy and
 must be treated as read-only. Rendering never mutates it.
 
+### Describing a template against a cohort
+
+`DescribeTemplate(ctx, name, cohort)` returns a `TemplateDescription`:
+the template's name, description, target and every variable declaration
+(`TemplateVariableDescription`, the same keys as a `TemplateVariable`).
+With a non-empty `cohort` it echoes the cohort and binds each field
+variable (a `field`, or a `list` of `field` items) to it: `fields` lists
+the cohort's fields in schema order — all of them, or only those of the
+variable's `class` — as `TemplateFieldOption{name, type, class,
+dictionary}`. A categorical or set field carries its dictionary values,
+cut at `pulse.TemplateDictionaryLimit` (100, inspect's default) with
+`truncated` and `total_entries`; `pulse cohort inspect --full-dict` lists
+the rest. `fields` is absent when no field of the class exists. An empty
+`cohort` describes the declarations alone.
+
+```go
+desc, err := p.DescribeTemplate(ctx, "finance/revenue", "sales.pulse")
+for _, v := range desc.Variables {
+    for _, f := range v.Fields { // empty unless v names fields
+        fmt.Println(v.Name, f.Name, f.Type)
+    }
+}
+```
+
+It reads the cohort's header and schema only — never a record — as
+`Inspect` does: a shard archive by random access, an
+`archive.pulse#shard.pulse` anchor through its one entry. It is a
+convenience for building a form or a prompt, not a check: `RenderTemplate`
+still never opens a cohort, and `Predict` stays the authority on whether
+the rendered request runs.
+
+Under a [feature profile](feature-profiles.md), the template's and each
+variable's description lose every sentence naming a hidden feature, and
+an enum value (or a string default) that is a hidden operator, tool or
+slot name is dropped — a hidden name is described as one that was never
+registered. Cohort fields are listed as `Inspect` lists them: a profile
+hides features, never a cohort's columns.
+
+Errors: `PULSE_TEMPLATE_NOT_FOUND` / `PULSE_TEMPLATE_INVALID` as
+`GetTemplate` (checked before the cohort is opened), `SERVICE_RESOURCE`
+for a cohort that cannot be opened, `ENCODING_INVALID` for a malformed
+header or schema.
+
 ## The error family
 
 The `PULSE_TEMPLATE_*` codes below. Every one carries the template
@@ -523,7 +652,7 @@ render-time `PULSE_TEMPLATE_UNRESOLVED`.
 | Code | Raised when | What the author or caller should do |
 |---|---|---|
 | `PULSE_TEMPLATE_NOT_FOUND` | the requested name is not registered — including every name on an engine with no template directories | Check the derived name (path relative to its own root, minus `.json`); check the roots are configured and reachable. |
-| `PULSE_TEMPLATE_INVALID` | a document failed declaration validation: malformed JSON, unknown wrapper key, non-object body, duplicate variable name, uninterpretable declaration, bad declared default, marker naming an undeclared variable, or `name` disagreeing with the path | Fix the document. This is always an **author** fault, and at startup it is fatal. |
+| `PULSE_TEMPLATE_INVALID` | a document failed declaration validation: malformed JSON, unknown wrapper key, non-object body, duplicate variable name, uninterpretable declaration, bad declared default, marker naming an undeclared variable, a malformed or misplaced `$each` block, or `name` disagreeing with the path | Fix the document. This is always an **author** fault, and at startup it is fatal. |
 | `PULSE_TEMPLATE_TARGET_UNKNOWN` | `target` is absent or not one of the five roots | Set `target` to one of the lowercase wire spellings (`request`, `composed`, `chain`, `facet`, `sample`). |
 | `PULSE_TEMPLATE_TARGET_MISMATCH` | `RenderTemplateRequest` is called on a template declaring some other (perfectly valid) target | The template is fine; the *method* is the mismatch: call `RenderTemplate` and read the pointer named in the message. Details carry `target` and `expected_target`. |
 | `PULSE_TEMPLATE_VAR_MISSING` | a `required` variable resolved to nothing — no supplied value, no default | Supply the variable, or give the declaration a default. |
@@ -532,8 +661,9 @@ render-time `PULSE_TEMPLATE_UNRESOLVED`.
 | `PULSE_TEMPLATE_VAR_ENUM` | a supplied value is not a member of an `enum`'s `values` set | Membership is exact and case-sensitive; the details carry the permitted set. |
 | `PULSE_TEMPLATE_UNRESOLVED` | an unguarded marker survived substitution — declared, but nothing resolved | Supply the variable, give it a default, or wrap the block in `$when`. Rendering hard-fails rather than emit a request carrying a literal marker string. |
 | `PULSE_TEMPLATE_RENDER_INVALID` | substitution succeeded but the rendered JSON failed **strict decode** into the target request type | Usually an unknown field, or a substituted value landing in a slot whose type it does not fit. |
-| `PULSE_TEMPLATE_AXIS_COLLISION` | a declared variable shares its name with an axis of a `for_each` item or a `sweep` in the body | Rename the variable or the axis. An **author** fault, raised at declaration validation like `PULSE_TEMPLATE_INVALID`. |
-| `PULSE_TEMPLATE_EXPR_SPLICE` | a `{{name}}` token — a variable's, or a `for_each` / `sweep` axis's — sits inside an expression string (`expression`, `holdout`, an overlay's `params.formula`, a feature's `params.fit_on`, an expression-capable param) | Pass the value as a request parameter — `"params": {"x": {"$var": "x"}}` and `params.x` in the expression — or supply the whole expression with a `{"$var": ...}` marker. An **author** fault, raised at declaration validation. |
+| `PULSE_TEMPLATE_AXIS_COLLISION` | a declared variable shares its name with an axis of a `for_each` item or a `sweep` in the body, or a `$each` binding shares its name with a declared variable, an axis or another binding in scope | Rename one of the two. An **author** fault, raised at declaration validation like `PULSE_TEMPLATE_INVALID`. |
+| `PULSE_TEMPLATE_EXPR_SPLICE` | a `{{name}}` token — a variable's, a `for_each` / `sweep` axis's, or a `$each` binding's — sits inside an expression string (`expression`, `holdout`, an overlay's `params.formula`, a feature's `params.fit_on`, an expression-capable param) | Pass the value as a request parameter — `"params": {"x": {"$var": "x"}}` and `params.x` in the expression — or supply the whole expression with a `{"$var": ...}` marker. An **author** fault, raised at declaration validation. |
+| `PULSE_TEMPLATE_EACH_LIMIT` | one render's `$each` blocks would expand to more than 10,000 elements (nested blocks counted per outer item) | Supply a shorter list, or stop nesting blocks into a cross product. Details carry `limit` and `elements`. |
 
 Every JSON request Pulse decodes is strict; a template keeps its own
 code. An unknown key fails `PULSE_TEMPLATE_RENDER_INVALID` with
@@ -551,7 +681,10 @@ against the request *shape* — nothing more. Field existence, type
 compatibility, operator applicability and streamability are all
 [`Predict`](../cli/api-predict.md)'s job, and stay there. A render
 that succeeds and a `Predict` that fails is the expected division of
-labour, not a bug.
+labour, not a bug. Reading a cohort's fields to fill a form is the
+separate
+[`DescribeTemplate`](#describing-a-template-against-a-cohort), which
+leaves render unchanged.
 
 The one engine fact render does consult is the **feature profile**. On
 an engine whose profile hides a request slot (`crosstab`, `joins`,
@@ -563,9 +696,44 @@ empty. An operator *name* is not a slot — a template naming a hidden
 operator renders, and fails at execution just as one naming an operator
 that never existed.
 
-There is also **no CLI surface** for templating. It is a library and
-embedding feature: `Options.TemplateDirs` /
-`PULSE_TEMPLATES_DIR` plus the five facade methods.
+## CLI and MCP
+
+The same templates are reachable without writing Go. Both surfaces are
+thin layers over `ListTemplates`, `GetTemplate`, `DescribeTemplate` and `RenderTemplate`,
+and both read the templates the instance loaded at startup — from
+`PULSE_TEMPLATES_DIR` (the CLI and `pulse mcp`) or `Options.TemplateDirs`
+(an embedder's `mcpserve` instance). Neither adds a flag or option for
+the template root.
+
+| Surface | List | Get one | Render |
+|---|---|---|---|
+| CLI ([`pulse templates`](../cli/templates.md)) | `pulse templates list` | `pulse templates get NAME` | `pulse templates render NAME --vars JSON\|@FILE` |
+| MCP | `pulse_templates` | `pulse_templates` with `name` | `pulse_template_render` |
+| Bound to a cohort | — | CLI `pulse templates get NAME --cohort PATH`; MCP `pulse_templates` with `name` and `cohort` | — |
+
+Render on either surface returns `Rendered.JSON` as is and **never runs
+the request**: hand the output to predict, then to the leaf or tool that
+runs its target.
+
+The two differ in what they reveal about the host. The CLI is the
+operator's view and keeps everything: a listing's `path` and `shadows`,
+a fault's file. The MCP tools serve an agent and return **no host
+path**:
+
+- a listing entry drops `path`, reports `shadow_count` (how many
+  same-named templates it overrides) instead of `shadows`, and names a
+  broken file in `error` as `<name>.json`, relative to its template
+  directory;
+- a get returns the template's name, description, target and full
+  variable declarations — not its body — through `DescribeTemplate`
+  (so scrubbed for the instance's feature profile); with `cohort` it
+  adds `cohort` and each field variable's `fields`;
+- a coded error (`PULSE_TEMPLATE_INVALID` for a file that never parsed,
+  `DATA_FILE` for an unreadable one) carries the same `<name>.json` in
+  its message and in `details.file` / `details.path`.
+
+Both MCP tools belong to `capability:templates`: a
+[feature profile](feature-profiles.md) without it mounts neither.
 
 ## Request params are not template variables
 

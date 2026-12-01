@@ -303,10 +303,14 @@ func TestInspect_WideSetDictionaryTruncates(t *testing.T) {
 	}
 }
 
-// TestFacet_WideSetRejectsNumericStats pins FR-23: facet treats a wide
-// set exactly like a narrow one, refusing numeric percentiles and
-// histograms with SERVICE_VALIDATION rather than returning gibberish.
-func TestFacet_WideSetRejectsNumericStats(t *testing.T) {
+// TestFacet_WideSetNeverNumeric pins FR-23: facet treats a wide set
+// exactly like a narrow one — a Kind "set" summary, never a numeric
+// one — so numeric percentiles and a histogram on it compute nothing:
+// the request is valid and each one set warns
+// PULSE_AGG_NOT_MEANINGFUL_FOR_CATEGORICAL, as on every non-numeric
+// field, rather than returning gibberish. (Before v1-backlog E1-S3 the
+// rich facet refused a set field outright.)
+func TestFacet_WideSetNeverNumeric(t *testing.T) {
 	t.Parallel()
 
 	schema := &encoding.Schema{Fields: []encoding.Field{
@@ -320,19 +324,22 @@ func TestFacet_WideSetRejectsNumericStats(t *testing.T) {
 		req  *types.FacetRequest
 	}{
 		{"percentiles", &types.FacetRequest{Fields: []string{"tags"}, NumericPercentiles: []float64{0.5}}},
-		{"histogram", &types.FacetRequest{Fields: []string{"tags"}, IncludeHistogram: true}},
+		{"histogram", &types.FacetRequest{Fields: []string{"tags"}, IncludeHistogram: true, HistogramRange: [2]float64{0, 1}}},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			env := ValidateFacetFromBytes(data, tc.req)
+			if len(env.Errors) != 0 {
+				t.Fatalf("errors %v, want a valid request", env.Errors)
+			}
 			found := false
-			for _, e := range env.Errors {
-				if e.Code == "SERVICE_VALIDATION" {
+			for _, w := range env.Warnings {
+				if w.Code == "PULSE_AGG_NOT_MEANINGFUL_FOR_CATEGORICAL" && w.Details["type"] == "set_u256" {
 					found = true
 				}
 			}
 			if !found {
-				t.Errorf("no SERVICE_VALIDATION error for %s on a set_u256 field; errors=%v", tc.name, env.Errors)
+				t.Errorf("no PULSE_AGG_NOT_MEANINGFUL_FOR_CATEGORICAL for %s on a set_u256 field; warnings=%v", tc.name, env.Warnings)
 			}
 		})
 	}

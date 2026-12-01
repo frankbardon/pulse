@@ -25,7 +25,29 @@ Security issues in the following areas are in scope:
 - **Filesystem boundary** — Path handling through `afero.Fs`, symlink handling
 - **Descriptor** — Manifest, predict, inspect contracts and JSON envelope
 - **CLI** — Flag parsing, input handling, JSON output
+- **Release artifacts** — The archives, SBOMs and attestations of a GitHub Release, and the container image (`Dockerfile`, `ghcr.io/frankbardon/pulse`)
 - **MCP server** — Tool, resource and prompt handlers (`pulse mcp`, `mcpserve`, `mcp/gosdk`), including path resolution under the data directory
+
+## Verifying a Release
+
+From `v1.0.0-rc.1` on, every release carries, beside each archive, an SPDX JSON SBOM (`<archive>.spdx.json`) listing the Go modules compiled into the binary, plus GitHub artifact attestations signed by the release workflow (keyless, through GitHub's OIDC token and Sigstore):
+
+- **Build provenance** over every archive and `checksums.txt`: the file was built by `.github/workflows/release.yml` in this repository from the tagged commit.
+- **SBOM attestation** binding each archive to its SBOM.
+
+Verify a download with the GitHub CLI before you run it:
+
+```bash
+gh attestation verify pulse_<version>_linux_amd64.tar.gz --repo frankbardon/pulse
+```
+
+The container image `ghcr.io/frankbardon/pulse` (linux/amd64, linux/arm64, the release's linux binary on a digest-pinned distroless base, run as a non-root user) carries a build-provenance attestation stored with it in the registry:
+
+```bash
+gh attestation verify oci://ghcr.io/frankbardon/pulse:<version> --repo frankbardon/pulse
+```
+
+A failed attestation blocks the release, so an asset without one was not published by this repository. Steps: [Installation](https://frankbardon.github.io/pulse/getting-started/installation.html#verify-a-downloads-provenance).
 
 ## Known Considerations
 

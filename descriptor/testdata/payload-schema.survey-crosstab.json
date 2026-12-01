@@ -643,6 +643,9 @@
         "numeric": {
           "$ref": "#/$defs/FacetNumeric"
         },
+        "set": {
+          "$ref": "#/$defs/FacetSet"
+        },
         "type_name": {
           "type": "string"
         }
@@ -701,6 +704,9 @@
             "null"
           ]
         },
+        "max_iso": {
+          "type": "string"
+        },
         "mean": {
           "type": [
             "number",
@@ -712,6 +718,9 @@
             "number",
             "null"
           ]
+        },
+        "min_iso": {
+          "type": "string"
         },
         "percentiles": {
           "additionalProperties": {
@@ -861,6 +870,35 @@
         "fields",
         "filtered_records",
         "total_records"
+      ],
+      "type": "object"
+    },
+    "FacetSet": {
+      "additionalProperties": false,
+      "properties": {
+        "distinct_count": {
+          "type": "integer"
+        },
+        "empty_count": {
+          "type": "integer"
+        },
+        "members": {
+          "items": {
+            "$ref": "#/$defs/FacetValueCount"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "truncated_at": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "distinct_count",
+        "empty_count",
+        "members"
       ],
       "type": "object"
     },
@@ -1855,6 +1893,9 @@
             "number",
             "null"
           ]
+        },
+        "zero_read_levels": {
+          "$ref": "#/$defs/OverlayZeroReadLevels"
         }
       },
       "type": "object"
@@ -1882,6 +1923,48 @@
     "OverlayYoYRef": {
       "additionalProperties": false,
       "properties": {},
+      "type": "object"
+    },
+    "OverlayZeroReadLevels": {
+      "additionalProperties": false,
+      "properties": {
+        "ref_only_columns": {
+          "items": {
+            "type": "string"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "ref_only_rows": {
+          "items": {
+            "type": "string"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "target_only_columns": {
+          "items": {
+            "type": "string"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "target_only_rows": {
+          "items": {
+            "type": "string"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        }
+      },
       "type": "object"
     },
     "PriorPrecision": {
@@ -3091,6 +3174,9 @@
     "Return": {
       "additionalProperties": false,
       "properties": {
+        "date_instants": {
+          "type": "boolean"
+        },
         "exclude": {
           "items": {
             "type": "string"
@@ -3477,4 +3563,4 @@
   ],
   "title": "Pulse payload contract"
 }
-// golden-hash: bf2e660bd384d36ace70ad06b0692d631c227b5e81a750a0ed3db85d54671e5b
+// golden-hash: 62271dd74ec6912c84874df14ca75c3655805cce4fee7ec38d6c0f45fa6f0987

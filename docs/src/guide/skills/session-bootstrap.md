@@ -52,7 +52,7 @@ CLI exit status (all but `pulse mcp`): `0` ok, warnings ok; `1` fatal (`errors` 
 
 - `PULSE_LABEL_TABLES_DIR` / `PULSE_RANGE_TABLES_DIR` / `PULSE_LOOKUP_TABLES_DIR` — label maps, `{label,start,end}` ranges, `{key: number}` maps for `lookup()`. **One dir each:** an unparsable `*.json` fails `pulse.New`; sidecars skipped.
 - `PULSE_POPULATIONS_DIR` — `*.pulse-population.json` files, bound in every request by stem.
-- `PULSE_TEMPLATES_DIR` — request templates; `os.PathListSeparator`-separated roots, first root wins. Render (`RenderTemplate` / `RenderTemplateRequest`), then predict. See [`request-templating`](request-templating.md).
+- `PULSE_TEMPLATES_DIR` — request templates; `os.PathListSeparator`-separated roots, first root wins. List with `pulse_templates`, render with `pulse_template_render` (never runs), then predict; see [`request-templating`](request-templating.md).
 
 A name on disk and in code: `PULSE_EXTENSION_DUPLICATE`.
 
@@ -60,7 +60,7 @@ Managed imports (`PULSE_IMPORTS_DIR`, TTL `PULSE_IMPORT_TTL`) keep each handle's
 
 Server-side (`pulse mcp` / an embedder's `mcpserve`): `PULSE_MCP_NO_COHORT_SCAN` (flag `--no-cohort-scan`) skips listing `pulse://<path>` resources at startup. **There an empty `resources/list` does not mean no cohorts**: `pulse_cohorts_list`, `pulse_inspect` and `resources/read` still work. Tool responses default to the `standard` preset (no `components`; host flag `--return`); send `"return": {"preset": "full"}` for everything — see [`response-shaping`](response-shaping.md). The host caps resources (`--limit name=value`, every CLI leaf); plan within `manifest.limits` (`-1` = none), re-fetch it on a new `limits_digest`; a breach is `PULSE_LIMIT_EXCEEDED`. Host flags (`--log-level`, `--metrics-addr`, OTLP `OTEL_*`, worker caps, `--memory-limit`) never reach tool responses.
 
-Both table kinds surface under `manifest.extensions.{label_tables,range_tables}`. Templates are NOT manifest-projected; enumerate with `ListTemplates` (`Summary.Broken`: now malformed).
+Both table kinds surface under `manifest.extensions.{label_tables,range_tables}`. Templates are NOT manifest-projected.
 
 ## Cross-links
 

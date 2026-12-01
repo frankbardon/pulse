@@ -71,6 +71,7 @@ import (
 	encx "github.com/frankbardon/pulse/internal/encoding"
 	iio "github.com/frankbardon/pulse/internal/io"
 	"github.com/frankbardon/pulse/internal/iocore"
+	"github.com/frankbardon/pulse/internal/temporal"
 	"github.com/frankbardon/pulse/types"
 	"github.com/spf13/afero"
 )
@@ -136,6 +137,11 @@ type Writer struct {
 	// strict is CohortSource.Strict / ConvertSource.Strict: a u64 past 2^53
 	// fails the encode instead of warning. See DataEncoder.SetStrict.
 	strict bool
+
+	// zone is the resolved CohortSource.TimeZone, nil for UTC: a
+	// `datetime` is written as its local wall-clock reading. See
+	// DataEncoder.SetZone.
+	zone *temporal.Zone
 }
 
 // Compile-time assertions. The last three are the whole point of this file:
@@ -233,17 +239,19 @@ func (w *Writer) WriteRow(values []any) error {
 // It is the fidelity path: raw storage in, the metadata sidecar consulted,
 // nothing re-derived from rendered text.
 func (w *Writer) WriteCohort(ctx context.Context, src iocore.CohortSource) (int, error) {
-	if src.TimeZone != "" {
-		return 0, cannotRenderZone(src.TimeZone)
-	}
 	if len(src.Includes) > 0 {
 		return 0, w.cannotProject("--include", strings.Join(src.Includes, ", "))
+	}
+	zone, err := renderZone(src.TimeZone)
+	if err != nil {
+		return 0, err
 	}
 	opts, err := w.optionsFor(src)
 	if err != nil {
 		return 0, err
 	}
 	w.strict = src.Strict
+	w.zone = zone
 	if err := w.encodeCohort(ctx, src.FS, src.Path, opts); err != nil {
 		return 0, err
 	}
@@ -271,11 +279,15 @@ func (w *Writer) WriteCohort(ctx context.Context, src iocore.CohortSource) (int,
 // renames, and `done` unset — so validating is not a half-performed encode
 // and a Writer stays usable afterwards.
 func (w *Writer) ValidateCohort(ctx context.Context, src iocore.CohortSource) ([]*errors.CodedError, error) {
-	if src.TimeZone != "" {
-		return nil, cannotRenderZone(src.TimeZone)
-	}
 	if len(src.Includes) > 0 {
 		return nil, w.cannotProject("--include", strings.Join(src.Includes, ", "))
+	}
+	// A zone is never a refusal: the export writes local wall-clock
+	// readings. Whether one falls in a repeated fall-back hour is a fact
+	// about the data, which predict never reads — so an unknown name is
+	// the only verdict here, and it is the export's own.
+	if _, err := renderZone(src.TimeZone); err != nil {
+		return nil, err
 	}
 	opts, err := w.optionsFor(src)
 	if err != nil {
@@ -386,8 +398,16 @@ func (w *Writer) planCohort(ctx context.Context, fs afero.Fs, path string, opts 
 			map[string]any{errors.DetailSPSSCohort: path})
 	}
 
-	// The sidecar read is the writer's first act, and it is the one that can
-	// refuse: a STALE sidecar stops the export outright. See LoadSidecar.
+	// The encoding is resolved from the options and the TARGET path (a
+	// `.zsav` extension selects ZSAV), before anything is opened: an
+	// unknown --compression spelling is a refusal predict must see too.
+	compression, err := opts.HeaderCompression(w.path)
+	if err != nil {
+		return nil, err
+	}
+
+	// The sidecar read is the writer's first refusable act on the cohort:
+	// a STALE sidecar stops the export outright. See LoadSidecar.
 	// An anchored source reads the ARCHIVE's sidecar (sidecarCohortPath).
 	res, err := LoadSidecar(fs, sidecarCohortPath(path), opts)
 	if err != nil {
@@ -429,7 +449,7 @@ func (w *Writer) planCohort(ctx context.Context, fs afero.Fs, path string, opts 
 		Schema:      schema,
 		Sidecar:     res,
 		Cases:       -1,
-		Compression: opts.Compression(),
+		Compression: compression,
 		Options:     opts,
 	})
 	if err != nil {
@@ -484,6 +504,7 @@ func (w *Writer) encodeCohort(ctx context.Context, fs afero.Fs, path string, opt
 	w.warnings = append(w.warnings, pass.warnings...)
 
 	pass.enc.SetStrict(w.strict)
+	pass.enc.SetZone(w.zone)
 	if err := pass.enc.WriteCohort(pass.r); err != nil {
 		return err
 	}
@@ -561,6 +582,15 @@ func (w *Writer) encodeRows(ctx context.Context) error {
 				"dictionary IDs, set masks, the null bitmap — so it needs either a .pulse cohort "+
 				"(`pulse export spss -i cohort.pulse -o out.sav`) or at least one row to build one from")
 	}
+
+	// A convert's render zone (ConvertSource.TimeZone): the rebuilt
+	// cohort's `datetime` values are written on its wall clock, exactly as
+	// the cohort path writes them under CohortSource.TimeZone.
+	zone, err := renderZone(w.source.TimeZone)
+	if err != nil {
+		return err
+	}
+	w.zone = zone
 
 	mem := afero.NewMemMapFs()
 	job := iio.NewImportJob(&rowReader{columns: w.columns, rows: w.rows}, rowPathCohort)
@@ -722,27 +752,33 @@ func stringify(v any) string {
 	return ""
 }
 
+// renderZone resolves CohortSource.TimeZone for the encoder: nil for an
+// empty or UTC-equivalent name (the byte-identical UTC path), else the zone
+// whose wall clock every `datetime` is written on. A `.sav` DATETIME is a
+// naive second count with no offset slot, so a zoned export writes LOCAL
+// readings — re-import names the zone with `--source-tz`. The one lossy case,
+// a fall-back hour's two instants reading the same, is warned per variable
+// (PULSE_SPSS_WALL_CLOCK_AMBIGUOUS), never refused.
+func renderZone(name string) (*temporal.Zone, error) {
+	if name == "" {
+		return nil, nil
+	}
+	z, err := temporal.LoadZone(name)
+	if err != nil {
+		return nil, err
+	}
+	if z.IsUTC() {
+		return nil, nil
+	}
+	return z, nil
+}
+
 // cannotProject refuses an output-time row transformation the cohort path
 // cannot honour.
 //
 // It names the flag rather than describing the mechanism, because the caller
 // asked for the flag. See the file comment for why silently ignoring it is
 // not on the table.
-// cannotRenderZone refuses an export asked to render datetimes on a
-// non-UTC wall clock (ExportJob.TimeZone / --tz). A `.sav` DATETIME is a
-// naive wall-clock second count with no offset slot: writing the local
-// reading would drop the offset that tells a repeated fall-back hour's
-// two instants apart, and writing UTC would ignore the request. Neither
-// is what was asked for, so the export stops instead.
-func cannotRenderZone(zone string) error {
-	return errors.NewCodedErrorWithDetails(errors.PULSE_SPSS_EXPORT_UNSUPPORTED,
-		"spss: --tz "+zone+" is not available on a .sav export. A .sav DATETIME is a naive wall-clock second "+
-			"count with no offset, so a local rendering cannot carry the offset that keeps every instant exact; "+
-			"the .sav writer always writes UTC wall-clock values. Export without --tz, or export to a text "+
-			"format (csv, ndjson, …) for offset-bearing local literals.",
-		map[string]any{"option": "--tz", errors.DetailTimeZone: zone})
-}
-
 func (w *Writer) cannotProject(flag, what string) error {
 	return errors.NewCodedErrorWithDetails(errors.PULSE_SPSS_EXPORT_UNSUPPORTED,
 		"spss: "+flag+" is not available on a .sav export ("+what+"). The .sav writer encodes from the "+

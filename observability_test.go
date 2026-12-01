@@ -369,6 +369,10 @@ var uninstrumentedMethods = map[string]bool{
 	// guidance and, over a cohort, in-process predicts that fire no
 	// predict operation.
 	"Explain": true,
+	// DescribeTemplate is guidance for building a form: a template's
+	// declarations plus, over a cohort, that cohort's header and schema
+	// — no request runs, as bound Recommend.
+	"DescribeTemplate": true,
 	// RequestReads is a parse of a caller-held document against the
 	// in-memory manifest: no cohort, no engine, nothing to time.
 	"RequestReads": true,

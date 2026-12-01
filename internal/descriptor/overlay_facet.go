@@ -188,7 +188,8 @@ func resolveFacetOverlayHostField(env *descriptor.Envelope, req *types.FacetRequ
 // validateFacetOverlayHostArm enforces the per-kind host-arm gate.
 // CHISQ_VS_POP requires a discrete (categorical / boolean, or labelled
 // integer-coded) host; KS_VS_POP requires a numeric host. INDEX_VS_POP / ZSCORE_VS_POP
-// accept both arms — the runtime handler dispatches internally.
+// accept both arms — the runtime handler dispatches internally. A
+// set_* host is refused by all four (overlayhost.FacetHostSetRefusal).
 //
 // When schema is nil the gate short-circuits — the runtime handler
 // remains as the last line of defense via the FacetResult.Fields
@@ -207,8 +208,14 @@ func validateFacetOverlayHostArm(env *descriptor.Envelope, req *types.FacetReque
 	// The shared gate (overlayhost.FacetHostArmRefusal) on the shape the
 	// facet tallies: a categorical / boolean field, or a labelled
 	// integer-coded one (FacetCodedField), is discrete.
+	// A set_* host (Kind "set") first: no built-in kind compares one
+	// (overlayhost.FacetHostSetRefusal).
+	if cerr := overlayhost.FacetHostSetRefusal(spec.Kind, hostField, f.Type.String(), f.Type.IsSet(), index); cerr != nil {
+		addCodedError(env, cerr)
+		return
+	}
 	coded := FacetCodedField(req, f)
-	discrete := coded || !facetIsNumeric(f.Type) || f.Type.IsCategorical()
+	discrete := coded || !FacetIsNumeric(f.Type) || f.Type.IsCategorical()
 	if cerr := overlayhost.FacetHostArmRefusal(spec.Kind, hostField, f.Type.String(), discrete, coded, index); cerr != nil {
 		addCodedError(env, cerr)
 	}

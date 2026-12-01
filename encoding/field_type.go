@@ -208,7 +208,7 @@ func (ft FieldType) IsBitPacked() bool {
 // The engine has two tiers of "is this a number" depending on whether the
 // caller wants on-wire scalar arithmetic semantics or analytics-layer
 // semantics. Specialized predicates (`predict_window.isNumericType`,
-// `facet.facetIsNumeric`, etc.) intentionally diverge — they encode
+// `descriptor.FacetIsNumeric`, etc.) intentionally diverge — they encode
 // per-operator restrictions (e.g. window operators exclude decimal128
 // because the buffered decimal path is unimplemented). Those package-local
 // helpers point back at the canonical predicates below in their doc

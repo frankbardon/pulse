@@ -580,7 +580,7 @@ func joinedDefaultsSchema(req *types.Request, base *encoding.Schema, opts *Predi
 	if err != nil {
 		return base
 	}
-	joined, err := encx.JoinedSchema(base, right, req.Joins[0].As)
+	joined, err := encx.JoinedSchema(base, right, req.Joins[0])
 	if err != nil {
 		return base
 	}

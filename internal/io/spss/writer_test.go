@@ -307,7 +307,7 @@ func TestWriter_Uncompressed(t *testing.T) {
 			if err != nil {
 				t.Fatalf("re-parsing the emitted file: %v", err)
 			}
-			want := tt.opts.Compression()
+			want := flagFor(t, tt.opts, "")
 			if d.header.compression != want {
 				t.Errorf("emitted compression flag = %d, want %d", d.header.compression, want)
 			}

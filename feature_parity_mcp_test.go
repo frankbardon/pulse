@@ -32,6 +32,7 @@ import (
 	descx "github.com/frankbardon/pulse/internal/descriptor"
 	"github.com/frankbardon/pulse/internal/testutil/didyoumeantest"
 	"github.com/frankbardon/pulse/types"
+	"github.com/spf13/afero"
 )
 
 // MCPParitySession is one in-memory MCP client session over one
@@ -213,13 +214,15 @@ func invisibilityProfiles(t *testing.T) (map[string][]string, []string) {
 	// request-carrying tool, so the pulse_compose / pulse_process_chain /
 	// pulse_facet_schema / pulse_materialize cells would never run: one inline host profile
 	// adds those capabilities (and one overlay kind per host it reaches)
-	// to the minimal example's operators.
+	// to the minimal example's operators — and the template tools, so
+	// their surface cells run beside a hidden operator.
 	minimal, err := ExampleFeatureProfile("minimal")
 	if err != nil {
 		t.Fatalf("ExampleFeatureProfile(minimal): %v", err)
 	}
 	inline["mcp-hosts"] = append(append([]string(nil), minimal.Features...),
 		"capability:compose", "capability:process_chain", "capability:facet", "capability:crosstab", "capability:materialize",
+		"capability:templates",
 		"OVERLAY_SHARE_OF_ROW", "OVERLAY_DELTA_VS_SIBLING", "OVERLAY_DELTA_VS_STAGE")
 	// No published profile both mounts a prompt and hides a tool its
 	// body names, so the prompt-body scrub would go unchecked: a
@@ -238,6 +241,36 @@ func invisibilityProfiles(t *testing.T) (map[string][]string, []string) {
 	names = append(names, "mcp-hosts", "mcp-prompts", "mcp-intent-prompts")
 	sort.Strings(names)
 	return inline, names
+}
+
+// parityTemplateRoot is the template directory the surfaces arm
+// configures; parityTemplateNames are the templates it holds, the
+// second shadowed by a lower-precedence root so the listing carries a
+// shadow count.
+const parityTemplateRoot = "/parity-templates"
+
+var parityTemplateNames = []string{"rows/peek", "rows/region"}
+
+// writeParityTemplates writes the surfaces arm's templates (sample and
+// request targets naming no operator, so the leak sweep measures the
+// tools rather than the author's body) and returns the Options mutation
+// that loads them.
+func writeParityTemplates(t *testing.T, fsys afero.Fs) func(*Options) {
+	t.Helper()
+	files := map[string]string{
+		parityTemplateRoot + "/rows/peek.json": `{"description":"Peek at rows","target":"sample",` +
+			`"body":{"cohort":{"filename":"` + parityCohort + `"}}}`,
+		parityTemplateRoot + "/rows/region.json": `{"description":"Rows by region","target":"request",` +
+			`"variables":[{"name":"field","type":"field","default":"region"}],` +
+			`"body":{"cohort":{"filename":"` + parityCohort + `"},"groups":[{"field":{"$var":"field"}}]}}`,
+		parityTemplateRoot + "-base/rows/region.json": `{"target":"request","body":{"cohort":{"filename":"` + parityCohort + `"}}}`,
+	}
+	for path, body := range files {
+		if err := afero.WriteFile(fsys, path, []byte(body), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	return func(o *Options) { o.TemplateDirs = []string{parityTemplateRoot, parityTemplateRoot + "-base"} }
 }
 
 // mcpHiddenNames is what a profiled instance must never name, derived
@@ -459,6 +492,29 @@ func checkMCPSurfaces(t *testing.T, h *parityHost, sess, full *MCPParitySession)
 		for _, op := range descx.ValidationOperators() {
 			if len(hidden.leaks(op)) == 0 {
 				rendered["pulse_explain operator "+op] = sess.CallTool("pulse_explain", map[string]any{"detail": "full", "operator": op})
+			}
+		}
+	}
+
+	// pulse_templates / pulse_template_render, when mounted: the
+	// listing, each get and each render name no hidden operator, tool
+	// or capability — and no host path (the template root).
+	if slices.Contains(tools, "pulse_templates") {
+		rendered["pulse_templates"] = sess.CallTool("pulse_templates", map[string]any{})
+		for _, name := range parityTemplateNames {
+			rendered["pulse_templates "+name] = sess.CallTool("pulse_templates", map[string]any{"name": name})
+			if slices.Contains(tools, "pulse_template_render") {
+				rendered["pulse_template_render "+name] = sess.CallTool("pulse_template_render", map[string]any{"name": name})
+			}
+		}
+		for _, k := range []string{"pulse_templates", "pulse_templates " + parityTemplateNames[0]} {
+			if !strings.HasPrefix(string(rendered[k]), "ok: ") {
+				t.Errorf("%s failed: %s", k, rendered[k])
+			}
+		}
+		for k, v := range rendered {
+			if strings.HasPrefix(k, "pulse_template") && strings.Contains(string(v), parityTemplateRoot) {
+				t.Errorf("%s names the host template root %s: %s", k, parityTemplateRoot, v)
 			}
 		}
 	}

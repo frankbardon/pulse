@@ -73,3 +73,30 @@ func (s *Store) BrokenCount() int {
 	}
 	return n
 }
+
+// RenderUnvalidated runs the render walk over t WITHOUT declaration
+// validation: variables resolve against their declarations, then the
+// body walks straight away. It is the instrument behind "validation and
+// render share one rule set" — a body Validate refuses must be refused by
+// the render walk itself, with the same code and path, when nothing ran
+// first.
+func RenderUnvalidated(t *Template, supplied map[string]any) (any, error) {
+	res := &Resolution{values: make(map[string]any, len(t.Variables))}
+	for _, v := range t.Variables {
+		value, ok, err := resolveOne(t, v, supplied)
+		if err != nil {
+			return nil, err
+		}
+		res.names = append(res.names, v.Name)
+		if !ok {
+			value = Unresolved
+		}
+		res.values[v.Name] = value
+	}
+	body, err := decodeJSON(t.Body)
+	if err != nil {
+		return nil, err
+	}
+	out, _, err := (&renderer{t: t, res: res}).value(body, bodyPath, nil, nil)
+	return out, err
+}

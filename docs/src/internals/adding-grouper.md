@@ -198,11 +198,12 @@ explicit `Include` and `Request.Sort` still win. Pin it with a shuffled
 `orderKeysByInclude(includeFilterOf(g), keys)` case and a fused-vs-
 buffered crosstab case (`grouper_bucket_order_test.go`).
 
-Both hooks are engine-only: an EXTENSION grouper (authored against
-`extend`) cannot declare a key order, so its keys always emit as
-strings (`"10"` before `"2"`); see [Extension
-Points](extension-points.md) (Extension grouper keys emit in string
-order).
+Both hooks are unexported. An EXTENSION grouper (authored against
+`extend`) declares the same order through the optional
+`extend.KeyRanker` sibling (`KeyRank(key string) (float64, bool)`,
+same contract), which the root adapter forwards as
+`processing.KeyRankSource` into `keyOrderFilter`; see [Extension
+Points](extension-points.md) (Extension grouper key order).
 
 ## 8. The other per-operator tables
 

@@ -325,7 +325,7 @@ func sanitizePlan(t *testing.T, opts WriterOptions, names ...string) *Dictionary
 		s.Fields = append(s.Fields, encoding.Field{Name: n, Type: encoding.FieldTypeF64})
 	}
 	plan, err := BuildDictionary(DictionaryRequest{
-		Schema: s, Cases: -1, Compression: opts.Compression(), Options: opts,
+		Schema: s, Cases: -1, Compression: flagFor(t, opts, ""), Options: opts,
 	})
 	if err != nil {
 		t.Fatalf("BuildDictionary(%v): %v", names, err)

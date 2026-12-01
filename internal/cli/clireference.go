@@ -83,5 +83,8 @@ var leafDocLinks = map[string][]docgen.CLILink{
 	"pulse shard verify":           {{Text: "shard archives", Target: "../internals/managing-shard-archives.md"}},
 	"pulse synth from-profile":     {{Text: "synth from-profile", Target: "synth-from-profile.md"}},
 	"pulse synth from-schema":      {{Text: "synth from-schema", Target: "synth-from-schema.md"}},
+	"pulse templates get":          {{Text: "templates", Target: "templates.md"}},
+	"pulse templates list":         {{Text: "templates", Target: "templates.md"}},
+	"pulse templates render":       {{Text: "templates", Target: "templates.md"}},
 	"pulse widen":                  {{Text: "parent groups", Target: "../format/parent-groups.md"}},
 }

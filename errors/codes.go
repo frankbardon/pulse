@@ -2192,8 +2192,9 @@ const (
 	PULSE_JOIN_TYPE_MISMATCH Code = "PULSE_JOIN_TYPE_MISMATCH"
 
 	// PULSE_JOIN_KIND_NOT_IMPLEMENTED indicates a join spec whose Kind
-	// is reserved but not implemented ("left", "outer", "anti"). Only
-	// "inner" is supported (empty == "inner").
+	// is not one a join runs: "inner" (empty == "inner"), "left",
+	// "anti" and "outer" run; any other kind is unknown. details.kind
+	// names the refused kind.
 	PULSE_JOIN_KIND_NOT_IMPLEMENTED Code = "PULSE_JOIN_KIND_NOT_IMPLEMENTED"
 
 	// PULSE_UNION_COHORT_CONFLICT indicates a request set both Cohort
@@ -2835,9 +2836,13 @@ const (
 	// or series group-keys present on one slot's Data rows but absent
 	// on another's. Compose-only overlays require strict cross-Request
 	// key alignment so the renderer can fold target values against the
-	// reference at byte-equal coordinates; there is no tolerant
-	// alignment (callers needing it pre-align their inputs or fall back
-	// to a multi-reference kind). Details carry the
+	// reference at byte-equal coordinates. One exemption:
+	// OVERLAY_CHISQ_VS_REF under params.reference_kind "sample" reads a
+	// row or column level one MATRIX slot lacks as zero counts (listed
+	// in summary.zero_read_levels) instead of refusing, but still
+	// refuses here when the two grids share no row level or no column
+	// level. Otherwise callers needing tolerant alignment pre-align their
+	// inputs or fall back to a multi-reference kind. Details carry the
 	// `reference` slot label, the offending `target` slot label, the
 	// `missing` key-set (keys present on the reference but absent from
 	// the target), and the `extra` key-set (keys present on the target
@@ -3258,10 +3263,14 @@ const (
 	// placeholders (`{{axis}}`, {"$var": "axis"}) for the for_each
 	// expansion, so a same-named template variable would make every such
 	// placeholder ambiguous; the declaration is refused rather than one
-	// reading silently winning. Raised at declaration validation (an
-	// author error, like PULSE_TEMPLATE_INVALID). Details carry the
-	// template under DetailTemplate, the shared name under
-	// DetailVariable, and the axis name's body path under "path".
+	// reading silently winning. A `$each` block's `as` binding follows the
+	// same rule: it may not share a name with a declared variable, an
+	// enclosing for_each / sweep axis or an enclosing `$each` binding, nor
+	// may an axis inside its body share the binding's name. Raised at
+	// declaration validation (an author error, like
+	// PULSE_TEMPLATE_INVALID). Details carry the template under
+	// DetailTemplate, the shared name under DetailVariable, and the axis
+	// name's (or the `as` key's) body path under "path".
 	PULSE_TEMPLATE_AXIS_COLLISION Code = "PULSE_TEMPLATE_AXIS_COLLISION"
 
 	// PULSE_TEMPLATE_EXPR_SPLICE indicates a template body carries a
@@ -3280,6 +3289,16 @@ const (
 	// DetailTemplate, the variable or axis name under DetailVariable, the
 	// body path under "path" and the slot name under "slot".
 	PULSE_TEMPLATE_EXPR_SPLICE Code = "PULSE_TEMPLATE_EXPR_SPLICE"
+
+	// PULSE_TEMPLATE_EACH_LIMIT indicates a render's `$each` blocks would
+	// expand to more elements than the fixed cap
+	// (template.MaxEachElements), counted across every block in the
+	// render with nested blocks counted per outer item. Raised at render,
+	// before the over-cap block expands. Details carry the template under
+	// DetailTemplate, the list variable under DetailVariable, the block's
+	// body path under "path", the cap under "limit" and the element count
+	// the block would have reached under "elements".
+	PULSE_TEMPLATE_EACH_LIMIT Code = "PULSE_TEMPLATE_EACH_LIMIT"
 
 	// PULSE_SPSS_DICT_INVALID indicates an SPSS `.sav` dictionary is
 	// structurally malformed: the file does not open with the `$FL2` /
@@ -3390,6 +3409,11 @@ const (
 	// whose dictionary parsed cleanly but whose data section declares an
 	// encoding this reader cannot decode.
 	//
+	// It is a READ-side refusal only: the `.sav` writer emits all three
+	// defined encodings (`--compression none|bytecode|zsav`), and an
+	// encoding it is asked for but does not know is
+	// PULSE_SPSS_COMPRESSION_INVALID.
+	//
 	// All three encodings the format defines are read —
 	// uncompressed (header compression flag 0), bytecode compression
 	// (flag 1, the SPSS save default) and ZSAV zlib block compression
@@ -3454,6 +3478,12 @@ const (
 	// rather than an error. Details carry "data" under
 	// DetailSPSSRecord and the byte offset of the offending command
 	// under DetailSPSSOffset.
+	//
+	// On the WRITE side it is the refusal of an encoding the `.sav` writer
+	// does not emit: a `--compression` / SPSSWriterOptions.Compression
+	// spelling outside none, bytecode and zsav (details "option" and
+	// "value"), or a dictionary request declaring a header flag outside
+	// 0, 1 and 2.
 	PULSE_SPSS_COMPRESSION_INVALID Code = "PULSE_SPSS_COMPRESSION_INVALID"
 
 	// PULSE_SPSS_DATA_TRUNCATED indicates an SPSS `.sav` data section
@@ -3551,6 +3581,22 @@ const (
 	// the same code, without count or row, for every `u64` variable — a
 	// risk, since only the data can say whether a value is that large.
 	PULSE_SPSS_INTEGER_INEXACT Code = "PULSE_SPSS_INTEGER_INEXACT"
+
+	// PULSE_SPSS_WALL_CLOCK_AMBIGUOUS indicates a `.sav` export under a
+	// non-UTC zone (ExportJob.TimeZone / `--tz`, ConvertJob.TimeZone) wrote
+	// `datetime` values that fall in a fall-back hour the zone's clock
+	// shows twice. A `.sav` DATETIME is a naive wall-clock second count
+	// with no offset slot, so the zoned export writes each instant's LOCAL
+	// reading, and two instants an hour apart in the repeated hour write
+	// the same number: the file cannot say which one it was. It is a
+	// WARNING, never a refusal (not even under Strict): every other value
+	// round-trips through `pulse import spss --source-tz <zone>`, and the
+	// repeated hour re-imports under `--dst-policy earlier|later`. Details
+	// carry the variable under DetailSPSSVariable, the cohort field under
+	// DetailSPSSField, the number of such values under DetailSPSSCount,
+	// the first one's 1-based cohort row under DetailSPSSFirstRow and the
+	// zone under DetailTimeZone.
+	PULSE_SPSS_WALL_CLOCK_AMBIGUOUS Code = "PULSE_SPSS_WALL_CLOCK_AMBIGUOUS"
 
 	// PULSE_SPSS_VALUE_COLLISION indicates two distinct SPSS values of one
 	// variable resolve to the same Pulse categorical dictionary entry, so
@@ -4819,13 +4865,13 @@ const (
 	DetailSPSSPulseType = "pulse_type"
 
 	// DetailSPSSCount is the CodedError.Details key carrying how many
-	// values a PULSE_SPSS_INTEGER_INEXACT diagnostic covers in its
-	// variable.
+	// values a PULSE_SPSS_INTEGER_INEXACT or PULSE_SPSS_WALL_CLOCK_AMBIGUOUS
+	// diagnostic covers in its variable.
 	DetailSPSSCount = "count"
 
 	// DetailSPSSFirstRow is the CodedError.Details key carrying the
-	// 1-based cohort row of the first value a PULSE_SPSS_INTEGER_INEXACT
-	// diagnostic covers.
+	// 1-based cohort row of the first value a PULSE_SPSS_INTEGER_INEXACT or
+	// PULSE_SPSS_WALL_CLOCK_AMBIGUOUS diagnostic covers.
 	DetailSPSSFirstRow = "first_row"
 
 	// DetailSPSSCharset is the CodedError.Details key carrying the
@@ -5318,6 +5364,7 @@ var allCodes = []Code{
 	PULSE_TEMPLATE_RENDER_INVALID,
 	PULSE_TEMPLATE_AXIS_COLLISION,
 	PULSE_TEMPLATE_EXPR_SPLICE,
+	PULSE_TEMPLATE_EACH_LIMIT,
 	PULSE_SPSS_DICT_INVALID,
 	PULSE_SPSS_DICT_TRUNCATED,
 	PULSE_SPSS_FILE_EMPTY,
@@ -5339,6 +5386,7 @@ var allCodes = []Code{
 	PULSE_SPSS_DATE_WIDENED,
 	PULSE_SPSS_TYPE_NOT_RESTORED,
 	PULSE_SPSS_INTEGER_INEXACT,
+	PULSE_SPSS_WALL_CLOCK_AMBIGUOUS,
 	PULSE_SPSS_VALUE_COLLISION,
 	PULSE_SPSS_MEASURE_LEVEL_MISMATCH,
 	PULSE_SPSS_NULL_TOKEN_COLLISION,

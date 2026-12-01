@@ -268,8 +268,8 @@ func validateFacetWithOptions(head cohortHead, warns *[]encx.CohesionWarning, re
 				map[string]any{"field": name})
 			continue
 		}
-		// A set_*, vec_* or datetime field is refused, as the run
-		// refuses it before any record is read.
+		// A vec_* field is refused, as the run refuses it before any
+		// record is read.
 		if ce := FacetFieldTypeRefusal(f); ce != nil {
 			addCodedError(env, ce)
 			continue
@@ -381,12 +381,6 @@ func ValidateFacetFromBytes(data []byte, req *types.FacetRequest) *descriptor.En
 	return ValidateFacet(bytes.NewReader(data), req)
 }
 
-// facetIsNumeric is the facet-side numeric predicate. Intentionally
-// excludes the bit-packed bool encoding (packed_bool) — a histogram or
-// percentile profile over a binary indicator is degenerate (one or two
-// buckets), so refusing it is more useful than producing the trivial
-// answer. Widen only when a facet operator actually wants 0/1 numeric
-// stats. Canonical broader predicate: encoding.FieldType.IsNumericForAnalytics.
 // FacetNotMeaningfulWarnings are the PULSE_AGG_NOT_MEANINGFUL_FOR_CATEGORICAL
 // warnings for one faceted field: numeric_percentiles and
 // include_histogram compute nothing for a non-numeric field (the
@@ -398,7 +392,7 @@ func ValidateFacetFromBytes(data []byte, req *types.FacetRequest) *descriptor.En
 // A labelled integer-coded field (FacetCodedField) is tallied as
 // discrete codes, so it is non-numeric here.
 func FacetNotMeaningfulWarnings(req *types.FacetRequest, f *encoding.Field) []descriptor.EnvelopeEntry {
-	if req == nil || f == nil || (facetIsNumeric(f.Type) && !FacetCodedField(req, f)) {
+	if req == nil || f == nil || (FacetIsNumeric(f.Type) && !FacetCodedField(req, f)) {
 		return nil
 	}
 	var out []descriptor.EnvelopeEntry
@@ -455,26 +449,36 @@ func FacetTypeUnsupported(f *encoding.Field) *errors.CodedError {
 
 // FacetFieldTypeRefusal is the rich facet's (FacetSchema's) field-type
 // rule for a faceted or additive field f: a categorical or packed_bool
-// field is tallied as discrete values, a facetIsNumeric field
-// summarised numerically (or, coded, as discrete codes — always a
-// numeric type); every other type — a set_*, a vec_*, a datetime — is
-// refused FacetTypeUnsupported. The one rule predict
-// (validateFacetWithOptions) and the runtime (service's
-// validateFacetSchemaRequest, before any record is read) share; before,
-// predict judged such a request valid and the run refused it.
+// field is tallied as discrete values, a set_* field per member (Kind
+// "set"), a FacetIsNumeric field — a datetime included, over epoch
+// seconds — summarised numerically (or, coded, as discrete codes); a
+// vec_* field is refused FacetTypeUnsupported, as is any type no arm
+// names. The one rule predict (validateFacetWithOptions) and the
+// runtime (service's validateFacetSchemaRequest, before any record is
+// read) share.
 func FacetFieldTypeRefusal(f *encoding.Field) *errors.CodedError {
-	if f == nil || f.Type.IsCategorical() || f.Type == encoding.FieldTypePackedBool || facetIsNumeric(f.Type) {
+	if f == nil || f.Type.IsCategorical() || f.Type.IsSet() || f.Type == encoding.FieldTypePackedBool || FacetIsNumeric(f.Type) {
 		return nil
 	}
 	return FacetTypeUnsupported(f)
 }
 
-func facetIsNumeric(t encoding.FieldType) bool {
+// FacetIsNumeric is the facet-side numeric predicate: the field types
+// a rich facet summarises numerically (FacetNumeric) — u4–u64, f32,
+// f64, decimal128, date (epoch days) and datetime (epoch seconds). The
+// one predicate predict (FacetNotMeaningfulWarnings, the overlay
+// host-arm gate) and the runtime accumulator choice
+// (service.newKindAccumulator) share. It intentionally excludes the
+// bit-packed bool encoding (packed_bool): a histogram or percentile
+// profile over a binary indicator is degenerate, so it is tallied as
+// discrete "1" / "0" instead. Canonical broader predicate:
+// encoding.FieldType.IsNumericForAnalytics.
+func FacetIsNumeric(t encoding.FieldType) bool {
 	switch t {
 	case encoding.FieldTypeU4,
 		encoding.FieldTypeU8, encoding.FieldTypeU16, encoding.FieldTypeU32, encoding.FieldTypeU64,
 		encoding.FieldTypeF32, encoding.FieldTypeF64,
-		encoding.FieldTypeDate,
+		encoding.FieldTypeDate, encoding.FieldTypeDateTime,
 		encoding.FieldTypeDecimal128:
 		return true
 	}

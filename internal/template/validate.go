@@ -117,6 +117,15 @@ func parseFaultMessage(err error) string {
 //   - a malformed body marker, guard, or
 //     interpolation token                → PULSE_TEMPLATE_INVALID
 //   - a `$when` on the root body         → PULSE_TEMPLATE_INVALID
+//   - a malformed `$each` block, one
+//     outside an array element, or one
+//     naming an undeclared or non-list
+//     variable                           → PULSE_TEMPLATE_INVALID
+//   - a variable, axis, or `$each`
+//     binding sharing a name with
+//     another in scope                   → PULSE_TEMPLATE_AXIS_COLLISION
+//   - a `{{token}}` in an expression
+//     slot                               → PULSE_TEMPLATE_EXPR_SPLICE
 //
 // Two things are deliberately NOT faults here. Required together with a
 // default is legal: the default resolves the variable, so the pair can
@@ -135,9 +144,9 @@ func parseFaultMessage(err error) string {
 // template with an unparseable date default must not lie in wait until
 // someone renders it.
 //
-// The body is scanned too, but only for the three pieces of template
-// syntax it carries — slot markers, `$when` guards, and `{{token}}`
-// interpolation. Every name they reference must be DECLARED. A body that
+// The body is scanned too, but only for the four pieces of template
+// syntax it carries — slot markers, `$when` guards, `{{token}}`
+// interpolation, and `$each` blocks. Every name they reference must be DECLARED. A body that
 // says `{"$var": "metrc"}` when the template declares `metric` is a
 // template author's typo, so it is PULSE_TEMPLATE_INVALID and it fails
 // here, at registration, rather than lying in wait until someone renders.
@@ -278,6 +287,25 @@ func validateVarType(t *Template, v *Variable) error {
 				"; a list element type must be one of "+scalarTypeList())
 		}
 	}
+	return validateClass(t, v)
+}
+
+// validateClass checks the optional field-class slot: a member of
+// AllFieldClasses, declared only on a variable that names cohort fields
+// (a field, or a list of field items).
+func validateClass(t *Template, v *Variable) error {
+	if v.Class == "" {
+		return nil
+	}
+	if !v.Class.Valid() {
+		return invalidVar(t, v.Name, "template variable "+strconv.Quote(v.Name)+
+			" declares unrecognised `class` "+strconv.Quote(v.Class.String())+
+			"; valid classes are "+fieldClassList())
+	}
+	if !v.BindsFields() {
+		return invalidVar(t, v.Name, "template variable "+strconv.Quote(v.Name)+
+			" declares `class` but is not a field variable; `class` narrows a `field` variable or a `list` of `field` items")
+	}
 	return nil
 }
 
@@ -309,7 +337,7 @@ func validateDefault(t *Template, v *Variable) error {
 
 // validateBodyReferences walks the decoded body and checks every variable
 // reference against the declared set, plus the well-formedness of the
-// three markers themselves.
+// four forms themselves.
 //
 // It runs after validateVariables so the declared set is known to be
 // coherent, and it runs on EVERY validation — including the one Resolve
@@ -339,7 +367,7 @@ func validateBodyReferences(t *Template, opts ValidateOptions) error {
 			declared[v.Name] = struct{}{}
 		}
 	}
-	return (&bodyScan{t: t, declared: declared, exprParams: opts.ExprParams}).value(body, bodyPath, nil, nil)
+	return (&bodyScan{t: t, declared: declared, exprParams: opts.ExprParams}).value(body, bodyPath, nil, nil, nil)
 }
 
 // bodyScan is the declaration-time body walker. It mirrors the render
@@ -357,20 +385,27 @@ type bodyScan struct {
 // value dispatches on the node's JSON kind. axes is the for_each axis
 // scope in force at the node, exactly as in the render walk. keys is the
 // node's JSON key path from the body root, array indices dropped — what
-// the expression-slot list (internal/exprslots) matches.
-func (s *bodyScan) value(v any, path string, keys []string, axes axisScope) error {
+// the expression-slot list (internal/exprslots) matches. binds is the
+// `$each` binding scope, names bound to nil (the scan resolves nothing).
+func (s *bodyScan) value(v any, path string, keys []string, axes axisScope, binds bindings) error {
 	switch node := v.(type) {
 	case map[string]any:
-		return s.object(node, path, keys, axes, nil)
+		return s.object(node, path, keys, axes, nil, binds)
 	case []any:
 		for i, e := range node {
-			if err := s.value(e, indexPath(path, i), keys, axes); err != nil {
+			if obj, ok := e.(map[string]any); ok && isEach(obj) {
+				if err := s.each(obj, indexPath(path, i), keys, axes, binds); err != nil {
+					return err
+				}
+				continue
+			}
+			if err := s.value(e, indexPath(path, i), keys, axes, binds); err != nil {
 				return err
 			}
 		}
 		return nil
 	case string:
-		return s.text(node, path, keys, axes)
+		return s.text(node, path, keys, axes, binds)
 	default:
 		return nil
 	}
@@ -379,19 +414,16 @@ func (s *bodyScan) value(v any, path string, keys []string, axes axisScope) erro
 // object checks a marker, a guard, and every key, in that order.
 // swept mirrors the render walk: the scope a sweep object's request,
 // overlays and label walk in, nil outside a declared sweep.
-func (s *bodyScan) object(obj map[string]any, path string, keys []string, axes, swept axisScope) error {
+func (s *bodyScan) object(obj map[string]any, path string, keys []string, axes, swept axisScope, binds bindings) error {
+	if isEach(obj) {
+		return eachOutsideArray(s.t, path)
+	}
 	if isLoneMarkerKey(obj) {
-		return s.marker(obj[markerKey], path, axes)
+		return s.marker(obj[markerKey], path, axes, binds)
 	}
 
-	if raw, guarded := obj[guardKey]; guarded {
-		name, ok := guardVarName(raw)
-		if !ok {
-			return invalidGuardValue(s.t, path, raw)
-		}
-		if !s.isDeclared(name) {
-			return undeclaredRef(s.t, name, path, subjectGuard)
-		}
+	if err := s.guard(obj, path, binds); err != nil {
+		return err
 	}
 
 	// A for_each item's axes scope its other keys; an axis sharing a
@@ -406,8 +438,8 @@ func (s *bodyScan) object(obj map[string]any, path string, keys []string, axes, 
 		return err
 	}
 	for _, a := range append(itemAx, sweepAx...) {
-		if s.isDeclared(a.name) {
-			return axisCollision(s.t, a)
+		if err := checkScope(s.t, a, s.isDeclared, axes, binds); err != nil {
+			return err
 		}
 	}
 	inner := axes.with(itemAx)
@@ -431,28 +463,64 @@ func (s *bodyScan) object(obj map[string]any, path string, keys []string, axes, 
 		}
 		childKeys := append(keys[:len(keys):len(keys)], key)
 		if key == exprslots.ParamsKey {
-			if err := s.extensionParams(obj, childPath(path, key), scope); err != nil {
+			if err := s.extensionParams(obj, childPath(path, key), scope, binds); err != nil {
 				return err
 			}
 		}
 		if sub, ok := obj[key].(map[string]any); ok && key == sweepKey && len(sweepAx) > 0 {
-			if err := s.object(sub, childPath(path, key), childKeys, scope, scope.with(sweepAx)); err != nil {
+			if err := s.object(sub, childPath(path, key), childKeys, scope, scope.with(sweepAx), binds); err != nil {
 				return err
 			}
 			continue
 		}
-		if err := s.value(obj[key], childPath(path, key), childKeys, scope); err != nil {
+		if err := s.value(obj[key], childPath(path, key), childKeys, scope, binds); err != nil {
 			return err
 		}
 	}
 	return nil
 }
 
+// guard checks obj's `$when` guard, if any: a non-empty string naming a
+// declared variable or a `$each` binding in scope.
+func (s *bodyScan) guard(obj map[string]any, path string, binds bindings) error {
+	raw, guarded := obj[guardKey]
+	if !guarded {
+		return nil
+	}
+	name, ok := guardVarName(raw)
+	if !ok {
+		return invalidGuardValue(s.t, path, raw)
+	}
+	if !s.isDeclared(name) && !binds.has(name) {
+		return undeclaredRef(s.t, name, path, subjectGuard)
+	}
+	return nil
+}
+
+// each checks a `$each` block standing as an array element under the
+// rules shared with the render walk (each.go), then scans its body with
+// the binding in scope. The body sits where the block does, so it is
+// matched against the expression-slot list under the array's key path.
+func (s *bodyScan) each(obj map[string]any, path string, keys []string, axes axisScope, binds bindings) error {
+	blk, err := parseEach(s.t, obj, path)
+	if err != nil {
+		return err
+	}
+	if err := checkScope(s.t, itemAxis{name: blk.as, owner: eachKey, path: blk.asPath},
+		s.isDeclared, axes, binds); err != nil {
+		return err
+	}
+	if err := s.guard(obj, path, binds); err != nil {
+		return err
+	}
+	return s.value(blk.body, blk.bodyPath, keys, axes, binds.with(blk.as, nil))
+}
+
 // marker checks a lone-`$var` object. The near-miss shapes — a non-string
 // value, an empty name — are rejected here rather than passed through as
 // literal data, because literal data carrying a `$var` key can only ever
 // fail the post-render strict decode with a far worse message.
-func (s *bodyScan) marker(raw any, path string, axes axisScope) error {
+func (s *bodyScan) marker(raw any, path string, axes axisScope, binds bindings) error {
 	name, ok := raw.(string)
 	if !ok {
 		return invalidAt(s.t, path, "", "template body at "+path+" carries a lone "+
@@ -464,7 +532,7 @@ func (s *bodyScan) marker(raw any, path string, axes axisScope) error {
 		return invalidAt(s.t, path, "", "template body at "+path+" carries a "+
 			strconv.Quote(markerKey)+" marker with an empty variable name")
 	}
-	if !s.isDeclared(name) && !axes.has(name) {
+	if !s.isDeclared(name) && !axes.has(name) && !binds.has(name) {
 		return undeclaredRef(s.t, name, path, subjectMarker)
 	}
 	return nil
@@ -481,17 +549,18 @@ func (s *bodyScan) marker(raw any, path string, axes axisScope) error {
 // the `{{{{` escape (walkInterpolation consumes it as literal text, never
 // a token) and a whole-value {"$var": …} marker (an object, never
 // reaching this walk). A for_each or sweep axis token is refused too:
-// that expansion would splice the axis value's text in the same way.
-func (s *bodyScan) text(str, path string, keys []string, axes axisScope) error {
+// that expansion would splice the axis value's text in the same way, and
+// so is a `$each` binding's token.
+func (s *bodyScan) text(str, path string, keys []string, axes axisScope, binds bindings) error {
 	if !strings.Contains(str, interpOpen) {
 		return nil
 	}
 	slot, inExpr := exprslots.Match(keys)
 	return walkInterpolation(s.t, str, path, func(string) {}, func(name string) error {
 		if inExpr {
-			return exprSplice(s.t, name, path, slot.Name, axes.has(name))
+			return exprSplice(s.t, name, path, slot.Name, spliceWhat(name, axes, binds))
 		}
-		if axes.has(name) {
+		if axes.has(name) || binds.has(name) {
 			return nil
 		}
 		if !s.isDeclared(name) {
@@ -511,7 +580,7 @@ func (s *bodyScan) text(str, path string, keys []string, axes axisScope) error {
 // details.type_templated). Variables and axis tokens alike, as in a
 // built-in slot; the normal descent then walks the params object as
 // usual.
-func (s *bodyScan) extensionParams(obj map[string]any, path string, axes axisScope) error {
+func (s *bodyScan) extensionParams(obj map[string]any, path string, axes axisScope, binds bindings) error {
 	if len(s.exprParams) == 0 {
 		return nil
 	}
@@ -539,7 +608,7 @@ func (s *bodyScan) extensionParams(obj map[string]any, path string, axes axisSco
 		}
 		at := childPath(path, key)
 		if err := walkInterpolation(s.t, str, at, func(string) {}, func(name string) error {
-			err := exprSplice(s.t, name, at, exprslots.SlotExtensionParam, axes.has(name))
+			err := exprSplice(s.t, name, at, exprslots.SlotExtensionParam, spliceWhat(name, axes, binds))
 			if templated {
 				markTemplatedType(err)
 			}
@@ -579,18 +648,26 @@ func markTemplatedType(err error) {
 	ce.Message += "; the object's `type` is itself template syntax, so a params key any instance operator flags as an expression is held to this rule"
 }
 
+// spliceWhat names, for the splice fault's prose, what a token names: a
+// for_each or sweep axis (that expansion would splice the axis value's
+// text), a `$each` binding (the render would splice the item's), or a
+// template variable.
+func spliceWhat(name string, axes axisScope, binds bindings) string {
+	switch {
+	case axes.has(name):
+		return "axis"
+	case binds.has(name):
+		return strconv.Quote(eachKey) + " binding"
+	}
+	return "variable"
+}
+
 // exprSplice builds the `{{token}}`-inside-an-expression fault. It is a
 // template AUTHOR error caught at declaration, whatever the variable
-// would resolve to.
-func exprSplice(t *Template, name, path, slot string, axis bool) error {
+// would resolve to. what is spliceWhat's noun.
+func exprSplice(t *Template, name, path, slot, what string) error {
 	details := renderDetails(t, name, path)
 	details["slot"] = slot
-	what := "variable"
-	if axis {
-		// A for_each or sweep axis: that expansion would splice the
-		// axis value's text.
-		what = "axis"
-	}
 	return errors.NewCodedErrorWithDetails(errors.PULSE_TEMPLATE_EXPR_SPLICE,
 		"template body at "+path+": "+string(subjectInterp)+" interpolates "+what+" "+strconv.Quote(name)+
 			" into an expression ("+slot+" slot); a template never splices text into an expression — "+
@@ -709,6 +786,15 @@ func observedKind(value any) string {
 func targetList() string {
 	out := make([]string, 0, len(allTargets))
 	for _, k := range allTargets {
+		out = append(out, strconv.Quote(k.String()))
+	}
+	return strings.Join(out, ", ")
+}
+
+// fieldClassList renders the valid field-class spellings for error prose.
+func fieldClassList() string {
+	out := make([]string, 0, len(allFieldClasses))
+	for _, k := range allFieldClasses {
 		out = append(out, strconv.Quote(k.String()))
 	}
 	return strings.Join(out, ", ")

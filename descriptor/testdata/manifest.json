@@ -332,6 +332,33 @@
         }
       },
       {
+        "name": "templates list",
+        "description": "List the request templates under the configured template directories: name, target, variable names, source file, shadowed copies, broken files",
+        "annotations": {
+          "streamable": false,
+          "deterministic": true,
+          "expensive": false
+        }
+      },
+      {
+        "name": "templates get",
+        "description": "Print one request template's declaration: target, variables with their types, defaults and enum values, and the body",
+        "annotations": {
+          "streamable": false,
+          "deterministic": true,
+          "expensive": false
+        }
+      },
+      {
+        "name": "templates render",
+        "description": "Render a request template with variable values into request JSON, strictly decoded against its target (never run, no cohort opened)",
+        "annotations": {
+          "streamable": false,
+          "deterministic": true,
+          "expensive": false
+        }
+      },
+      {
         "name": "examples data",
         "description": "Write the cohorts the built-in examples and the Analysis Guide read into a directory, from CSVs and schemas embedded in the binary (refuses existing fixture files unless --overwrite)",
         "annotations": {
@@ -5989,7 +6016,7 @@
               {
                 "name": "buckets",
                 "type": "[]bucket",
-                "description": "Per-bucket records, ordered by emission; each entry carries {key, period_start, period_end, count}."
+                "description": "Per-bucket records, ordered by emission; each entry carries {key, period_start, period_end, count}. Under return.date_instants a bucket also carries period_start_at: the RFC 3339 instant, with its UTC offset, at which its period begins in the slot's zone (local midnight; an hour's start, the earlier instant of a fall-back hour). Absent where the bucket has no single instant: a per-row zone field, a date column, fiscal_offset, day_of_week and hour_of_day."
               }
             ],
             "mergeability": "mergeable"
@@ -12578,7 +12605,7 @@
         ]
       }
     ],
-    "error_codes_count": 481,
+    "error_codes_count": 483,
     "error_domains": [
       "CLI",
       "DATA",
@@ -12967,6 +12994,7 @@
       "PULSE_SPSS_VALUE_COLLISION",
       "PULSE_SPSS_VALUE_LABELS_DROPPED",
       "PULSE_SPSS_VERY_LONG_STRING_INVALID",
+      "PULSE_SPSS_WALL_CLOCK_AMBIGUOUS",
       "PULSE_SPSS_WIDTH_OVERFLOW",
       "PULSE_SPSS_ZSAV_BLOCK_CORRUPT",
       "PULSE_SPSS_ZSAV_INVALID",
@@ -13001,6 +13029,7 @@
       "PULSE_SYNTH_RULE_VALUE_INVALID",
       "PULSE_SYNTH_SOURCE_REQUIRED",
       "PULSE_TEMPLATE_AXIS_COLLISION",
+      "PULSE_TEMPLATE_EACH_LIMIT",
       "PULSE_TEMPLATE_EXPR_SPLICE",
       "PULSE_TEMPLATE_INVALID",
       "PULSE_TEMPLATE_NOT_FOUND",
@@ -13109,7 +13138,7 @@
       },
       {
         "name": "pulse_facet_schema",
-        "description": "CALL TO SUMMARISE SEVERAL FIELDS AT ONCE WITH COUNTS, NULLS, STATS OR HISTOGRAMS. Multi-field rich facet endpoint. Returns per-field summaries (discrete value/count lists with null tallies for categorical/boolean/geo fields; streaming statistics — count, sum, min, max, mean, stddev — for numeric fields), with optional `numeric_percentiles` (forces a buffered per-field sort), `include_histogram` + `histogram_range` + `histogram_bins` for fixed-width binning, `discrete_top_k` truncation, and `additive_fields` contribution counts that strip the field's own filter clauses so you can report 'if I added value V to my filter on F, this is the population that survives'. Filterers reuse the standard FILTER_* surface. Use this instead of repeated pulse_facet calls when summarising more than one field, when you need counts (not just distinct values), or when building a faceted UI. A `union` in place of `cohort` summarises several cohorts read as one; facet union_source_field (default _source) to count records per member."
+        "description": "CALL TO SUMMARISE SEVERAL FIELDS AT ONCE WITH COUNTS, NULLS, STATS OR HISTOGRAMS. Multi-field rich facet endpoint. Returns per-field summaries, each tagged by `kind`: `discrete` value/count lists with null tallies for categorical/boolean/geo fields; `numeric` streaming statistics — count, sum, min, max, mean, stddev — for numeric fields, and for a datetime field the same over epoch seconds plus `min_iso` / `max_iso` (the bounds as RFC 3339 literals); `set` per-member counts plus `empty_count` (records selecting no member, distinct from nulls) for set_* multi-response fields. Give an unknown `kind` a default arm. Options: `numeric_percentiles` (forces a buffered per-field sort), `include_histogram` + `histogram_range` + `histogram_bins` for fixed-width binning, `discrete_top_k` truncation, and `additive_fields` contribution counts that strip the field's own filter clauses so you can report 'if I added value V to my filter on F, this is the population that survives'. Filterers reuse the standard FILTER_* surface. Use this instead of repeated pulse_facet calls when summarising more than one field, when you need counts (not just distinct values), or when building a faceted UI. A `union` in place of `cohort` summarises several cohorts read as one; facet union_source_field (default _source) to count records per member."
       },
       {
         "name": "pulse_import",
@@ -13182,6 +13211,14 @@
       {
         "name": "pulse_skills_list",
         "description": "CALL TO DISCOVER WHICH SKILLS EXIST BEFORE AUTHORING AN UNFAMILIAR REQUEST. List the embedded skill pack: topical guides (request design, statistical testing, regression, compose, crosstab, cohort schema, SPSS, synthetic data, ...) and one atomic skill per operator (`op-*`), tool (`tool-*`) and field type (`type-*`). Each entry is {name, description, applies_to}. Unscoped, the list is very large (over 100 KB: an entry per operator, tool and field type), so pass `intent` (an intent-taxonomy ID; the `intents` skill lists every ID with its example questions) to list only that intent's skills, ranked: the intents skill, design skills covering its operators, then their atomic skills basic to advanced; an unknown one is PULSE_RECOMMEND_INTENT_UNKNOWN, whose details.valid lists every ID. Fetch a skill's markdown body via pulse_skills_get."
+      },
+      {
+        "name": "pulse_template_render",
+        "description": "CALL TO TURN A STORED REQUEST TEMPLATE PLUS VARIABLE VALUES INTO REQUEST JSON. Args: `name` (from pulse_templates) and `vars`, an object of variable values keyed by variable name (omit a variable to use its default; an undeclared key is PULSE_TEMPLATE_VAR_UNKNOWN). Returns {name, target, rendered}: `rendered` is the substituted request JSON, strictly decoded against `target`'s request shape. NOTHING RUNS and no cohort is opened — render checks shape only, so validate `rendered` with pulse_predict (a composed, chain or facet target goes under that root key; sample has no predict), then execute it with the tool for that target. Failures are the PULSE_TEMPLATE_* codes (missing, unknown or mistyped variables, an unresolved marker, a body that does not decode); pulse_errors_lookup explains each."
+      },
+      {
+        "name": "pulse_templates",
+        "description": "CALL TO FIND A STORED REQUEST TEMPLATE AND THE VARIABLES IT TAKES. A request template is a parameterised request this deployment keeps ready: you supply variable values, pulse_template_render fills them in. Without `name`, lists every template in name order: `templates` [{name, description, target, variables (names, author order), shadow_count (same-named templates a higher-precedence directory overrides), broken + error (the file stopped parsing; a broken entry with no target never parsed and cannot be fetched)}]; an empty list (never an error) when none are configured. With `name`, returns `template` {name, description, target, variables}: each variable's full declaration — type (string, number, integer, boolean, field, enum, list, date, period), required, default, enum values, list item type, field class, description. With `name` and `cohort` (a .pulse path, as pulse_inspect takes it), each field variable (a `field`, or a `list` of `field` items) also lists `fields` [{name, type, class, dictionary}]: the cohort fields it may name, narrowed by its `class` (numeric, categorical, datetime or set), a categorical or set field's dictionary values capped at 100 with `truncated`; only the cohort header is read, and pulse_predict stays the authority on whether the rendered request runs. `target` names the request root the template renders (request, composed, chain, facet or sample). No host path is ever returned: names are directory-relative, and an error's file is named as `\u003cname\u003e.json`."
       }
     ],
     "cohort_types": [
@@ -14616,7 +14653,11 @@
       },
       {
         "name": "facet-design",
-        "description": "FacetSchema endpoint — per-field summaries, histograms, additive contribution counts, streamability tradeoffs, FACET-host overlay kinds against a Population. Per-OVERLAY math in op-overlay-* atomics."
+        "description": "Entry point for the FacetSchema endpoint — per-field summaries by kind (discrete, numeric, set), datetime ISO bounds, histograms, additive contribution counts, streamability tradeoffs, and which focused facet skill answers the population-overlay questions."
+      },
+      {
+        "name": "facet-overlays",
+        "description": "FACET-host overlays — population-comparison layers on a FacetSchema result (FacetRequest.Overlays), the legal kinds and their host arms, the shared Ref.Population contract, the set-host refusal, streamability and warnings. Per-OVERLAY math in op-overlay-* atomics."
       },
       {
         "name": "feature-engineering",
@@ -14656,7 +14697,11 @@
       },
       {
         "name": "join-design",
-        "description": "Pushdown hash-join surface — Request.Joins envelope, JoinSpec, OnPair key-type compatibility, As-prefix, limits, and validating a join before running it."
+        "description": "Pushdown hash-join surface — Request.Joins envelope, JoinSpec, the inner / left / anti / outer kinds and their null fill, limits, and validating a join before running it. Key types and the As prefix in join-keys."
+      },
+      {
+        "name": "join-keys",
+        "description": "Join keys — which OnPair key types pair, why set and vector keys are refused, exact u64 and decimal128 keys, and the As prefix that resolves field collisions. Routed from join-design."
       },
       {
         "name": "label-display",
@@ -15676,7 +15721,7 @@
       },
       {
         "name": "request-templating",
-        "description": "Stored parameterised JSON requests — the {target, variables, body} wrapper, $var / {{}} / $when substitution, the variable types, directory discovery, hot reload, and the PULSE_TEMPLATE_* family. Not expr-lang."
+        "description": "Stored parameterised JSON requests — the {target, variables, body} wrapper, $var / {{}} / $when / $each substitution, the variable types, directory discovery, hot reload, and the PULSE_TEMPLATE_* family. Not expr-lang."
       },
       {
         "name": "response-components",
@@ -15685,6 +15730,10 @@
       {
         "name": "response-shaping",
         "description": "The request `return` block — choose which parts of a response come back (presets, include / exclude paths) and how many significant digits floats carry on the wire; what is projected, what stays exact, and how it composes with streaming and instance defaults."
+      },
+      {
+        "name": "response-shaping-compute",
+        "description": "What a `return` selection saves — an excluded response part is never computed (nor validated), which kept consumers veto the skip, and why predict is the validator. Topical design; the `return` block itself in response-shaping."
       },
       {
         "name": "sem-bootstrap",
@@ -15879,12 +15928,24 @@
         "description": "Entry point for synthetic data — `pulse synth from-schema` vs `pulse synth from-profile` (CLI + library; no MCP tool), the spec shape, the distribution registry, the determinism rule, and which focused synth skill answers each question."
       },
       {
+        "name": "template-substitution",
+        "description": "Request-template body syntax — the four substitution forms ($var slot markers, {{}} string sugar, $when guards, $each repeated array elements), their scoping beside for_each / sweep axes, and the refusals each raises. Entry skill: request-templating."
+      },
+      {
         "name": "test-variant-options",
         "description": "The long per-variant option text the op-test-* Params tables point at — the CUPED `covariate` adjustment of the t-family and the two-proportion test (and its formula fallback), the one-proportion `p0` test, the `reference` level, the chi-square `expected` goodness-of-fit map, and the methodological options `variance`, `exact`, `correct` and `interval`. Read once, shared by every test that offers the option."
       },
       {
         "name": "time-zones",
         "description": "Time zones end to end — which zone a request uses, how a datetime buckets by local calendar day, import in a source zone with DST policy, native timestamps, local-offset export and the tz database version. Topical design."
+      },
+      {
+        "name": "time-zones-export",
+        "description": "Rendering datetimes in a zone on the way out — export and convert --tz offset literals per format, the SPSS local wall clock and its fall-back-hour warning, and how a zoned file re-imports. Topical design; which zone a request reads in time-zones."
+      },
+      {
+        "name": "time-zones-per-row",
+        "description": "Per-row zones — a categorical field of IANA names read per record (slot tz_field, request time_zone_field, a cohort's stored zone_field), its inheritance, refusals and what a null zone cell does. Topical design; which zone a request uses in time-zones."
       },
       {
         "name": "tool-cohorts-list",
@@ -15997,6 +16058,14 @@
       {
         "name": "tool-skills-list",
         "description": "List the skill pack — domain guides and atomic operator/type/tool refs, deployment-added skills included."
+      },
+      {
+        "name": "tool-template-render",
+        "description": "Render a stored request template with variable values into request JSON, strictly decoded against its target — never run."
+      },
+      {
+        "name": "tool-templates",
+        "description": "List the stored request templates, or get one template's variable declarations — the form a render call fills."
       },
       {
         "name": "type-categorical-u16",
@@ -16339,12 +16408,17 @@
       "name": "hash_join",
       "max_joins_per_request": 1,
       "kinds": [
-        "inner"
+        "inner",
+        "left",
+        "anti",
+        "outer"
       ],
       "spill_bytes": 0,
       "limitations": [
         "At most one joins entry per request — PULSE_JOIN_TOO_MANY otherwise.",
-        "Inner join only — any other kind is PULSE_JOIN_KIND_NOT_IMPLEMENTED.",
+        "Kinds follow SQL: inner (the default) drops an unmatched left row; left keeps every left row, an unmatched one with every right field null (never 0, an empty set or a zero vector), and makes every right field nullable; anti keeps only the unmatched left rows, as the left schema alone (as and the field-collision rule do not apply); outer keeps every left row as left does, then every right row no left row matched with every left field null, and makes every left and right field nullable. Any other kind is PULSE_JOIN_KIND_NOT_IMPLEMENTED.",
+        "A null key never matches, not even a null: inner drops the row, left, anti and outer emit it unmatched (outer on either side). Keys are never coalesced.",
+        "An outer join runs the buffered processor arm (its unmatched right rows follow the exhausted left side); predict's streamable_reasons names it.",
         "No spill — the right (build) side is held in memory in full.",
         "The build side is always the joins[].right cohort, whichever side is smaller.",
         "Key type compatibility per on[] pair: identical types match, categorical_* match each other, and the unsigned-integer + float + date family is interchangeable except u64 against f32 / f64 (PULSE_JOIN_TYPE_MISMATCH, details.reason \"u64_float_key\"). decimal128 matches only decimal128 and compares on its exact 128-bit mantissa, never the float64 echo.",
@@ -16522,7 +16596,7 @@
         {
           "name": "spss",
           "overlay_support": "warn_and_skip",
-          "time_zone": "refused"
+          "time_zone": "local_wall_clock"
         },
         {
           "name": "tsv",
@@ -17074,7 +17148,7 @@
         "ref_kinds": [],
         "buffered": true,
         "multi_layer": true,
-        "description": "Compose overlay: whole-matrix χ² test of each target slot's crosstab against the reference slot's, as two independent tables. Over C, the cells the reference shows (ref_cell \u003e 0): expected = ref_cell · target_N / ref_N (both totals over C), χ² = Σ_C (target_cell − expected)² / expected, df = |C| − 1 — R's chisq.test(target[C], p = ref[C], rescale.p = TRUE), the same p-values as TEST_CHISQ. A target count outside C warns PULSE_OVERLAY_REF_ZERO once per cell. payload.scalar is the p-value; the layer summary carries statistic, parameters.df and p_value. target_N 0, ref_N 0 or every expected 0 leaves both null with one PULSE_OVERLAY_REF_ZERO; any expected count below 5 warns PULSE_OVERLAY_EXPECTED_LOW once. params.reference_kind sample treats the reference as a second sample: the 2 x |C| homogeneity test, R's chisq.test(rbind(target[C], ref[C])), over C, the cells with target + ref \u003e 0 (a cell absent on one side reads 0 there), df = |C| − 1; a probability-weighted slot is scaled to its own Kish n_eff. Several targets fan out: one layer per target in targets order, each the single-target layer for its (reference, target) pair, named `\u003cname\u003e__\u003ctarget\u003e` (one target keeps the spec's name), capped by options.max_panel_targets (default 16; PULSE_OVERLAY_PANEL_TARGETS_OVER_CAP); a multiplicity block maps onto every layer.",
+        "description": "Compose overlay: whole-matrix χ² test of each target slot's crosstab against the reference slot's, as two independent tables. Over C, the cells the reference shows (ref_cell \u003e 0): expected = ref_cell · target_N / ref_N (both totals over C), χ² = Σ_C (target_cell − expected)² / expected, df = |C| − 1 — R's chisq.test(target[C], p = ref[C], rescale.p = TRUE), the same p-values as TEST_CHISQ. A target count outside C warns PULSE_OVERLAY_REF_ZERO once per cell. payload.scalar is the p-value; the layer summary carries statistic, parameters.df and p_value. target_N 0, ref_N 0 or every expected 0 leaves both null with one PULSE_OVERLAY_REF_ZERO; any expected count below 5 warns PULSE_OVERLAY_EXPECTED_LOW once. params.reference_kind sample treats the reference as a second sample: the 2 x |C| homogeneity test, R's chisq.test(rbind(target[C], ref[C])), over C, the cells with target + ref \u003e 0 (a cell absent on one side reads 0 there), df = |C| − 1; a probability-weighted slot is scaled to its own Kish n_eff. Under sample a row or column level one slot lacks entirely also reads 0 (no PULSE_OVERLAY_KEY_SET_DIVERGENT) and summary.zero_read_levels lists those levels by side; slots sharing no row or no column level still refuse PULSE_OVERLAY_KEY_SET_DIVERGENT at run time. Several targets fan out: one layer per target in targets order, each the single-target layer for its (reference, target) pair, named `\u003cname\u003e__\u003ctarget\u003e` (one target keeps the spec's name), capped by options.max_panel_targets (default 16; PULSE_OVERLAY_PANEL_TARGETS_OVER_CAP); a multiplicity block maps onto every layer.",
         "intents": [
           "compare_groups"
         ],
@@ -20790,7 +20864,7 @@
             {
               "name": "buckets",
               "type": "[]bucket",
-              "description": "Per-bucket records, ordered by emission; each entry carries {key, period_start, period_end, count}."
+              "description": "Per-bucket records, ordered by emission; each entry carries {key, period_start, period_end, count}. Under return.date_instants a bucket also carries period_start_at: the RFC 3339 instant, with its UTC offset, at which its period begins in the slot's zone (local midnight; an hour's start, the earlier instant of a fall-back hour). Absent where the bucket has no single instant: a per-row zone field, a date column, fiscal_offset, day_of_week and hour_of_day."
             }
           ],
           "mergeability": "mergeable"
@@ -22237,4 +22311,4 @@
   "errors": [],
   "warnings": []
 }
-// golden-hash: cf925cd809e31e189687be5f1c90a4ed70c58cbdc1b0f83402b042540d6fa73c
+// golden-hash: 804e991573fb24b287e84075361dfb9798e465ac07e109fb73f57d292cef1e61

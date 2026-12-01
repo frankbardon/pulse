@@ -7,7 +7,7 @@ The pack under `internal/skills/` (addressed `skills/<stem>.md`) is the LLM surf
 ## Convention
 
 - **Atomic skill = one operator / tool / type per file.** The stem encodes the surface — see "Per-trigger target convention" below — and frontmatter `name:` equals the stem.
-- **Topical skill = one cross-cutting design topic per file** (`kind: design`). List the current ones with `grep -l '^kind: design' internal/skills/*.md` or `pulse_skills_list`, never from a copy here. A topic too big for one file becomes an **entry skill** (a question → skill routing table plus the always-needed contract) with focused children (`synthetic-data`, `cohort-schema-design`, `spss-cohorts` and `session-bootstrap` work this way). Atomic skills cross-link into topical ones for the why / how-it-composes prose; topical files keep no per-operator detail.
+- **Topical skill = one cross-cutting design topic per file** (`kind: design`). List the current ones with `grep -l '^kind: design' internal/skills/*.md` or `pulse_skills_list`, never from a copy here. A topic too big for one file becomes an **entry skill** (a question → skill routing table plus the always-needed contract) with focused children (`synthetic-data`, `cohort-schema-design`, `spss-cohorts`, `facet-design` and `session-bootstrap` work this way). Atomic skills cross-link into topical ones for the why / how-it-composes prose; topical files keep no per-operator detail.
 
 ## Frontmatter
 

@@ -20,9 +20,11 @@ import "github.com/frankbardon/pulse/descriptor"
 // which overlays never reach the adapter at all.
 //
 // TimeZone mirrors the --tz contract: every row-stream format renders
-// local offset literals, and the cohort-path `.sav` writer refuses a
-// non-UTC zone (TestManifestExportCapability_TimeZone pins it against
-// the real writers' behaviour).
+// local offset literals, and the cohort-path `.sav` writer writes naive
+// local wall-clock readings — "local_wall_clock", kept distinct from
+// "local_offset" because a fall-back hour does not round-trip
+// (TestManifestExportCapability_TimeZone pins it against the real
+// writers' behaviour).
 //
 // Sorted alphabetically by Name so the golden manifest stays stable.
 func exportCapability() descriptor.ExportCapability {
@@ -34,7 +36,7 @@ func exportCapability() descriptor.ExportCapability {
 			{Name: "jsonarray", OverlaySupport: "warn_and_skip", TimeZone: "local_offset"},
 			{Name: "ndjson", OverlaySupport: "trailing_block", TimeZone: "local_offset"},
 			{Name: "parquet", OverlaySupport: "sidecar", TimeZone: "local_offset"},
-			{Name: "spss", OverlaySupport: "warn_and_skip", TimeZone: "refused"},
+			{Name: "spss", OverlaySupport: "warn_and_skip", TimeZone: "local_wall_clock"},
 			{Name: "tsv", OverlaySupport: "warn_and_skip", TimeZone: "local_offset"},
 		},
 	}

@@ -2,6 +2,7 @@ package descriptor
 
 import (
 	"bytes"
+	"strings"
 	"testing"
 
 	"github.com/frankbardon/pulse/encoding"
@@ -65,14 +66,14 @@ func TestValidateJoin_TypeMismatch(t *testing.T) {
 	}
 }
 
-func TestValidateJoin_KindReserved(t *testing.T) {
+func TestValidateJoin_KindUnknown(t *testing.T) {
 	t.Parallel()
 
 	left := buildJoinPulseBytes(t, []encoding.Field{{Name: "id", Type: encoding.FieldTypeU32}})
 	right := buildJoinPulseBytes(t, []encoding.Field{{Name: "id", Type: encoding.FieldTypeU32}})
 	env := ValidateJoinFromBytes(left, right, &types.Request{
 		Joins: []*types.JoinSpec{
-			{Right: "right.pulse", Kind: "outer", As: "r_", On: []types.OnPair{{LeftField: "id", RightField: "id"}}},
+			{Right: "right.pulse", Kind: "cross", As: "r_", On: []types.OnPair{{LeftField: "id", RightField: "id"}}},
 		},
 	})
 	codes := []string{}
@@ -115,5 +116,44 @@ func TestValidateJoin_FieldCollision(t *testing.T) {
 	}
 	if !found {
 		t.Fatalf("expected PULSE_JOIN_FIELD_COLLISION among errors, got %v", codes)
+	}
+}
+
+// TestValidateJoin_KindShapes: ValidateJoin's joined field list follows
+// the kind — inner and left list both sides (and still refuse a
+// collision), anti lists the left fields alone and has no collision to
+// refuse, with or without `as`.
+func TestValidateJoin_KindShapes(t *testing.T) {
+	t.Parallel()
+
+	left := buildJoinPulseBytes(t, []encoding.Field{
+		{Name: "id", Type: encoding.FieldTypeU32},
+		{Name: "score", Type: encoding.FieldTypeF64, ByteOffset: 4},
+	})
+	right := buildJoinPulseBytes(t, []encoding.Field{
+		{Name: "id", Type: encoding.FieldTypeU32},
+		{Name: "bonus", Type: encoding.FieldTypeF64, ByteOffset: 4},
+	})
+	for _, c := range []struct {
+		kind, as  string
+		fields    []string
+		collision bool
+	}{
+		{types.JoinKindLeft, "r_", []string{"id", "score", "r_id", "r_bonus"}, false},
+		{types.JoinKindLeft, "", []string{"id", "score", "bonus"}, true},
+		{types.JoinKindAnti, "", []string{"id", "score"}, false},
+		{types.JoinKindAnti, "r_", []string{"id", "score"}, false},
+	} {
+		env := ValidateJoinFromBytes(left, right, &types.Request{Joins: []*types.JoinSpec{
+			{Right: "right.pulse", Kind: c.kind, As: c.as, On: []types.OnPair{{LeftField: "id", RightField: "id"}}},
+		}})
+		res := env.Data.(*JoinValidationResult)
+		if got := strings.Join(res.JoinedFields, ","); got != strings.Join(c.fields, ",") {
+			t.Errorf("%s as=%q joined fields = %s, want %v", c.kind, c.as, got, c.fields)
+		}
+		collided := len(env.Errors) == 1 && env.Errors[0].Code == "PULSE_JOIN_FIELD_COLLISION"
+		if collided != c.collision || (!c.collision && (len(env.Errors) != 0 || !res.Valid)) {
+			t.Errorf("%s as=%q errors = %+v, want collision %v", c.kind, c.as, env.Errors, c.collision)
+		}
 	}
 }

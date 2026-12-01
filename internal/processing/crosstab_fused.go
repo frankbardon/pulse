@@ -1296,8 +1296,15 @@ func (s *FusedCrosstabState) setLimits(l limits.Limits) { s.limits = l }
 // Update folds nothing, and finalizeAuxMargins emits nil. The
 // auxiliaries were already resolved against the registry at
 // construction, so an unknown type stays refused whatever the plan.
+// The plan's grouper figures (applyGrouperPlan: GROUP_DATE instants)
+// reach every axis grouper here, before any record is keyed.
 func (s *FusedCrosstabState) setCompute(c ComputePlan) {
 	s.compute = c
+	for _, axis := range [][]fusedAxisGrouper{s.rowGroupers, s.colGroupers} {
+		for _, g := range axis {
+			applyGrouperPlan(g.grouper, c)
+		}
+	}
 	if c.AuxMargins {
 		return
 	}

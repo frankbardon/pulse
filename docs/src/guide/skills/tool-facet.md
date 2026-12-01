@@ -22,7 +22,7 @@ Diagnostic / discovery — before authoring a value filter, to know which catego
 
 ## Gotchas
 
-- No counts, no nulls. Use `pulse_facet_schema` for counts, null tallies or several fields; its discrete values carry labels and counts.
+- No counts, no nulls. Use `pulse_facet_schema` for counts, null tallies or several fields; its discrete values carry labels and counts, a set field per-member counts and a `datetime` its range.
 - An unknown field is `SERVICE_VALIDATION` (`field "x" not found in schema`).
 - A non-categorical facet reads every record, bounded by the instance `max_groups` limit on distinct values.
 

@@ -43,7 +43,7 @@ Dictionaries hold SPSS **codes**, not labels (two codes may share a label): reso
 
 ## Reading real files
 
-**All three data encodings read**, identical cohorts from identical content: uncompressed; **bytecode** (SPSS's save default — bias from the header, not a hardcoded 100); **ZSAV** (zlib blocks inflating to a *bytecode* stream — two layers, not a third encoding; `.zsav` carries `$FL3` not `$FL2`). Pulse never writes ZSAV.
+**All three data encodings read**, identical cohorts from identical content: uncompressed; **bytecode** (SPSS's save default — bias from the header, not a hardcoded 100); **ZSAV** (zlib blocks inflating to a *bytecode* stream — two layers, not a third encoding; `.zsav` carries `$FL3` not `$FL2`). Export writes all three ([`spss-export`](spss-export.md)).
 
 **Text decodes out of the file's charset** — record `7/20` (a NAME), else `7/3` (numeric code), else UTF-8; on disagreement `7/20` wins. Spellings fold (`windows-1252` = `cp1252` = `1252`), never approximately (`1250` ≠ `1252`). Two hard rules: an undecodable byte errors naming variable and value, **never** a U+FFFD substitution; declared widths are BYTE counts, so padding is trimmed on raw bytes BEFORE decoding. `--charset` / `io.SPSSReaderOptions{Charset}` overrides a self-mislabelling file (a stale `7/20` name, or no declaration failing the strict UTF-8 default) — also on `pulse import auto` and `pulse_import` (`charset`); decode-side only, the declaration is kept for export.
 

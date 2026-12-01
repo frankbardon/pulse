@@ -366,7 +366,9 @@ func (s *Service) componentsGateClosed(req *types.Request) bool {
 //     full plan — the rank reads the unshaped response, so a slot
 //     `return` that excludes the ranked part never skips it;
 //  6. the closed DisableComponents gate drops every Components sub-part,
-//     veto or not (an overlay that needs them refuses, as before).
+//     veto or not (an overlay that needs them refuses, as before);
+//  7. DateInstants is the effective block's date_instants, whatever
+//     the selection (it adds a figure; it keeps nothing).
 //
 // No `return` and an open gate is FullComputePlan: byte-identical.
 func (s *Service) resolveComputePlan(ctx context.Context, req *types.Request, ret *returnplan.Plan, mult *descx.MultiplicityPlan) processing.ComputePlan {
@@ -435,6 +437,10 @@ func (s *Service) resolveComputePlan(ctx context.Context, req *types.Request, re
 	if s.componentsGateClosed(req) {
 		plan = plan.WithoutComponents()
 	}
+	// 7. `return.date_instants` adds GROUP_DATE bucket instants on
+	// whatever grouper components the plan computes — set last, so no
+	// veto above (the rank veto's full plan included) drops it.
+	plan.DateInstants = descx.ReturnDateInstants(req, s.instance)
 	return plan
 }
 

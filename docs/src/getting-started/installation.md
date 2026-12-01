@@ -12,17 +12,18 @@ at the [Embedder Walkthrough](../library/embedder-walkthrough.md).
 ## Download a release
 
 Each [GitHub Release](https://github.com/frankbardon/pulse/releases)
-carries one archive per platform plus `checksums.txt` (SHA-256 of every
-archive). `<version>` is the tag, `v` included (`v1.0.0`):
+carries one archive per platform, an SPDX JSON software bill of
+materials (SBOM) beside each archive, and `checksums.txt` (SHA-256 of
+every archive). `<version>` is the tag, `v` included (`v1.0.0`):
 
-| Platform | Asset |
-|---|---|
-| Linux x86-64 | `pulse_<version>_linux_amd64.tar.gz` |
-| Linux ARM64 | `pulse_<version>_linux_arm64.tar.gz` |
-| macOS Intel | `pulse_<version>_darwin_amd64.tar.gz` |
-| macOS Apple silicon | `pulse_<version>_darwin_arm64.tar.gz` |
-| Windows x86-64 | `pulse_<version>_windows_amd64.zip` |
-| Windows ARM64 | `pulse_<version>_windows_arm64.zip` |
+| Platform | Archive | SBOM |
+|---|---|---|
+| Linux x86-64 | `pulse_<version>_linux_amd64.tar.gz` | `pulse_<version>_linux_amd64.tar.gz.spdx.json` |
+| Linux ARM64 | `pulse_<version>_linux_arm64.tar.gz` | `pulse_<version>_linux_arm64.tar.gz.spdx.json` |
+| macOS Intel | `pulse_<version>_darwin_amd64.tar.gz` | `pulse_<version>_darwin_amd64.tar.gz.spdx.json` |
+| macOS Apple silicon | `pulse_<version>_darwin_arm64.tar.gz` | `pulse_<version>_darwin_arm64.tar.gz.spdx.json` |
+| Windows x86-64 | `pulse_<version>_windows_amd64.zip` | `pulse_<version>_windows_amd64.zip.spdx.json` |
+| Windows ARM64 | `pulse_<version>_windows_arm64.zip` | `pulse_<version>_windows_arm64.zip.spdx.json` |
 
 An archive holds the binary (`pulse`, or `pulse.exe` on Windows) at its
 root, with `LICENSE`, `THIRD_PARTY_NOTICES.md`, `README.md` and shell
@@ -41,6 +42,43 @@ sudo mv pulse /usr/local/bin/
 
 Pre-release tags (`v1.0.0-alpha.N`) are marked pre-release on GitHub and
 carry the same assets.
+
+### Verify a download's provenance
+
+The checksum proves the file arrived intact; an attestation proves where
+it came from. The release workflow signs a GitHub build-provenance
+attestation over every archive and `checksums.txt`, and an SBOM
+attestation binding each archive to its `.spdx.json`. With the GitHub
+CLI (`gh` 2.49 or later):
+
+```bash
+gh attestation verify "pulse_${VERSION}_${OS}_${ARCH}.tar.gz" --repo frankbardon/pulse
+gh attestation verify checksums.txt --repo frankbardon/pulse
+gh attestation verify "pulse_${VERSION}_${OS}_${ARCH}.tar.gz" --repo frankbardon/pulse \
+  --predicate-type https://spdx.dev/Document/v2.3
+```
+
+The first two check build provenance: the file was built by this
+repository's `release.yml` from the tagged commit. The third checks the
+archive's SBOM attestation. A file that was altered, or built anywhere
+else, fails. The SBOM lists the Go modules compiled into the binary,
+read from its embedded build info; feed it to a vulnerability scanner
+or a license audit. SBOMs and attestations start with `v1.0.0-rc.1`;
+earlier tags carry archives and checksums only.
+
+## Run the container image
+
+Releases from `v1.0.0-rc.1` on also publish a multi-arch image
+(linux/amd64, linux/arm64) holding the same binary:
+
+```bash
+docker run --rm ghcr.io/frankbardon/pulse:v1.0.0 --version
+```
+
+`:latest` follows the newest release that is not a pre-release. The
+image runs as a non-root user with `PULSE_DATA_DIR=/data`; volumes, MCP
+under `docker run -i` and image verification are on
+[Deployment](../ops/deployment.md#mode-4-container-image).
 
 ## Install with `go install`
 

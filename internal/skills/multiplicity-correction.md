@@ -70,4 +70,4 @@ Few planned tests, false positives costly: `holm`. Screening many cells / pairs:
 
 ## See
 
-`statistical-testing` · `predict-advisories` · `overlay-system`<!-- feature: capability:compose --> · `compose-requests`<!-- /feature --><!-- feature: capability:process_chain --> · `process-chain`<!-- /feature --><!-- feature: capability:facet --> · `facet-design`<!-- /feature --> · `request-envelope` · `response-components` · `pulse_skills_get glossary` (family-wise-error, false-discovery-rate) · `pulse_errors_lookup` for `PULSE_MULTIPLICITY_*`.
+`statistical-testing` · `predict-advisories` · `overlay-system`<!-- feature: capability:compose --> · `compose-requests`<!-- /feature --><!-- feature: capability:process_chain --> · `process-chain`<!-- /feature --><!-- feature: capability:facet --> · `facet-overlays`<!-- /feature --> · `request-envelope` · `response-components` · `pulse_skills_get glossary` (family-wise-error, false-discovery-rate) · `pulse_errors_lookup` for `PULSE_MULTIPLICITY_*`.

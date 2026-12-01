@@ -34,7 +34,7 @@ Use something else:
 
 ## Host shape
 
-FACET — discrete arm only; numeric host → `PULSE_OVERLAY_REF_INCOMPATIBLE_WITH_SHAPE`.
+FACET — discrete arm only; a numeric or `set_*` host → `PULSE_OVERLAY_REF_INCOMPATIBLE_WITH_SHAPE`.
 
 ## Output
 
@@ -61,4 +61,4 @@ SCALAR — `payload.scalar` carries χ²; layer `summary` `statistic`, `p_value`
 
 ## See
 
-- Skills: [`overlay-system`](overlay-system.md), [`facet-design`](facet-design.md), [`op-overlay-ks-vs-pop`](op-overlay-ks-vs-pop.md), [`op-overlay-index-vs-pop`](op-overlay-index-vs-pop.md).
+- Skills: [`overlay-system`](overlay-system.md), [`facet-overlays`](facet-overlays.md), [`op-overlay-ks-vs-pop`](op-overlay-ks-vs-pop.md), [`op-overlay-index-vs-pop`](op-overlay-index-vs-pop.md).

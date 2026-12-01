@@ -150,7 +150,7 @@ func typeWord(wire string) string {
 // the type:
 //
 //   - selective predicates — bool funcs naming the type's constant and
-//     under half the family (facetIsNumeric) — and their callers, and
+//     under half the family (FacetIsNumeric) — and their callers, and
 //     the callers of each caller that is a coded refusal (a func
 //     returning *errors.CodedError: FacetFieldTypeRefusal, whose callers
 //     are predict and the runtime);

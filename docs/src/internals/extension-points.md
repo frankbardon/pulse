@@ -697,15 +697,25 @@ neither keying sibling (`PULSE_EXTENSION_STREAMABLE_MISMATCH`). A
 `Streamable=false` grouper runs buffered through `Group` even when it
 can key per row.
 
-**Extension grouper keys emit in string order.** `extend` has no
-key-order hook: the built-in `keyRank` / `keyOrderGate` that makes
-`GROUP_CATEGORY` over a numeric or date-part field emit `"2"` before
-`"10"` is unexported, so an extension grouper's buckets always sort
-byte-wise as strings (`"10"` before `"2"`, `"-1"` before `"-10"`) on
-every arm. To control the order, mint keys that sort as strings
-(zero-padded, `"02"` before `"10"`), pass an explicit `include` list on
-a crosstab axis, or set `Request.Sort`. A public hook would be
-additive, so it may come after v1.
+**Extension grouper key order (`extend.KeyRanker`).** An extension
+grouper's buckets emit in string order (`"10"` before `"2"`, `"-1"`
+before `"-10"`) unless the grouper value also implements the optional
+`extend.KeyRanker` sibling, `KeyRank(key string) (float64, bool)` — the
+public twin of the built-in `keyRank` that makes `GROUP_CATEGORY` over a
+numeric field emit `"2"` before `"10"`. The adapter forwards it into the
+same key-order path, so every emission site honours it: grouped `Data`
+rows on the buffered, streamed and sharded arms, a `groups` composite,
+a crosstab axis on the buffered and the fused arm, and `Request.Sort` or
+window `ORDER BY` on the key column. Keys ascend by rank, equal ranks
+tie-break as strings, and a key answering `false` is a straggler that
+sorts after every ranked key (stragglers in string order). The rank must
+depend only on the key and the grouper's configuration, never on the
+records seen: the engine ranks on fresh instances built from the same
+spec (one per shard or decode partition under `ShardWorkers` /
+`DecodeWorkers`, the fused crosstab arm, the sort pass). An explicit
+crosstab-axis `include` list and an explicit `Request.Sort` still win. A
+grouper without `KeyRanker` keeps string order, byte-identically; it can
+still mint keys that sort as strings (zero-padded, `"02"` before `"10"`).
 
 **Mergeable groupers.** `Mergeable: true` (with `Streamable: true`)
 admits the grouper — single-key or fan-out — to the parallel reducers

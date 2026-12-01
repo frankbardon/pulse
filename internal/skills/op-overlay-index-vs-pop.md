@@ -23,7 +23,7 @@ Rides on facet `overlays`. Overlays decorate the host; no `Response.Components`.
 
 ## Host shape
 
-FACET — a discrete field, or a numeric one with `include_histogram: true` (bins compared bin by bin).
+FACET — a discrete field, or a numeric one with `include_histogram: true` (bins compared bin by bin); a `set_*` host → `PULSE_OVERLAY_REF_INCOMPATIBLE_WITH_SHAPE`.
 
 ## Output
 
@@ -40,4 +40,4 @@ SERIES — one entry per host value in payload order (discrete values, or histog
 
 ## See
 
-- Skills: `overlay-system`, `facet-design`, `op-overlay-zscore-vs-pop`, `op-overlay-chisq-vs-pop`.
+- Skills: `overlay-system`, `facet-overlays`, `op-overlay-zscore-vs-pop`, `op-overlay-chisq-vs-pop`.

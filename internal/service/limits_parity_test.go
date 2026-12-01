@@ -415,6 +415,16 @@ func parityCases(f *limitsFixture) []parityCase {
 		}
 	}
 	joinFanOut, joinUnique := joinOn(f.repeat, parityMedian), joinOn(f.single, parityMedian)
+	// outerOn is joinOn as an outer join (its own label: the certain
+	// estimate cache keys on right + label, never the kind).
+	outerOn := func(right string, label string) func() *types.Request {
+		return func() *types.Request {
+			r := joinOn(right, []*types.Aggregation{{Type: types.AGG_SUM, Field: "weight", Label: label}})()
+			r.Joins[0].Kind = types.JoinKindOuter
+			return r
+		}
+	}
+	joinOuterUnique := outerOn(f.single, "outer_unique_s")
 	// A chain stage must be mergeable: a distinct count's per-value
 	// state scales with the joined rows instead of the buffered records.
 	joinFanOutDistinct := joinOn(f.repeat, []*types.Aggregation{{Type: types.AGG_DISTINCT_COUNT, Field: "weight", Label: "d"}})
@@ -639,6 +649,13 @@ func parityCases(f *limitsFixture) []parityCase {
 		{name: "memory join unique", site: "join (memory pre-flight)", setup: serialArm,
 			requests: one(joinUnique), run: processRun(joinUnique),
 			limits: memAt(joinUnique, -1), wantTrip: limits.MaxEstimatedMemory},
+		// Over a one-row (unique) right side an outer join still adds its
+		// unmatched tail: at the certain estimate predict reports the
+		// POSSIBLE left x 1 + 1 bound, and the build-side backstop refuses
+		// on the same figure.
+		{name: "memory join outer tail", site: "join (build-side memory backstop)", setup: serialArm,
+			requests: one(joinOuterUnique), run: processRun(joinOuterUnique),
+			limits: memAt(joinOuterUnique, 0), wantTrip: limits.MaxEstimatedMemory},
 		{name: "compose slot join fan-out", host: hostCompose, site: "compose (slot join backstop)", setup: serialArm,
 			compose: func() *types.ComposedRequest { return composed(two(joinFanOut)) },
 			run: func(ctx context.Context, svc *Service) error {
@@ -881,5 +898,41 @@ func TestLimits_JoinFanOut_PossibleAndBackstop(t *testing.T) {
 				t.Fatalf("backstop observed %d outside (configured %d, possible estimate %d]", obs, fd.Configured, fd.Estimated)
 			}
 		})
+	}
+}
+
+// TestLimits_OuterJoinChargesBufferedArm: an outer join runs the
+// buffered processor arm (encx.JoinBufferedReason), and predict and the
+// runtime pre-flight — which judges the Joins-stripped clone, the kind
+// riding LimitInputs.JoinSpec — charge that arm alike: a streamable sum
+// under a limit one byte below the certain estimate is a certain
+// finding the run trips with the same observed figure, and that figure
+// is the buffered arm's, above the inner join's streaming one.
+func TestLimits_OuterJoinChargesBufferedArm(t *testing.T) {
+	t.Parallel()
+
+	f := buildLimitsFixture(t, 16, limitsFields)
+	joinAs := func(kind, label string) func() *types.Request {
+		return func() *types.Request {
+			return &types.Request{Cohort: &types.Cohort{Filename: f.lookup},
+				Aggregations: []*types.Aggregation{{Type: types.AGG_SUM, Field: "weight", Label: label}},
+				Joins:        []*types.JoinSpec{{Right: f.wide, Kind: kind, As: "r_", On: []types.OnPair{{LeftField: "brand", RightField: "brand"}}}}}
+		}
+	}
+	outer, inner := joinAs(types.JoinKindOuter, "outer_arm"), joinAs(types.JoinKindInner, "inner_arm")
+	outerEst, innerEst := f.joinCertainEstimate(outer), f.joinCertainEstimate(inner)
+	if outerEst <= innerEst {
+		t.Fatalf("outer certain estimate %d is not above the streaming inner one %d", outerEst, innerEst)
+	}
+	c := parityCase{name: "memory join outer", site: "join (memory pre-flight)", setup: serialArm,
+		requests: one(outer), run: processRun(outer)}
+	l := limits.Defaults()
+	l.MaxEstimatedMemory = outerEst - 1
+	findings, trip := checkParity(t, f, c, l)
+	if trip == nil || trip.limit != limits.MaxEstimatedMemory || trip.observed != outerEst {
+		t.Fatalf("trip %+v, want max_estimated_memory observed %d", trip, outerEst)
+	}
+	if len(findings) != 1 || findings[0].Grade != descriptor.LimitGradeCertain {
+		t.Fatalf("findings %+v, want one certain", findings)
 	}
 }

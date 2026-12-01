@@ -1,8 +1,11 @@
 package processing
 
 import (
+	"encoding/json"
 	"math"
+	"reflect"
 	"strconv"
+	"strings"
 	"testing"
 
 	"github.com/frankbardon/pulse/errors"
@@ -228,5 +231,56 @@ func TestChiSqHomogeneity_OneSidedCellsJoinC(t *testing.T) {
 				t.Errorf("%s: PULSE_OVERLAY_REF_ZERO on a one-sided cell", k.name)
 			}
 		}
+	}
+}
+
+// TestChiSqHomogeneity_ZeroReadLevels (#818): summary.zero_read_levels
+// lists each row / column level one slot's grid lacks entirely, by
+// side, in that slot's axis order; aligned grids (even with cells
+// absent on one side) leave it nil so the layer is byte-identical.
+func TestChiSqHomogeneity_ZeroReadLevels(t *testing.T) {
+	t.Parallel()
+
+	nan := math.NaN()
+	// Target r0..r1 x c0..c2; reference r0..r2 x c0..c1 (r2 ref-only,
+	// c2 target-only).
+	target := makeMatrixFromRows([][]float64{{4, 2, 2}, {1, 3, 5}})
+	ref := makeMatrixFromRows([][]float64{{3, 3}, {2, 4}, {nan, 5}})
+	layer, _, err := applyChiSqVsRef(chiSqSampleSpec(), ref, []*types.Response{target}, 0, []int{1})
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := &types.OverlayZeroReadLevels{RefOnlyRows: []string{"r2"}, TargetOnlyColumns: []string{"c2"}}
+	if got := layer.Summary.ZeroReadLevels; !reflect.DeepEqual(got, want) {
+		t.Errorf("zero_read_levels = %+v, want %+v", got, want)
+	}
+
+	// Aligned axes, one-sided cells only: no levels read as zero.
+	aligned, _, err := applyChiSqVsRef(chiSqSampleSpec(),
+		makeMatrixFromRows([][]float64{{nan, 3, 1}, {2, 4, nan}}),
+		[]*types.Response{makeMatrixFromRows([][]float64{{4, 2, 2}, {nan, 3, nan}})}, 0, []int{1})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if aligned.Summary.ZeroReadLevels != nil {
+		t.Errorf("aligned grids: zero_read_levels = %+v, want nil", aligned.Summary.ZeroReadLevels)
+	}
+	raw, err := json.Marshal(aligned.Summary)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(string(raw), "zero_read_levels") {
+		t.Errorf("aligned grids: summary JSON carries zero_read_levels: %s", raw)
+	}
+
+	// The empty-table arm (NaN statistic) still names the levels.
+	empty, _, err := applyChiSqVsRef(chiSqSampleSpec(),
+		makeMatrixFromRows([][]float64{{0, 0}, {0, 0}, {0, 0}}),
+		[]*types.Response{makeMatrixFromRows([][]float64{{0, 0}, {0, 0}})}, 0, []int{1})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := empty.Summary.ZeroReadLevels; got == nil || !reflect.DeepEqual(got.RefOnlyRows, []string{"r2"}) {
+		t.Errorf("empty table: zero_read_levels = %+v, want ref_only_rows [r2]", got)
 	}
 }

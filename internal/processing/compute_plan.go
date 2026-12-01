@@ -87,6 +87,33 @@ type ComputePlan struct {
 	// Regressions is the whole Response.Regressions slot: no fit (and
 	// none of its refusals or low-n_eff warnings) runs without it.
 	Regressions bool
+
+	// DateInstants is the effective `return.date_instants` switch — the
+	// one plan field that ADDS a figure instead of keeping one: every
+	// GROUP_DATE grouper a run builds for its components stamps a
+	// `period_start_at` instant on each bucket (applyGrouperPlan). Off
+	// in FullComputePlan, so a request without it is byte-identical;
+	// the service sets it from descx.ReturnDateInstants, the rule
+	// predict reports.
+	DateInstants bool
+}
+
+// dateInstantsSetter is implemented by a grouper whose components can
+// carry bucket instants (GROUP_DATE).
+type dateInstantsSetter interface {
+	setDateInstants(on bool)
+}
+
+// applyGrouperPlan installs the run's ComputePlan figures that live on a
+// grouper instance (today DateInstants) into a freshly built grouper.
+// Every construction site whose Components() reach the response calls
+// it beside ApplyGrouperExtensions — the buffered single and
+// multi-grouper exits, the buffered crosstab axes and the fused
+// crosstab axes (setCompute) — so every arm stamps alike.
+func applyGrouperPlan(g Grouper, c ComputePlan) {
+	if s, ok := g.(dateInstantsSetter); ok {
+		s.setDateInstants(c.DateInstants)
+	}
 }
 
 // layerMask is an immutable per-entry compute mask. ComputePlan holds

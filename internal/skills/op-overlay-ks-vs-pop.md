@@ -23,7 +23,7 @@ Rides on facet `overlays`. Overlays decorate the host; no `Response.Components`.
 
 ## Host shape
 
-FACET — numeric fields only; a categorical one → `PULSE_OVERLAY_REF_INCOMPATIBLE_WITH_SHAPE` (predict too; the χ²-vs-population sibling covers it). p is `ks.test`'s two-sided p through the row KS test's port (`op-test-ks`). Histogram path: `ks.test` on the bucketised samples (each record at its bucket index, sizes = bin totals), exact conditional on the bucket ties when m·n < 10000, else the limiting form. Percentile path (no tie pattern): the limiting form at `sqrt(n_subset·n_pop/(n_subset + n_pop))·D`.
+FACET — numeric fields only (a `datetime` as epoch seconds); a categorical or `set_*` one → `PULSE_OVERLAY_REF_INCOMPATIBLE_WITH_SHAPE` (predict too; the χ²-vs-population sibling covers it). p is `ks.test`'s two-sided p through the row KS test's port (`op-test-ks`). Histogram path: `ks.test` on the bucketised samples (each record at its bucket index, sizes = bin totals), exact conditional on the bucket ties when m·n < 10000, else the limiting form. Percentile path (no tie pattern): the limiting form at `sqrt(n_subset·n_pop/(n_subset + n_pop))·D`.
 
 ## Output
 
@@ -42,4 +42,4 @@ SCALAR — `payload.scalar` carries KS `D`; layer `summary` `statistic`, `p_valu
 
 ## See
 
-- Skills: `overlay-system`, `facet-design`, `op-overlay-chisq-vs-pop`, `op-test-ks`.
+- Skills: `overlay-system`, `facet-overlays`, `op-overlay-chisq-vs-pop`, `op-test-ks`.

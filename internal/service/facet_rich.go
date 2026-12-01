@@ -15,6 +15,7 @@ import (
 	"github.com/frankbardon/pulse/internal/limits"
 	"github.com/frankbardon/pulse/internal/model"
 	"github.com/frankbardon/pulse/internal/processing"
+	"github.com/frankbardon/pulse/internal/temporal"
 	"github.com/frankbardon/pulse/types"
 )
 
@@ -128,6 +129,11 @@ func (s *Service) facetSchema(ctx context.Context, req *types.FacetRequest) (*ty
 	if err := s.validateFacetLabels(req, schema); err != nil {
 		return nil, err
 	}
+	// The zone a datetime field's min_iso / max_iso are spelled in.
+	isoZone, err := s.facetISOZone(req, schema)
+	if err != nil {
+		return nil, err
+	}
 	// The filterers below are built from the zoned request (a copy when
 	// an inherited non-UTC zone is written; req itself otherwise).
 	req = descx.ZonedFacetRequest(descx.ZonedFacetExpressions(req, s.defaultZone, s.ZoneLoader()), zones, s.ZoneLoader())
@@ -150,14 +156,14 @@ func (s *Service) facetSchema(ctx context.Context, req *types.FacetRequest) (*ty
 	}
 
 	// Build accumulators per requested field.
-	fields, err := buildFieldAccumulators(req.Fields, schema, req, bins, s.Limits(), coded)
+	fields, err := buildFieldAccumulators(req.Fields, schema, req, bins, s.Limits(), coded, isoZone)
 	if err != nil {
 		return nil, err
 	}
 
 	// Build additive accumulators with the field's own clauses stripped.
 	models := model.SetFrom(ctx)
-	additive, additiveFilters, err := buildAdditiveAccumulators(req, schema, s.extensions, models, s.Limits(), coded)
+	additive, additiveFilters, err := buildAdditiveAccumulators(req, schema, s.extensions, models, s.Limits(), coded, isoZone)
 	if err != nil {
 		return nil, err
 	}
@@ -319,7 +325,7 @@ func validateFacetSchemaRequest(req *types.FacetRequest, schema *encoding.Schema
 				fmt.Sprintf("facet field %q not found in schema", name),
 				map[string]any{"field": name})
 		}
-		// A set_*, vec_* or datetime field — predict's rule.
+		// A vec_* field — predict's rule.
 		if ce := descx.FacetFieldTypeRefusal(f); ce != nil {
 			return ce
 		}
@@ -395,11 +401,11 @@ type additiveEntry struct {
 
 // buildFieldAccumulators chooses discrete vs numeric per-field based on
 // the schema type and instantiates the appropriate accumulator.
-func buildFieldAccumulators(fields []string, schema *encoding.Schema, req *types.FacetRequest, bins int, l limits.Limits, coded func(*encoding.Field) bool) ([]*fieldAcc, error) {
+func buildFieldAccumulators(fields []string, schema *encoding.Schema, req *types.FacetRequest, bins int, l limits.Limits, coded func(*encoding.Field) bool, isoZone *temporal.Zone) ([]*fieldAcc, error) {
 	out := make([]*fieldAcc, 0, len(fields))
 	for _, name := range fields {
 		f := schema.Field(name)
-		acc, err := newKindAccumulator(f, req, bins, l, coded != nil && coded(f))
+		acc, err := newKindAccumulator(f, req, bins, l, coded != nil && coded(f), isoZone)
 		if err != nil {
 			return nil, err
 		}
@@ -413,7 +419,7 @@ func buildFieldAccumulators(fields []string, schema *encoding.Schema, req *types
 // resolve through exts — the same instance registry the base filters
 // use — so an extension filterer works and a hidden one is refused
 // here exactly as an unregistered one is.
-func buildAdditiveAccumulators(req *types.FacetRequest, schema *encoding.Schema, exts *processing.ExtensionRegistry, models *model.Set, l limits.Limits, coded func(*encoding.Field) bool) ([]*additiveEntry, map[string][]processing.FilterFunc, error) {
+func buildAdditiveAccumulators(req *types.FacetRequest, schema *encoding.Schema, exts *processing.ExtensionRegistry, models *model.Set, l limits.Limits, coded func(*encoding.Field) bool, isoZone *temporal.Zone) ([]*additiveEntry, map[string][]processing.FilterFunc, error) {
 	if len(req.AdditiveFields) == 0 {
 		return nil, nil, nil
 	}
@@ -421,7 +427,7 @@ func buildAdditiveAccumulators(req *types.FacetRequest, schema *encoding.Schema,
 	scopes := make(map[string][]processing.FilterFunc, len(req.AdditiveFields))
 	for _, name := range req.AdditiveFields {
 		f := schema.Field(name)
-		acc, err := newKindAccumulator(f, req, 0, l, coded != nil && coded(f))
+		acc, err := newKindAccumulator(f, req, 0, l, coded != nil && coded(f), isoZone)
 		if err != nil {
 			return nil, nil, err
 		}
@@ -437,15 +443,19 @@ func buildAdditiveAccumulators(req *types.FacetRequest, schema *encoding.Schema,
 }
 
 // newKindAccumulator constructs the right accumulator for the field's
-// schema type. Numeric types (u*, f*, decimal*, date) are summarised
-// numerically; categorical / boolean types are summarised discretely,
-// each faceted field's distinct-value count bounded by l.MaxGroups.
+// schema type. Numeric types (u*, f*, decimal*, date, datetime) are
+// summarised numerically — a datetime over epoch seconds, its bounds
+// also spelled in isoZone (nil = UTC); categorical / boolean types are
+// summarised discretely and set_* types per member, each faceted
+// field's distinct-value (member) count bounded by l.MaxGroups.
 // coded routes an integer-coded field a label binding names
 // (descx.FacetCodedField) through the categorical accumulator: one
 // discrete value per stored code, the same order, discrete_top_k cut and
 // MaxGroups bound a categorical field gets.
-func newKindAccumulator(f *encoding.Field, req *types.FacetRequest, bins int, l limits.Limits, coded bool) (kindAccumulator, error) {
+func newKindAccumulator(f *encoding.Field, req *types.FacetRequest, bins int, l limits.Limits, coded bool, isoZone *temporal.Zone) (kindAccumulator, error) {
 	switch {
+	case f.Type.IsSet():
+		return newSetAccumulator(f, l), nil
 	case f.Type.IsCategorical():
 		return newCategoricalAccumulator(f, l), nil
 	case coded:
@@ -453,25 +463,43 @@ func newKindAccumulator(f *encoding.Field, req *types.FacetRequest, bins int, l 
 		return newCategoricalAccumulator(f, l), nil
 	case f.Type == encoding.FieldTypePackedBool:
 		return newBoolAccumulator(f, l), nil
-	case isFacetNumericType(f.Type):
+	case descx.FacetIsNumeric(f.Type):
 		wantPercentiles := len(req.NumericPercentiles) > 0
-		return newNumericAccumulator(f, wantPercentiles, req.IncludeHistogram, bins, req.HistogramRange), nil
+		a := newNumericAccumulator(f, wantPercentiles, req.IncludeHistogram, bins, req.HistogramRange)
+		if f.Type == encoding.FieldTypeDateTime {
+			a.instants, a.isoZone = true, isoZone
+		}
+		return a, nil
 	default:
 		// Refused earlier (validateFacetSchemaRequest), by the same rule.
 		return nil, descx.FacetTypeUnsupported(f)
 	}
 }
 
-func isFacetNumericType(t encoding.FieldType) bool {
-	switch t {
-	case encoding.FieldTypeU4,
-		encoding.FieldTypeU8, encoding.FieldTypeU16, encoding.FieldTypeU32, encoding.FieldTypeU64,
-		encoding.FieldTypeF32, encoding.FieldTypeF64,
-		encoding.FieldTypeDate,
-		encoding.FieldTypeDecimal128:
-		return true
+// facetISOZone is the zone a datetime field's FacetNumeric.MinISO /
+// MaxISO are spelled in: the zone a datetime filterer with no `tz` of
+// its own inherits (descx.ResolveFacetZones' precedence) when that is
+// one zone name — the request's time_zone, else
+// Options.DefaultTimeZone. A per-row zone (the request's
+// time_zone_field, else the cohort's default zone field, each
+// outranking the next name in that order) names no single zone, so the
+// bounds are spelled in UTC; so they are when nothing names a zone.
+// Nil means UTC (temporal.FormatLocal's `Z` form). Names were checked
+// by the zone resolution pass before this runs.
+func (s *Service) facetISOZone(req *types.FacetRequest, schema *encoding.Schema) (*temporal.Zone, error) {
+	name := ""
+	switch {
+	case req.TimeZoneField != "":
+	case req.TimeZone != "":
+		name = req.TimeZone
+	case schema != nil && schema.ZoneField != "":
+	default:
+		name = s.defaultZone
 	}
-	return false
+	if name == "" {
+		return nil, nil
+	}
+	return s.ZoneLoader()(name)
 }
 
 // allPass reports whether every filter accepts the record. An empty
@@ -626,6 +654,78 @@ func (a *boolAccumulator) finalize(req *types.FacetRequest) (*types.FacetField, 
 	}, warning, nil
 }
 
+// setAccumulator tallies a set_* field per member: a record adds one to
+// every member its mask selects, an empty mask (a present "none") adds
+// one to empty, a null cell one to nulls. The mask is read whole
+// (Record.SetMaskValue), so set_u128 / set_u256 members past bit 63
+// count like any other. Each member's first sighting counts against
+// MaxGroups, as a categorical value's does.
+type setAccumulator struct {
+	field    *encoding.Field
+	limits   limits.Limits
+	counts   map[int]int64
+	nulls    int64
+	empty    int64
+	distinct int64
+}
+
+func newSetAccumulator(f *encoding.Field, l limits.Limits) *setAccumulator {
+	return &setAccumulator{field: f, limits: l, counts: make(map[int]int64)}
+}
+
+func (a *setAccumulator) update(r *processing.Record, field string) error {
+	m, ok := r.SetMaskValue(field)
+	if !ok {
+		a.nulls++
+		return nil
+	}
+	if m.IsEmpty() {
+		a.empty++
+		return nil
+	}
+	// A bit past the dictionary is corrupt record data: refused, never
+	// counted under a numeric spelling.
+	if err := encx.SetMemberFault(a.field, m); err != nil {
+		return err
+	}
+	for bit := range m.Bits() {
+		if _, seen := a.counts[bit]; !seen {
+			if err := limits.Check(a.limits, limits.MaxGroups, a.distinct+1); err != nil {
+				return err
+			}
+			a.distinct++
+		}
+		a.counts[bit]++
+	}
+	return nil
+}
+
+func (a *setAccumulator) finalize(req *types.FacetRequest) (*types.FacetField, *types.ResponseWarning, error) {
+	members := make([]types.FacetValueCount, 0, len(a.counts))
+	for bit, c := range a.counts {
+		val := strconv.Itoa(bit)
+		if a.field.Dictionary != nil {
+			if resolved := a.field.Dictionary.Resolve(uint32(bit)); resolved != "" {
+				val = resolved
+			}
+		}
+		members = append(members, types.FacetValueCount{Value: val, Count: c})
+	}
+	members, truncatedAt, warning := sortAndTruncateDiscrete(members, a.field.Name, a.distinct, req.DiscreteTopK)
+	return &types.FacetField{
+		Kind:        "set",
+		TypeName:    a.field.Type.String(),
+		Description: a.field.Description,
+		NullCount:   a.nulls,
+		Set: &types.FacetSet{
+			Members:       members,
+			EmptyCount:    a.empty,
+			DistinctCount: a.distinct,
+			TruncatedAt:   truncatedAt,
+		},
+	}, warning, nil
+}
+
 type numericAccumulator struct {
 	field          *encoding.Field
 	wantPercentile bool
@@ -645,6 +745,11 @@ type numericAccumulator struct {
 
 	// values is populated only when wantPercentile is true.
 	values []float64
+
+	// instants marks a datetime field: finalize spells Min / Max as
+	// RFC 3339 instants in isoZone (nil = UTC).
+	instants bool
+	isoZone  *temporal.Zone
 }
 
 func newNumericAccumulator(f *encoding.Field, wantPercentiles, includeHist bool, bins int, hr [2]float64) *numericAccumulator {
@@ -718,6 +823,10 @@ func (a *numericAccumulator) finalize(req *types.FacetRequest) (*types.FacetFiel
 	} else {
 		num.Min = a.min
 		num.Max = a.max
+		if a.instants {
+			num.MinISO = temporal.FormatLocal(int64(a.min), a.isoZone)
+			num.MaxISO = temporal.FormatLocal(int64(a.max), a.isoZone)
+		}
 		num.Mean = a.mean
 		if a.n > 1 {
 			num.StdDev = math.Sqrt(a.m2 / float64(a.n-1))

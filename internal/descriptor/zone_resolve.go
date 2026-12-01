@@ -498,7 +498,7 @@ func validatorRequestSchema(req *types.Request, base *encoding.Schema, opts *Pre
 	if refusals := encx.JoinKeysRefusals(base, right, req.Joins[0]); len(refusals) > 0 {
 		return nil, refusals
 	}
-	joined, err := encx.JoinedSchema(base, right, req.Joins[0].As)
+	joined, err := encx.JoinedSchema(base, right, req.Joins[0])
 	if err != nil {
 		// A joined-field collision (PULSE_JOIN_FIELD_COLLISION) is the
 		// runtime's refusal too: report it, never judge schema-less.

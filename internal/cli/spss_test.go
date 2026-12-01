@@ -71,6 +71,7 @@ func TestWriterOptionsFrom_MapsEveryFlag(t *testing.T) {
 		Flags: []cli.Flag{
 			&cli.BoolFlag{Name: "ignore-sidecar"},
 			&cli.BoolFlag{Name: "uncompressed"},
+			&cli.StringFlag{Name: "compression"},
 			&cli.StringFlag{Name: "charset"},
 			&cli.BoolFlag{Name: "sanitize-names"},
 		},
@@ -79,11 +80,11 @@ func TestWriterOptionsFrom_MapsEveryFlag(t *testing.T) {
 			return nil
 		},
 	}
-	args := []string{"x", "--ignore-sidecar", "--uncompressed", "--charset", "cp1252", "--sanitize-names"}
+	args := []string{"x", "--ignore-sidecar", "--uncompressed", "--compression", "zsav", "--charset", "cp1252", "--sanitize-names"}
 	if err := cmd.Run(context.Background(), args); err != nil {
 		t.Fatalf("running: %v", err)
 	}
-	want := pio.SPSSWriterOptions{IgnoreSidecar: true, Uncompressed: true, Charset: "cp1252", SanitizeNames: true}
+	want := pio.SPSSWriterOptions{IgnoreSidecar: true, Uncompressed: true, Compression: pio.SPSSCompressionZSAV, Charset: "cp1252", SanitizeNames: true}
 	if !reflect.DeepEqual(got, want) {
 		t.Errorf("writerOptionsFrom = %+v, want %+v", got, want)
 	}
@@ -106,7 +107,7 @@ func TestExportSPSS_HasEveryWriteFlag(t *testing.T) {
 	if spssCmd.Action == nil {
 		t.Error("`pulse export spss` is mounted with a nil Action")
 	}
-	for _, name := range []string{"ignore-sidecar", "uncompressed", "charset", "sanitize-names"} {
+	for _, name := range []string{"ignore-sidecar", "uncompressed", "compression", "charset", "sanitize-names"} {
 		assertHasFlag(t, spssCmd, name)
 	}
 	// The common export flags must survive being extended.
@@ -145,7 +146,7 @@ func TestExportPredict_HasTheTargetFlags(t *testing.T) {
 	if predict == nil {
 		t.Fatal("`pulse export predict` is not mounted on the export command group")
 	}
-	for _, name := range []string{"format", "ignore-sidecar", "uncompressed", "charset", "sanitize-names"} {
+	for _, name := range []string{"format", "ignore-sidecar", "uncompressed", "compression", "charset", "sanitize-names"} {
 		assertHasFlag(t, predict, name)
 	}
 	// It declares no --output, and must not grow one: predict writes nothing.
@@ -165,7 +166,7 @@ func TestConvertHasTheWriteFlags(t *testing.T) {
 	t.Parallel()
 
 	convert := ConvertCommand()
-	for _, name := range []string{"ignore-sidecar", "uncompressed", "sanitize-names"} {
+	for _, name := range []string{"ignore-sidecar", "uncompressed", "compression", "sanitize-names"} {
 		assertHasFlag(t, convert, name)
 		for _, sub := range convert.Commands {
 			if sub.Name == "predict" {

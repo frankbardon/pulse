@@ -342,9 +342,15 @@ type ReturnPlan struct {
 	// Precision is the wire float significant-digit count; omitted when
 	// unlimited.
 	Precision int `json:"precision,omitempty"`
-	// Identity reports that the plan changes nothing (the whole
-	// response, unrounded).
+	// Identity reports that the selection changes nothing (the whole
+	// response, unrounded). DateInstants, which adds figures rather than
+	// selecting them, is reported beside it and never moves it.
 	Identity bool `json:"identity"`
+	// DateInstants echoes the effective block's date_instants: the run
+	// adds a period_start_at instant to every GROUP_DATE bucket of the
+	// grouper components (the manifest's GROUP_DATE ComponentSchema
+	// describes the field). Omitted when off.
+	DateInstants bool `json:"date_instants,omitempty"`
 	// Digest identifies the resolved selection ("rp1:" + sha256 hex);
 	// the preset name does not enter it.
 	Digest string `json:"digest"`

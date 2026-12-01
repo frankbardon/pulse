@@ -1038,10 +1038,11 @@ func returnSchema(description string) map[string]any {
 		"type":        "object",
 		"description": description,
 		"properties": map[string]any{
-			"preset":    enumStringField(stringSlice(types.AllReturnPresets()), "Predefined selection; an include list without one starts from an empty base."),
-			"include":   paths("Paths to add (`.` separates keys, `[*]` steps into arrays, a trailing `*` globs a key prefix)."),
-			"exclude":   paths("Paths to remove; exclude wins over include. An excluded part is absent, never null."),
-			"precision": map[string]any{"type": "integer", "minimum": 0, "maximum": 17, "description": "Significant digits per wire float, 1-17; 0 is unlimited."},
+			"preset":        enumStringField(stringSlice(types.AllReturnPresets()), "Predefined selection; an include list without one starts from an empty base."),
+			"include":       paths("Paths to add (`.` separates keys, `[*]` steps into arrays, a trailing `*` globs a key prefix)."),
+			"exclude":       paths("Paths to remove; exclude wins over include. An excluded part is absent, never null."),
+			"precision":     map[string]any{"type": "integer", "minimum": 0, "maximum": 17, "description": "Significant digits per wire float, 1-17; 0 is unlimited."},
+			"date_instants": map[string]any{"type": "boolean", "description": "Adds, rather than selects: true gives every GROUP_DATE bucket in the grouper components a period_start_at instant (RFC 3339 with offset, the period's start in the slot's zone); keys are unchanged. Needs components kept (not under standard / minimal alone). Refused on a Compose-level return."},
 		},
 		"additionalProperties": false,
 	}
@@ -1067,7 +1068,7 @@ func joinsSchema(c fieldClassification) map[string]any {
 			"type": "object",
 			"properties": map[string]any{
 				"right": map[string]any{"type": "string", "description": "Right-side cohort path (single file, shard archive or archive#shard.pulse)."},
-				"kind":  map[string]any{"type": "string", "description": "Join kind: inner, the only kind (omit for inner)."},
+				"kind":  map[string]any{"type": "string", "description": "Join kind, SQL semantics: inner (the default; matched rows only), left (every left row; an unmatched row's right fields are null), anti (the left rows with no match, left fields only) or outer (every left row, then every unmatched right row with null left fields). Omit for inner."},
 				"as":    map[string]any{"type": "string", "description": "Prefix prepended to every right-side field name."},
 				"on": map[string]any{
 					"type":        "array",

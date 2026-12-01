@@ -42,6 +42,12 @@ func joinIn(left, right int64, on ...types.OnPair) LimitInputs {
 		JoinSpec: &types.JoinSpec{Right: "right.pulse", Kind: "inner", As: "r_", On: on}}
 }
 
+// withKind sets in's join kind.
+func withKind(in LimitInputs, kind string) LimitInputs {
+	in.JoinSpec.Kind = kind
+	return in
+}
+
 var (
 	onCat = types.OnPair{LeftField: "k", RightField: "k"}
 	onNum = types.OnPair{LeftField: "id", RightField: "id"}
@@ -72,6 +78,15 @@ func TestJoinRowsBound(t *testing.T) {
 		{"unknown right count", joinIn(100, -1, onCat), limits.JoinBound{}, false},
 		{"unknown left count", joinIn(-1, 10, onCat), limits.JoinBound{}, false},
 		{"no join", memIn(100), limits.JoinBound{}, false},
+		{"left join: the inner bound", withKind(joinIn(100, 10, onNum), types.JoinKindLeft), limits.JoinBound{Rows: 100 * 10, Basis: limits.JoinBoundLeftXRight}, true},
+		{"anti join never fans out", withKind(joinIn(100, 10, onNum), types.JoinKindAnti), limits.JoinBound{}, false},
+		// Outer: the left join's bound plus its unmatched tail, at most
+		// every right row — a bound even over unique right keys.
+		{"outer join: numeric key", withKind(joinIn(100, 10, onNum), types.JoinKindOuter), limits.JoinBound{Rows: 100*10 + 10, Basis: limits.JoinBoundLeftXRight}, true},
+		{"outer join: categorical key", withKind(joinIn(100, 10, onCat), types.JoinKindOuter), limits.JoinBound{Rows: 100*7 + 10, Basis: limits.JoinBoundDictionary}, true},
+		{"outer join: one right row", withKind(joinIn(100, 1, onNum), types.JoinKindOuter), limits.JoinBound{Rows: 100 + 1, Basis: limits.JoinBoundLeftXRight}, true},
+		{"outer join: empty right side", withKind(joinIn(100, 0, onNum), types.JoinKindOuter), limits.JoinBound{}, false},
+		{"outer join: unknown right count", withKind(joinIn(100, -1, onNum), types.JoinKindOuter), limits.JoinBound{}, false},
 	}
 	for _, c := range cases {
 		got, ok := JoinRowsBound(schema, c.in)
@@ -181,5 +196,44 @@ func TestJoinFanOutRefusal(t *testing.T) {
 	l.MaxEstimatedMemory = twice
 	if err := JoinFanOutRefusal(req, schema, nil, l, in, 2); err != nil {
 		t.Fatalf("at the estimate: %v", err)
+	}
+
+	// Outer: unique keys still add the unmatched tail (every right row
+	// at most), so the backstop judges left + right rows.
+	outer := withKind(joinIn(1000, 10, onCat), types.JoinKindOuter)
+	withTail, _ := estimateMemory(req, schema, nil, outer, 1010)
+	l.MaxEstimatedMemory = certain
+	err = JoinFanOutRefusal(req, schema, nil, l, outer, 1)
+	if err == nil || err.Details["join_rows_bound"] != int64(1010) || err.Details["observed"] != withTail {
+		t.Fatalf("outer unique keys over the cap: %v", err)
+	}
+	if err := JoinFanOutRefusal(req, schema, nil, l, withKind(joinIn(1000, 0, onCat), types.JoinKindOuter), 1); err != nil {
+		t.Fatalf("outer against an empty right side: %v", err)
+	}
+}
+
+// TestMemoryArm_OuterJoinBuffered: the memory model charges an outer
+// join the buffered arm whether the request carries its Joins (predict)
+// or is the runtime pre-flight's Joins-stripped clone with the spec on
+// LimitInputs — the arm the processor runs (encx.JoinBufferedReason);
+// every other kind keeps the streaming arm a streamable request takes.
+func TestMemoryArm_OuterJoinBuffered(t *testing.T) {
+	t.Parallel()
+
+	schema := joinedFanOutSchema(t)
+	for _, kind := range []string{types.JoinKindInner, types.JoinKindLeft, types.JoinKindOuter} {
+		in := withKind(joinIn(100, 10, onNum), kind)
+		stripped := &types.Request{Aggregations: []*types.Aggregation{{Type: types.AGG_SUM, Field: "r_v", Label: "s"}}}
+		carried := *stripped
+		carried.Joins = []*types.JoinSpec{in.JoinSpec}
+		want := limits.ArmStreaming
+		if kind == types.JoinKindOuter {
+			want = limits.ArmBuffered
+		}
+		for _, req := range []*types.Request{stripped, &carried} {
+			if got := MemoryArm(req, schema, nil, in); got != want {
+				t.Errorf("%s (joins carried %v): arm %v, want %v", kind, len(req.Joins) > 0, got, want)
+			}
+		}
 	}
 }

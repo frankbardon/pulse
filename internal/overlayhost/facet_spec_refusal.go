@@ -113,3 +113,30 @@ func FacetHostArmRefusal(kind types.OverlayKind, field, typeName string, discret
 	}
 	return errors.NewCodedErrorWithDetails(errors.PULSE_OVERLAY_REF_INCOMPATIBLE_WITH_SHAPE, msg, details)
 }
+
+// FacetHostSetRefusal is the set-host gate of a built-in FACET-host
+// spec (the four *_VS_POP kinds), shared by predict
+// (descriptor.validateFacetOverlayHostArm, from the schema: a set_*
+// field) and the runtime FACET loop (service.applyFacetOverlays, from
+// the finalised host entry: Kind "set"), both just ahead of
+// FacetHostArmRefusal. A set host's member counts are multi-response —
+// a record counts once per member it holds, so they sum past the
+// record count and are no distribution a population frequency, a
+// z-score, a χ² goodness-of-fit or a KS CDF compares — so every
+// built-in kind refuses it PULSE_OVERLAY_REF_INCOMPATIBLE_WITH_SHAPE
+// {index, kind, field, type}. An extension kind is not judged here: its
+// handler reads the "set" host entry and decides. nil when set is false.
+func FacetHostSetRefusal(kind types.OverlayKind, field, typeName string, set bool, index int) *errors.CodedError {
+	if !set {
+		return nil
+	}
+	switch kind {
+	case types.OverlayKindIndexVsPop, types.OverlayKindZScoreVsPop, types.OverlayKindChiSqVsPop, types.OverlayKindKSVsPop:
+	default:
+		return nil
+	}
+	return errors.NewCodedErrorWithDetails(errors.PULSE_OVERLAY_REF_INCOMPATIBLE_WITH_SHAPE,
+		"overlay "+string(kind)+" does not support set host field "+field+" ("+typeName+
+			"): its member counts are multi-response (a record counts once per member it holds), not a distribution to compare with a population — facet the field without the overlay",
+		map[string]any{"index": index, "kind": string(kind), "field": field, "type": typeName})
+}

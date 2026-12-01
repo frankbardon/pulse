@@ -980,7 +980,7 @@ var codeMetadata = map[Code]Metadata{
 		},
 	},
 	PULSE_FACET_VALUES_TRUNCATED: {
-		Message: "Warning-class — a facet's discrete_top_k cut a discrete field's value list to its top-K values by count (ties by value), so the dropped values are absent from fields.<name>.discrete.values; truncated_at counts them. Details carry `field`, `discrete_top_k`, `distinct` (the field's distinct values) and `dropped`, plus `additive: true` on an additive_fields tally. The counts of the kept values are exact. Predict-facet raises the same code up front for a discrete_top_k under 5, with only `discrete_top_k` in details (it reads no record, so it cannot say which field will be cut).",
+		Message: "Warning-class — a facet's discrete_top_k cut a discrete field's value list to its top-K values by count (ties by value), so the dropped values are absent from fields.<name>.discrete.values (a set_* field's members from fields.<name>.set.members); truncated_at counts them. Details carry `field`, `discrete_top_k`, `distinct` (the field's distinct values) and `dropped`, plus `additive: true` on an additive_fields tally. The counts of the kept values are exact. Predict-facet raises the same code up front for a discrete_top_k under 5, with only `discrete_top_k` in details (it reads no record, so it cannot say which field will be cut).",
 		Fixups: []Fixup{
 			{
 				Action: FixupSetDefault,
@@ -3191,12 +3191,12 @@ var codeMetadata = map[Code]Metadata{
 		},
 	},
 	PULSE_JOIN_KIND_NOT_IMPLEMENTED: {
-		Message: "The join's kind is not \"inner\", the only kind a join runs (an empty kind is inner).",
+		Message: "The join's kind is not one a join runs: inner (the default when kind is empty), left, anti or outer. Any other kind is unknown. details.kind names the refused kind.",
 		Fixups: []Fixup{
 			{
 				Action: FixupReplaceField,
 				Path:   []string{"joins", "*", "kind"},
-				Hint:   "Set kind to \"inner\" or drop it.",
+				Hint:   "Set kind to \"inner\" (matched rows only), \"left\" (every left row; an unmatched one has null right fields), \"anti\" (only the left rows with no match) or \"outer\" (every left row, then every unmatched right row with null left fields), or drop it for inner.",
 			},
 		},
 	},
@@ -3763,6 +3763,11 @@ var codeMetadata = map[Code]Metadata{
 				Examples: []any{"matrix", "series"},
 			},
 			{
+				Action: FixupReplaceField,
+				Path:   []string{"overlays", "*", "params", "field"},
+				Hint:   "A FACET-host population kind (OVERLAY_INDEX_VS_POP / _ZSCORE_VS_POP / _CHISQ_VS_POP / _KS_VS_POP) refuses a set_* host field (details.type set_*): its member counts are multi-response — a record counts once per member it holds — not a distribution to compare with a population. Point params.field at a categorical or numeric faceted field, or facet the set field without the overlay.",
+			},
+			{
 				Action:   FixupReplaceOperator,
 				Path:     []string{"requests", "*", "aggregations", "*", "type"},
 				Hint:     "When details.measure_type is present the kind cannot read that measure. A Compose two-sample vs-ref kind (OVERLAY_T_VS_REF / OVERLAY_Z_VS_REF, details.reason measure_not_mean, details.slot / details.host the scored aggregation) needs a mean — AGG_AVERAGE or AGG_WEIGHTED_MEAN, with the variance and sample size in params — or a measure whose components carry the moments: AGG_WELFORD, AGG_VARIANCE or AGG_STDDEV (or an extension declaring mean + variance), read with no params. Score one of those, or point params.field at it. A prior-period T / Z kind needs AGG_WELFORD / AGG_VARIANCE / AGG_STDDEV; the proportion kind an AGG_AVERAGE of a 0/1 indicator.",
@@ -4057,12 +4062,12 @@ var codeMetadata = map[Code]Metadata{
 	PULSE_OVERLAY_KEY_SET_DIVERGENT: {
 		// Minimal entry — full polish (richer Message + per-shape Fixup
 		// hints) is deferred.
-		Message: "A Compose overlay spec resolved a reference slot and one or more target slots whose per-coordinate key sets disagree — matrix (row × column) tuples present on one slot but absent on another, or series group-keys diverging across slots. Compose overlays fold target values against the reference at equal coordinates, so the key sets must match exactly. Details carry the reference slot label, the offending target slot label, and the symmetric difference of the two key sets (`missing` keys present on reference but absent from target; `extra` keys present on target but absent from reference). A SERIES slot keys on its group columns alone, so predict-compose refuses two SERIES slots whose group key columns differ by name, details {index, reference, target, reference_fields, target_fields}. Only slots of the same shape are compared: a grouped slot against an ungrouped one is PULSE_OVERLAY_SLOT_SHAPE_DIVERGENT.",
+		Message: "A Compose overlay spec resolved a reference slot and one or more target slots whose per-coordinate key sets disagree — matrix (row × column) tuples present on one slot but absent on another, or series group-keys diverging across slots. Compose overlays fold target values against the reference at equal coordinates, so the key sets must match exactly — with one exemption: the chi-square-against-reference overlay under params.reference_kind \"sample\" reads a row or column level one MATRIX slot lacks as zero counts (listed in summary.zero_read_levels) and refuses only when the two grids share no row level or no column level. Details carry the reference slot label, the offending target slot label, and the symmetric difference of the two key sets (`missing` keys present on reference but absent from target; `extra` keys present on target but absent from reference). A SERIES slot keys on its group columns alone, so predict-compose refuses two SERIES slots whose group key columns differ by name, details {index, reference, target, reference_fields, target_fields}. Only slots of the same shape are compared: a grouped slot against an ungrouped one is PULSE_OVERLAY_SLOT_SHAPE_DIVERGENT.",
 		Fixups: []Fixup{
 			{
 				Action: FixupReplaceField,
 				Path:   []string{"requests"},
-				Hint:   "Make every slot produce the same key set: the same groups, the same filterers and the same shape-affecting params, over cohorts that hold the same keys.",
+				Hint:   "Make every slot produce the same key set: the same groups, the same filterers and the same shape-affecting params, over cohorts that hold the same keys. For the chi-square-against-reference homogeneity test under reference_kind \"sample\", the slots need only share at least one row level and one column level; no shared level usually means the key spellings differ (a labelled slot against an unlabelled one).",
 			},
 		},
 	},
@@ -4411,7 +4416,7 @@ var codeMetadata = map[Code]Metadata{
 		Fixups: []Fixup{
 			{
 				Action: FixupReplaceField,
-				Hint:   "List the registered template names (Pulse.ListTemplates) and re-issue the render with one of them; if the template is meant to come from disk, confirm the file sits in the configured template directory with a .json extension and that the directory is actually being loaded.",
+				Hint:   "List the registered template names (Pulse.ListTemplates, the pulse_templates MCP tool or `pulse templates list`) and re-issue the render with one of them; if the template is meant to come from disk, confirm the file sits in the configured template directory with a .json extension and that the directory is actually being loaded.",
 			},
 		},
 	},
@@ -4509,12 +4514,12 @@ var codeMetadata = map[Code]Metadata{
 	},
 
 	PULSE_TEMPLATE_AXIS_COLLISION: {
-		Message: "The template declares a variable with the same name as an axis of a for_each item or a Compose sweep in its body. Inside that item (or the sweep's request, overlays and label) the renderer leaves the axis placeholders for the for_each or sweep expansion, so a same-named template variable would make each such placeholder ambiguous.",
+		Message: "The template declares a variable with the same name as an axis of a for_each item or a Compose sweep in its body, or a `$each` block binds an `as` name already in use (a declared variable, an enclosing for_each or sweep axis, an enclosing `$each` binding, or an axis inside the block's body). Inside that scope the placeholders `{{name}}` and `{\"$var\": \"name\"}` would be ambiguous, so the template is refused when it is loaded.",
 		Fixups: []Fixup{
 			{
 				Action: FixupReplaceField,
 				Path:   []string{"variables", "*"},
-				Hint:   "Rename either the template variable or the for_each or sweep axis named in the error details so the two no longer share a name, and update the placeholders that refer to the renamed one.",
+				Hint:   "Rename either the template variable, the for_each or sweep axis, or the `$each` binding named in the error details (details.path points at the axis name or the `as` key) so the two no longer share a name, and update the placeholders that refer to the renamed one.",
 			},
 		},
 	},
@@ -4529,6 +4534,17 @@ var codeMetadata = map[Code]Metadata{
 					"params":    map[string]any{"from_wave": map[string]any{"$var": "from_wave"}},
 					"filterers": []any{map[string]any{"type": "FILTER_EXPRESSION", "expression": "wave == params.from_wave"}},
 				}},
+			},
+		},
+	},
+
+	PULSE_TEMPLATE_EACH_LIMIT: {
+		Message: "The template's `$each` blocks would expand to more array elements in one render than the fixed cap allows (details.limit; nested blocks count once per outer item). The cap stops a long list or a nested cross product from building an unbounded request.",
+		Fixups: []Fixup{
+			{
+				Action: FixupReplaceField,
+				Path:   []string{"variables", "*"},
+				Hint:   "Supply a shorter value for the list variable named in the error details, or restructure the template so blocks do not nest into a cross product. A list that only fills one array slot can be spliced whole with a `{\"$var\": \"name\"}` marker, which is not capped.",
 			},
 		},
 	},
@@ -4670,8 +4686,12 @@ var codeMetadata = map[Code]Metadata{
 		},
 	},
 	PULSE_SPSS_COMPRESSION_INVALID: {
-		Message: "The SPSS .sav file declares bytecode compression (the SPSS save default) but its command stream does not match the dictionary that precedes it: a command asked for an all-spaces string segment where the dictionary declares a numeric variable, or for the system-missing sentinel where it declares a string, or the header's compression bias is not a usable number. The stream has lost sync with the dictionary, so every element after that point would be read against the wrong variable. Decoding on would produce numbers rather than an error, so the import stops.",
+		Message: "On import: the SPSS .sav file declares bytecode compression (the SPSS save default, also the inner stream of a ZSAV) but its command stream does not match the dictionary that precedes it: a command asked for an all-spaces string segment where the dictionary declares a numeric variable, or for the system-missing sentinel where it declares a string, or the header's compression bias is not a usable number. The stream has lost sync with the dictionary, so every element after that point would be read against the wrong variable. Decoding on would produce numbers rather than an error, so the import stops. On export: the requested data-section encoding is not one the .sav writer emits — the three it writes are none (flag 0), bytecode (flag 1) and zsav (flag 2); any other `--compression` spelling or header flag is refused rather than guessed at.",
 		Fixups: []Fixup{
+			{
+				Action: FixupSetDefault,
+				Hint:   "On export, use --compression none, bytecode or zsav (case-insensitive; SPSSWriterOptions.Compression SPSSCompressionNone / SPSSCompressionBytecode / SPSSCompressionZSAV), or omit it: a .zsav output path then writes ZSAV and any other path bytecode.",
+			},
 			{
 				Action: FixupReplaceField,
 				Path:   []string{"source"},
@@ -4761,6 +4781,16 @@ var codeMetadata = map[Code]Metadata{
 				Action: FixupReplaceField,
 				Path:   []string{"target"},
 				Hint:   "Export the cohort to a format with a 64-bit unsigned integer (parquet, arrow) or to text (csv, ndjson), which keep every u64 exactly. Keep the .sav only if the column is never used as an exact key: an identifier past 2^53 does not survive a double.",
+			},
+		},
+	},
+	PULSE_SPSS_WALL_CLOCK_AMBIGUOUS: {
+		Message: "A .sav export under a non-UTC zone wrote datetime values that fall in a fall-back hour the zone's clock shows twice. A .sav DATETIME is a naive wall-clock count with no offset slot, so the zoned export writes each instant's local reading, and two instants an hour apart in the repeated hour write the same number. The export warns and writes every case; details name the field and the count.",
+		Fixups: []Fixup{
+			{
+				Action: FixupReplaceField,
+				Path:   []string{"time_zone"},
+				Hint:   "Re-import the .sav with the same source zone (pulse import spss --source-tz <zone>) and --dst-policy earlier or later to read the repeated hour as one of its two instants. To keep every instant exact, export without a zone (UTC) or to a text format (csv, ndjson), whose local literals carry their offset.",
 			},
 		},
 	},
@@ -5004,7 +5034,7 @@ var codeMetadata = map[Code]Metadata{
 		},
 	},
 	PULSE_SPSS_EXPORT_UNSUPPORTED: {
-		Message: "Something in this cohort has no honest .sav representation, so the export stopped instead of writing a file that says something the cohort did not. Three things raise it: a set_* column with an empty dictionary (a response set with no member variable to name), a value the dictionary plan records no SPSS code for (or one two source values collapsed onto), and a rendered row stream handed to the .sav writer with no cohort behind it. The details name the offending column where there is one.",
+		Message: "Something in this cohort has no honest .sav representation, so the export stopped instead of writing a file that says something the cohort did not. It is raised by a set_* column with an empty dictionary (a response set with no member variable to name), a value the dictionary plan records no SPSS code for (or one two source values collapsed onto), a rendered row stream handed to the .sav writer with no cohort and no rows behind it, and an output-time option the .sav writer cannot honour: --include (a column projection) or --labels (a value-label binding beside the cohort's SPSS metadata sidecar, or one that reached the writer unresolved). The details name the offending column where there is one, and details.option names the refused option.",
 		Fixups: []Fixup{
 			{
 				Action: FixupReplaceField,
@@ -5018,8 +5048,8 @@ var codeMetadata = map[Code]Metadata{
 			},
 			{
 				Action: FixupRemoveParam,
-				Path:   []string{"time_zone"},
-				Hint:   "If details.option is --tz: a .sav DATETIME is a naive wall-clock count with no offset slot, so a non-UTC render zone cannot be honoured. Drop --tz (the .sav carries UTC wall-clock values), or export a text format with --tz for offset-bearing local literals.",
+				Path:   []string{"option"},
+				Hint:   "If details.option is --include: the .sav writer encodes from the cohort's raw storage, not the rendered row stream --include projects, so drop --include, or write a narrowed cohort first (`pulse api process`) and export that. If details.option is --labels beside an SPSS metadata sidecar (details name the sidecar): the sidecar already carries the source's codes and labels, so drop --labels to keep them or pass --ignore-sidecar to label from the binding instead.",
 			},
 			{
 				Action: FixupReplaceField,
@@ -5892,7 +5922,7 @@ var codeMetadata = map[Code]Metadata{
 		},
 	},
 	PULSE_RETURN_INVALID: {
-		Message: "The `return` block cannot be read, so the request is refused before any record is read — predict refuses it identically. `preset` must be full, standard or minimal; `precision` is significant digits from 1 to 17 (0 or absent means unlimited); every include / exclude path is JSON keys joined by `.`, with `[*]` stepping into every array element and a trailing `*` on a map-key segment as a prefix glob (`tests[*].details.effect_*`). The offending key is under `key`, its value under `value`, a path's position under `index`, the rule under `reason` and, for a preset, the accepted names under `valid`.",
+		Message: "The `return` block cannot be read, so the request is refused before any record is read — predict refuses it identically. `preset` must be full, standard or minimal; `precision` is significant digits from 1 to 17 (0 or absent means unlimited); every include / exclude path is JSON keys joined by `.`, with `[*]` stepping into every array element and a trailing `*` on a map-key segment as a prefix glob (`tests[*].details.effect_*`). A Compose-level `return` shapes only the top-level overlays, so it refuses `date_instants` (`root: compose`); set it on each slot's own `return`. The offending key is under `key`, its value under `value`, a path's position under `index`, the rule under `reason` and, for a preset, the accepted names under `valid`.",
 		Fixups: []Fixup{
 			{
 				Action:   FixupReplaceField,
@@ -5911,6 +5941,11 @@ var codeMetadata = map[Code]Metadata{
 				Path:     []string{"return", "include"},
 				Hint:     "Spell the path as keys joined by `.`, `[*]` for array elements and `*` only at the end of a map key.",
 				Examples: []any{"data[*].region", "tests[*].p_value"},
+			},
+			{
+				Action: FixupRemoveParam,
+				Path:   []string{"return", "date_instants"},
+				Hint:   "Drop date_instants from the Compose-level return and set it on requests[i].return, where the GROUP_DATE buckets live.",
 			},
 		},
 	},

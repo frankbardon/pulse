@@ -132,10 +132,9 @@ func BenchmarkSPSSImport(b *testing.B) {
 	}
 }
 
-// BenchmarkSPSSExport measures the write half, over the two encodings the
-// writer emits. ZSAV emission is not implemented
-// (PULSE_SPSS_COMPRESSION_UNSUPPORTED), so it has no arm here — which is
-// itself worth seeing in the benchmark list rather than inferring.
+// BenchmarkSPSSExport measures the write half, over the three encodings the
+// writer emits. The zsav arm is the bytecode arm plus the zlib packaging, so
+// the difference between the two is the cost of the blocks alone.
 func BenchmarkSPSSExport(b *testing.B) {
 	fs := afero.NewMemMapFs()
 	sav, err := spsstest.Build(benchSpec(benchCases, spsstest.CompressionBytecode))
@@ -161,6 +160,7 @@ func BenchmarkSPSSExport(b *testing.B) {
 	}{
 		{"bytecode", WriterOptions{}},
 		{"uncompressed", WriterOptions{Uncompressed: true}},
+		{"zsav", WriterOptions{Compression: CompressionModeZSAV}},
 	} {
 		b.Run(mode.name, func(b *testing.B) {
 			b.SetBytes(size.Size())

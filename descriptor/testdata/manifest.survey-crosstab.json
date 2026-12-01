@@ -675,7 +675,7 @@
               {
                 "name": "buckets",
                 "type": "[]bucket",
-                "description": "Per-bucket records, ordered by emission; each entry carries {key, period_start, period_end, count}."
+                "description": "Per-bucket records, ordered by emission; each entry carries {key, period_start, period_end, count}. Under return.date_instants a bucket also carries period_start_at: the RFC 3339 instant, with its UTC offset, at which its period begins in the slot's zone (local midnight; an hour's start, the earlier instant of a fall-back hour). Absent where the bucket has no single instant: a per-row zone field, a date column, fiscal_offset, day_of_week and hour_of_day."
               }
             ],
             "mergeability": "mergeable"
@@ -825,7 +825,7 @@
     "regressions": [],
     "matrices": null,
     "synth_distributions": [],
-    "error_codes_count": 200,
+    "error_codes_count": 201,
     "error_domains": [
       "CLI",
       "DATA",
@@ -1009,6 +1009,7 @@
       "PULSE_SPSS_VALUE_COLLISION",
       "PULSE_SPSS_VALUE_LABELS_DROPPED",
       "PULSE_SPSS_VERY_LONG_STRING_INVALID",
+      "PULSE_SPSS_WALL_CLOCK_AMBIGUOUS",
       "PULSE_SPSS_WIDTH_OVERFLOW",
       "PULSE_SPSS_ZSAV_BLOCK_CORRUPT",
       "PULSE_SPSS_ZSAV_INVALID",
@@ -1059,7 +1060,7 @@
       },
       {
         "name": "pulse_facet_schema",
-        "description": "CALL TO SUMMARISE SEVERAL FIELDS AT ONCE WITH COUNTS, NULLS, STATS OR HISTOGRAMS. Multi-field rich facet endpoint. Returns per-field summaries (discrete value/count lists with null tallies for categorical/boolean/geo fields; streaming statistics — count, sum, min, max, mean, stddev — for numeric fields), with optional `numeric_percentiles` (forces a buffered per-field sort), `include_histogram` + `histogram_range` + `histogram_bins` for fixed-width binning, `discrete_top_k` truncation, and `additive_fields` contribution counts that strip the field's own filter clauses so you can report 'if I added value V to my filter on F, this is the population that survives'. Filterers reuse the standard FILTER_* surface. Use this instead of repeated pulse_facet calls when summarising more than one field, when you need counts (not just distinct values), or when building a faceted UI."
+        "description": "CALL TO SUMMARISE SEVERAL FIELDS AT ONCE WITH COUNTS, NULLS, STATS OR HISTOGRAMS. Multi-field rich facet endpoint. Returns per-field summaries, each tagged by `kind`: `discrete` value/count lists with null tallies for categorical/boolean/geo fields; `numeric` streaming statistics — count, sum, min, max, mean, stddev — for numeric fields, and for a datetime field the same over epoch seconds plus `min_iso` / `max_iso` (the bounds as RFC 3339 literals); `set` per-member counts plus `empty_count` (records selecting no member, distinct from nulls) for set_* multi-response fields. Give an unknown `kind` a default arm. Options: `numeric_percentiles` (forces a buffered per-field sort), `include_histogram` + `histogram_range` + `histogram_bins` for fixed-width binning, `discrete_top_k` truncation, and `additive_fields` contribution counts that strip the field's own filter clauses so you can report 'if I added value V to my filter on F, this is the population that survives'. Filterers reuse the standard FILTER_* surface. Use this instead of repeated pulse_facet calls when summarising more than one field, when you need counts (not just distinct values), or when building a faceted UI."
       },
       {
         "name": "pulse_inspect",
@@ -1457,7 +1458,11 @@
       },
       {
         "name": "facet-design",
-        "description": "FacetSchema endpoint — per-field summaries, histograms, additive contribution counts, streamability tradeoffs, FACET-host overlay kinds against a Population. Per-OVERLAY math in op-overlay-* atomics."
+        "description": "Entry point for the FacetSchema endpoint — per-field summaries by kind (discrete, numeric, set), datetime ISO bounds, histograms, additive contribution counts, streamability tradeoffs, and which focused facet skill answers the population-overlay questions."
+      },
+      {
+        "name": "facet-overlays",
+        "description": "FACET-host overlays — population-comparison layers on a FacetSchema result (FacetRequest.Overlays), the legal kinds and their host arms, the shared Ref.Population contract, the set-host refusal, streamability and warnings. Per-OVERLAY math in op-overlay-* atomics."
       },
       {
         "name": "feature-engineering",
@@ -1620,6 +1625,10 @@
         "description": "The request `return` block — choose which parts of a response come back (presets, include / exclude paths) and how many significant digits floats carry on the wire; what is projected, what stays exact, and how it composes with streaming and instance defaults."
       },
       {
+        "name": "response-shaping-compute",
+        "description": "What a `return` selection saves — an excluded response part is never computed (nor validated), which kept consumers veto the skip, and why predict is the validator. Topical design; the `return` block itself in response-shaping."
+      },
+      {
         "name": "session-bootstrap",
         "description": "Canonical MCP session order — manifest once, then examples → predict → process → errors_lookup. Skill-name derivation from operator names. Use first on every new MCP session."
       },
@@ -1678,6 +1687,10 @@
       {
         "name": "time-zones",
         "description": "Time zones end to end — which zone a request uses, how a datetime buckets by local calendar day, import in a source zone with DST policy, native timestamps, local-offset export and the tz database version. Topical design."
+      },
+      {
+        "name": "time-zones-per-row",
+        "description": "Per-row zones — a categorical field of IANA names read per record (slot tz_field, request time_zone_field, a cohort's stored zone_field), its inheritance, refusals and what a null zone cell does. Topical design; which zone a request uses in time-zones."
       },
       {
         "name": "tool-cohorts-list",
@@ -2243,7 +2256,7 @@
             {
               "name": "buckets",
               "type": "[]bucket",
-              "description": "Per-bucket records, ordered by emission; each entry carries {key, period_start, period_end, count}."
+              "description": "Per-bucket records, ordered by emission; each entry carries {key, period_start, period_end, count}. Under return.date_instants a bucket also carries period_start_at: the RFC 3339 instant, with its UTC offset, at which its period begins in the slot's zone (local midnight; an hour's start, the earlier instant of a fall-back hour). Absent where the bucket has no single instant: a per-row zone field, a date column, fiscal_offset, day_of_week and hour_of_day."
             }
           ],
           "mergeability": "mergeable"
@@ -2515,4 +2528,4 @@
   "errors": [],
   "warnings": []
 }
-// golden-hash: 8cec61638186b003a0127ece671cf6e0598b3624e34b701386ab17fcd4f406fe
+// golden-hash: 5ac2c59f72e74438ddd11e6d4dee8765f210dd1122d223f00a8538fb5604621e

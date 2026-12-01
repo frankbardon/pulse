@@ -28,7 +28,8 @@ import (
 // Not every exported *pulse.Pulse method is an operation, by decision:
 // the in-memory getters (Skills, Limits, LabelTables, ...) have nothing
 // to time; the cohort-less request classifiers (Recommend, Explain,
-// RequestReads, ClassifyPostWindow) fire no operation; builders and
+// RequestReads, ClassifyPostWindow) and the template describe
+// (DescribeTemplate) fire no operation; builders and
 // handles (NewCohortBuilder, Watch*) do their real work through
 // instrumented calls; and the filesystem helpers off the request path
 // (CohortArtifacts, Imports, ResolveImport, ResolveCanonicalSchema,

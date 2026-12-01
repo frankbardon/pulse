@@ -4,7 +4,7 @@ description: Per-format CLI flags an agent must know — source-side read knobs 
 type: guide
 kind: design
 applies_to: process, compose, sample, facet, inspect, predict, manifest
-covers: [CLI flags, --ignore-extra, --float, --sheet, --spss-missing, --charset, --group, --source-tz, --dst-policy, --tz, --overlays, --ignore-sidecar, --uncompressed, --sanitize-names]
+covers: [CLI flags, --ignore-extra, --float, --sheet, --spss-missing, --charset, --group, --source-tz, --dst-policy, --tz, --overlays, --ignore-sidecar, --compression, --uncompressed, --sanitize-names]
 ```
 
 # Format CLI flags
@@ -23,25 +23,25 @@ Per-format READ knobs the file cannot always answer itself; all ride `io.ReaderO
 
 **Parent groups on the managed path.** `pulse import auto --group KEY[,KEY]:MEMBER[,MEMBER]` (repeatable) and `pulse_import` `groups: [{key, members}]` declare them; `suggest_groups` returns measured `group_candidates` whose `key`/`members` paste straight back. Default ratio floor 2; findings are warnings (`group_warnings` / envelope `warnings`), never failures. No floor, strict or elision knob there — `pulse import <fmt>` carries those. Detail: [`tool-import`](tool-import.md), [`cohort-parent-groups`](cohort-parent-groups.md).
 
-**Source zone (`import <fmt>`, `import auto`, `import predict`, `convert`, `convert predict`; MCP `source_tz`).** Naive datetimes import as UTC unless `--source-tz Zone` (IANA, `UTC` or `±HH:MM`; repeatable `col=Zone` wins per column; `date` columns skipped, `col=` on one is `CLI_INPUT`) says where they were recorded. Offset/`Z` literals keep their instant. DST gap/overlap is FATAL (`PULSE_IMPORT_DST_AMBIGUOUS` / `_NONEXISTENT`, naming the row) unless `--dst-policy earlier|later`, which warns `PULSE_IMPORT_DST_RESOLVED` with counts. `import auto` persists the zone on the managed sidecar; `convert` writes zoned naive values as UTC `…Z` literals. Detail: [`import-source-zones`](import-source-zones.md).
+**Source zone (`import <fmt>`, `import auto`, `import predict`, `convert`, `convert predict`; MCP `source_tz`).** Naive datetimes import as UTC unless `--source-tz Zone` (IANA, `UTC` or `±HH:MM`; repeatable `col=Zone` wins per column; `date` columns skipped, `col=` on one is `CLI_INPUT`) says where they were recorded. Offset/`Z` literals keep their instant. DST gap/overlap is FATAL (`PULSE_IMPORT_DST_AMBIGUOUS` / `_NONEXISTENT`, naming the row) unless `--dst-policy earlier|later`, which warns `PULSE_IMPORT_DST_RESOLVED` with counts. `import auto` persists the zone on the managed sidecar; `convert` writes zoned naive values as UTC `…Z` literals (on the `--tz` clock when given). Detail: [`import-source-zones`](import-source-zones.md).
 
 **Explicit schema (`import <fmt>`, `import predict`, `convert` with `--schema`).** Fields match source columns by exact NAME, in any order; a field with no column, a column no field names, a repeated name, a late NDJSON / JSON-array key or an unknown `type` (never read as f64) is a coded refusal (`PULSE_IMPORT_SCHEMA_*`) before any row. `--ignore-extra` drops unnamed columns and late keys instead. Detail: [`import-schema-rows`](import-schema-rows.md).
 
 **Float width (same leaves + `import schema-template`).** Inferred floats are `f64`; `--float f32` halves the bytes but rounds to ~7 digits.
 
-**Export zone (`export <fmt>`, `export predict`; `io.ExportJob.TimeZone`).** `--tz Zone` (IANA or `UTC` only, else `PULSE_TIMEZONE_UNKNOWN`) renders `datetime` cells as local literals with offset — `2026-03-29T08:00:00+05:30` — that re-import to the same instant; `date` never moves. Absent / UTC-equivalent is byte-identical `…Z`. Arrow/Parquet carry it as UTF8 strings.
+**Export zone (`export <fmt>`, `export predict`, `convert [predict]`; `ExportJob` / `ConvertJob.TimeZone`).** `--tz Zone` (IANA or `UTC` only, else `PULSE_TIMEZONE_UNKNOWN`) renders `datetime` cells as local literals with offset — `2026-03-29T08:00:00+05:30` — that re-import to the same instant; `date` never moves. Absent / UTC-equivalent is byte-identical `…Z`. Arrow/Parquet carry it as UTF8 strings; `.sav` takes the naive local wall clock ([`time-zones-export`](time-zones-export.md)).
 
 **Export overlays (`export <fmt>`).** `--overlays FILE` embeds a saved result's executed layers (`io.ExportJob.Overlays`; envelope, result or bare array); CSV/TSV/SPSS warn `PULSE_OVERLAY_EXPORT_CSV_UNSUPPORTED`; request specs are `DATA_FILE`.
 
 ## Target-format CLI flags
 
-The `.sav` WRITE knobs, one per `io.SPSSWriterOptions` field (`io.WriterOptions.SPSS`). All on `pulse export spss`; `--ignore-sidecar`, `--uncompressed`, `--sanitize-names` also on `convert` / `convert predict` (`convert`'s `--charset` is the SOURCE charset, so the write charset is export-only). Full model: [`spss-export`](spss-export.md), `docs/src/cli/export-spss.md`.
+The `.sav` WRITE knobs, one per `io.SPSSWriterOptions` field (`io.WriterOptions.SPSS`). All on `pulse export spss`; `--ignore-sidecar`, `--compression`, `--uncompressed`, `--sanitize-names` also on `convert` / `convert predict` (`convert`'s `--charset` is the SOURCE charset, so the write charset is export-only). Full model: [`spss-export`](spss-export.md), `docs/src/cli/export-spss.md`.
 
 | Flag | Must know |
 |---|---|
 | `--ignore-sidecar` | synthesise the dictionary from the `.pulse` schema alone. Suppresses the sidecar **read**, not just the staleness verdict — a healthy sidecar is ignored too (`PULSE_SPSS_SIDECAR_IGNORED`, which cannot say which refusal it silenced). **Cannot round-trip a cohort still carrying a derived MD `set_*` field** ⇒ `PULSE_SPSS_NAME_COLLISION`; export without it |
-| `--uncompressed` | flat 8-byte elements instead of SPSS bytecode; losslessly equivalent. Does **not** select ZSAV — emitting that is `PULSE_SPSS_COMPRESSION_UNSUPPORTED` |
+| `--compression` | `none\|bytecode\|zsav` (`--uncompressed` = `none`, flat elements); default bytecode, ZSAV for a `.zsav` output; explicit wins; lossless |
 | `--charset` (export leaf only) | charset written AND declared. Default: the source's own declared spelling; UTF-8 with no SPSS provenance. Set it when the cohort holds text that codepage cannot express (else `PULSE_SPSS_CHARSET_UNENCODABLE`) |
 | `--sanitize-names` | rewrite names a `.sav` cannot carry (space, bracket, hyphen, leading digit) instead of refusing. **Refusal is the default on purpose**; this is the opt-in for the synthesised path. Deterministic, collision-safe, every rename reported as `PULSE_SPSS_NAME_SANITIZED` (full `field → name` list). Inert on the sidecar path |
 
-`pulse export spss` **refuses** `--include` and a non-UTC `--tz` rather than ignoring them (`PULSE_SPSS_EXPORT_UNSUPPORTED`): the writer encodes from raw cohort storage, not the rendered row stream those transform (a `.sav` DATETIME has no offset slot). `--labels` becomes `.sav` value labels instead ([`spss-export`](spss-export.md)); `convert --labels` labels the ROW stream, so a converted `.sav` carries the label text (`convert predict --labels` checks it).
+`pulse export spss` **refuses** `--include` rather than ignoring it (`PULSE_SPSS_EXPORT_UNSUPPORTED`): the writer encodes from raw cohort storage, not the rendered row stream it transforms. `--labels` becomes `.sav` value labels instead ([`spss-export`](spss-export.md)); `convert --labels` labels the ROW stream, so a converted `.sav` carries the label text (`convert predict --labels` checks it).

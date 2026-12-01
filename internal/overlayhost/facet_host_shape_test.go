@@ -47,3 +47,23 @@ func TestFacetHostArmRefusal_Rules(t *testing.T) {
 		}
 	}
 }
+
+// TestFacetHostSetRefusal_Rules (v1-backlog E1-S3): every built-in
+// FACET-host kind refuses a set host, PULSE_OVERLAY_REF_INCOMPATIBLE_WITH_SHAPE
+// {index, kind, field, type}; a non-set host and an extension kind pass.
+func TestFacetHostSetRefusal_Rules(t *testing.T) {
+	t.Parallel()
+	for _, kind := range []types.OverlayKind{types.OverlayKindChiSqVsPop, types.OverlayKindIndexVsPop, types.OverlayKindKSVsPop, types.OverlayKindZScoreVsPop} {
+		if ce := FacetHostSetRefusal(kind, "f", "u8", false, 1); ce != nil {
+			t.Errorf("%s non-set host: %v, want nil", kind, ce)
+		}
+		ce := FacetHostSetRefusal(kind, "f", "set_u8", true, 1)
+		want := map[string]any{"index": 1, "kind": string(kind), "field": "f", "type": "set_u8"}
+		if ce == nil || ce.Code != errors.PULSE_OVERLAY_REF_INCOMPATIBLE_WITH_SHAPE || !reflect.DeepEqual(ce.Details, want) {
+			t.Errorf("%s set host: %v, want %v", kind, ce, want)
+		}
+	}
+	if ce := FacetHostSetRefusal("OVERLAY_ACME_CUSTOM", "f", "set_u8", true, 0); ce != nil {
+		t.Errorf("extension kind on a set host: %v, want nil", ce)
+	}
+}

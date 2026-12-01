@@ -36,6 +36,12 @@ import (
 // union of both slots' floors (OVERLAY_PROP_Z_CELL's rule). Both slots'
 // floors are read, so the components-disabled refusal and the Compose
 // veto cover the reference too (overlayhost.ChiSqVsRefReadsReference).
+//
+// A row / column LEVEL one slot's grid lacks entirely is read the same
+// way (#818): the Compose key-set gate lets it through for this mode
+// (readsAbsentLevelsAsZero) as long as the grids share a row and a
+// column level, and summary.zero_read_levels lists every such level —
+// no warning. Absent any, the field is omitted (byte-identical).
 func applyChiSqHomogeneity(spec *types.ComposeOverlaySpec, reference *types.Response, refMx *types.MatrixPayload, target *types.Response, targetMx *types.MatrixPayload) (types.OverlayLayer, []types.OverlayWarning, error) {
 	// A side's cell reads as its scalar when Present, else 0 (ok false:
 	// no floor to tally). C is built over the UNION of both grids'
@@ -142,6 +148,7 @@ func applyChiSqHomogeneity(spec *types.ComposeOverlaySpec, reference *types.Resp
 			Parameters: map[string]float64{"df": math.NaN()},
 		}
 		union.stamp(summary)
+		summary.ZeroReadLevels = zeroReadLevels(refMx, targetMx)
 		return composeScalarOverlayLayer(spec, nil, summary), warnings, nil
 	}
 
@@ -181,6 +188,23 @@ func applyChiSqHomogeneity(spec *types.ComposeOverlaySpec, reference *types.Resp
 		Parameters: map[string]float64{"df": df},
 	}
 	union.stamp(summary)
+	summary.ZeroReadLevels = zeroReadLevels(refMx, targetMx)
 	scalarValue := pValue
 	return composeScalarOverlayLayer(spec, &scalarValue, summary), warnings, nil
+}
+
+// zeroReadLevels lists the row and column levels one grid lacks
+// entirely (read as zero on that side), or nil when the two grids'
+// axes hold the same levels.
+func zeroReadLevels(refMx, targetMx *types.MatrixPayload) *types.OverlayZeroReadLevels {
+	z := types.OverlayZeroReadLevels{
+		RefOnlyRows:       axisOnlyLevels(refMx.RowKeys, targetMx.RowKeys),
+		RefOnlyColumns:    axisOnlyLevels(refMx.ColumnKeys, targetMx.ColumnKeys),
+		TargetOnlyRows:    axisOnlyLevels(targetMx.RowKeys, refMx.RowKeys),
+		TargetOnlyColumns: axisOnlyLevels(targetMx.ColumnKeys, refMx.ColumnKeys),
+	}
+	if len(z.RefOnlyRows)+len(z.RefOnlyColumns)+len(z.TargetOnlyRows)+len(z.TargetOnlyColumns) == 0 {
+		return nil
+	}
+	return &z
 }

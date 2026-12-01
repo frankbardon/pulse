@@ -520,6 +520,9 @@ func predictOverSchema(env *descriptor.Envelope, result *descriptor.PredictResul
 			addCodedError(env, cerr)
 		} else {
 			result.Return = returnPlanDescriptor(returnPlan)
+			if result.Return != nil {
+				result.Return.DateInstants = ReturnDateInstants(req, opts.Instance)
+			}
 		}
 	}
 
@@ -907,6 +910,15 @@ func computeStreamable(req *types.Request, schema *encoding.Schema, opts *Predic
 	windowsFirst := vectors.WindowsFirst(req, schema, cls)
 	if windowsFirst {
 		reasons = append(reasons, "windows run first over every filtered record (windows-first: an aggregation, grouper or crosstab axis reads a window output), so the request runs via the buffered path")
+	}
+
+	// An outer join emits its unmatched right rows after the left side
+	// is exhausted, so the processor runs it buffered — the one rule
+	// processing.canStream reads (encx.JoinBufferedReason).
+	if len(req.Joins) > 0 {
+		if r := encx.JoinBufferedReason(req.Joins[0]); r != "" {
+			reasons = append(reasons, r)
+		}
 	}
 
 	// Crosstab dispatch overrides the regular streamable gate: when set,
@@ -1875,7 +1887,7 @@ func predictJoinedSchema(env *descriptor.Envelope, req *types.Request, schema *e
 	for _, ce := range encx.JoinKeysRefusals(schema, right, spec) {
 		env.AddError(string(ce.Code), ce.Message, ce.Details)
 	}
-	joined, err := encx.JoinedSchema(schema, right, spec.As)
+	joined, err := encx.JoinedSchema(schema, right, spec)
 	if err != nil {
 		addCodedError(env, err)
 		return schema

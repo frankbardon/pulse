@@ -173,12 +173,14 @@ type (
 	FacetRequest = types.FacetRequest
 	// FacetResult is the response from FacetSchema.
 	FacetResult = types.FacetResult
-	// FacetField wraps either a discrete or numeric per-field summary.
+	// FacetField wraps a discrete, numeric or set per-field summary.
 	FacetField = types.FacetField
 	// FacetDiscrete is the per-value count list for discrete fields.
 	FacetDiscrete = types.FacetDiscrete
 	// FacetNumeric is the streaming-stats summary for numeric fields.
 	FacetNumeric = types.FacetNumeric
+	// FacetSet is the per-member count summary for set_* fields.
+	FacetSet = types.FacetSet
 	// FacetValueCount is one (value, count) tuple inside FacetDiscrete.
 	FacetValueCount = types.FacetValueCount
 	// FacetHistogram is the fixed-width binning of a numeric field.
@@ -2807,6 +2809,9 @@ type (
 	TemplateVariable = template.Variable
 	// TemplateVarType is a template variable's declared type.
 	TemplateVarType = template.VarType
+	// TemplateFieldClass narrows the cohort fields a field variable may
+	// name (TemplateVariable.Class), for DescribeTemplate.
+	TemplateFieldClass = template.FieldClass
 )
 
 // TemplateTarget values — the closed set of request roots a template can
@@ -2848,6 +2853,21 @@ const (
 	TemplateVarDate TemplateVarType = template.VarDate
 	// TemplateVarPeriod accepts a labeled-date-range object (ranges XOR table).
 	TemplateVarPeriod TemplateVarType = template.VarPeriod
+)
+
+// TemplateFieldClass values — the closed set of type classes a field
+// variable's `class` declares. Each equals its internal counterpart.
+// DescribeTemplate lists only the cohort fields of the declared class;
+// RenderTemplate never checks it (render never opens a cohort).
+const (
+	// TemplateFieldClassNumeric: u4, u8, u16, u32, u64, f32, f64, decimal128.
+	TemplateFieldClassNumeric TemplateFieldClass = template.ClassNumeric
+	// TemplateFieldClassCategorical: categorical_u8 / _u16 / _u32.
+	TemplateFieldClassCategorical TemplateFieldClass = template.ClassCategorical
+	// TemplateFieldClassDatetime: date and datetime.
+	TemplateFieldClassDatetime TemplateFieldClass = template.ClassDatetime
+	// TemplateFieldClassSet: the set_* multi-select bitmask types.
+	TemplateFieldClassSet TemplateFieldClass = template.ClassSet
 )
 
 // ListTemplates returns one summary per registered request template,

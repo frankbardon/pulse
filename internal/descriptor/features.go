@@ -341,7 +341,7 @@ var builtinFeatures = withDependencies([]Feature{
 	capability("materialize_output"), // Request.Output: the materialize-only output-schema slot
 	capability("rake"),               // pulse_rake, pulse rake: rim / cell weights written to a new cohort (the facade stays ungated)
 	capability("widen"),              // WidenSetField
-	capability("templates"),          // request templates
+	capability("templates"),          // request templates: pulse_templates, pulse_template_render, pulse templates (the facade stays ungated)
 	capability("synth"),              // Synth, SynthStream, data-profile capture; gates every synth distribution
 	capability("labels"),             // label tables + resolve
 	capability("range_tables"),       // range tables
@@ -1261,6 +1261,8 @@ var mcpToolBindings = []MCPToolBinding{
 	{Tool: "pulse_lookup_tables", Feature: featLookupTables},
 	{Tool: "pulse_recommend", Feature: featRecommend},
 	{Tool: "pulse_explain", Feature: featExplain},
+	{Tool: "pulse_templates", Feature: featTemplates},
+	{Tool: "pulse_template_render", Feature: featTemplates},
 }
 
 // CommandBinding records which feature (or core surface) owns one
@@ -1323,6 +1325,9 @@ var commandBindings = []CommandBinding{
 	{Command: "rake", Feature: featRake},
 	{Command: "recommend", Feature: featRecommend},
 	{Command: "explain", Feature: featExplain},
+	{Command: "templates list", Feature: featTemplates},
+	{Command: "templates get", Feature: featTemplates},
+	{Command: "templates render", Feature: featTemplates},
 	// The example cohorts follow the example library they serve (a
 	// core surface): embedded in the binary, never hidden.
 	{Command: "examples data", Core: CoreExamples},
