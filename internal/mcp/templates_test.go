@@ -51,11 +51,19 @@ func templatesFixture(t *testing.T) (*pulse.Pulse, afero.Fs) {
 	return p, fsys
 }
 
-// assertNoHostPath fails when text names a configured template root.
+// slashed rewrites every backslash spelling in text (a Windows path,
+// bare or JSON-escaped) to forward slashes, so a host path is found
+// whichever separator the library joined it with.
+func slashed(text string) string {
+	return strings.ReplaceAll(strings.ReplaceAll(text, `\\`, "/"), `\`, "/")
+}
+
+// assertNoHostPath fails when text names a configured template root, in
+// either separator spelling.
 func assertNoHostPath(t *testing.T, what, text string) {
 	t.Helper()
 	for _, root := range templateHostRoots {
-		if strings.Contains(text, root) {
+		if strings.Contains(slashed(text), root) {
 			t.Errorf("%s names host path %s:\n%s", what, root, text)
 		}
 	}
@@ -80,12 +88,12 @@ func TestPulseTemplates_ListStripsHostPaths(t *testing.T) {
 	if err := p.ReloadTemplates(); err != nil {
 		t.Fatalf("ReloadTemplates: %v", err)
 	}
-	lib, _ := json.Marshal(p.ListTemplates())
-	if !strings.Contains(string(lib), "/host/team/finance/revenue.json") || !strings.Contains(string(lib), "/host/base/finance/revenue.json") {
-		t.Fatalf("library listing lost its paths (the fixture proves nothing): %s", lib)
+	raw, _ := json.Marshal(p.ListTemplates())
+	if lib := slashed(string(raw)); !strings.Contains(lib, "/host/team/finance/revenue.json") || !strings.Contains(lib, "/host/base/finance/revenue.json") {
+		t.Fatalf("library listing lost its paths (the fixture proves nothing): %s", raw)
 	}
 
-	raw := invokeTool(t, p, Config{}, toolmeta.ToolTemplates, `{}`)
+	raw = invokeTool(t, p, Config{}, toolmeta.ToolTemplates, `{}`)
 	assertNoHostPath(t, "pulse_templates list", string(raw))
 	var out struct {
 		Templates []TemplateEntry `json:"templates"`
