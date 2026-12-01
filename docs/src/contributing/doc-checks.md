@@ -106,8 +106,8 @@ source (the skill, or `internal/docgen`). Then run `make docs`.
 
 ## Search index
 
-`docs/book.toml` keeps the generated Analysis Guide and the coverage
-page out of the search index (`[output.html.search.chapter]`), and
+`docs/book.toml` keeps the generated Analysis Guide, the coverage
+page and the v1 upgrade guide out of the search index (`[output.html.search.chapter]`), and
 indexes by h2 section (`heading-split-level = 2`); with every page
 indexed it would be more than twice the limit. mdBook warns
 when the index passes 10 MB, and that warning fails the `docs` job. If
