@@ -168,7 +168,7 @@ func TestClassify(t *testing.T) {
 		"docs/src/SUMMARY.md":                        "docs-generated",
 		"docs/src/contract/coverage.md":              "docs-generated",
 		"docs/src/library/matrices.md":               "docs",
-		"docs/roadmap/TODO.md":                       "history",
+		"docs/src/upgrading/v1.md":                   "history",
 		"internal/skills/op-mat-pca.md":              "skill-atomic",
 		"internal/skills/matrix-results.md":          "skill-topical",
 		"internal/examples/matrices/09_pca.json":     "examples",

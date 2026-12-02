@@ -217,7 +217,7 @@ func TestServedTextScope(t *testing.T) {
 		"README.md":                              "GoneHelper",
 		"CLAUDE.md":                              "GoneHelper",
 		"docs/src/a.md":                          "GoneHelper GoneHelper",
-		"docs/roadmap/u.md":                      "GoneHelper",
+		MigrationGuide:                           "GoneHelper",
 		refDir + "/r.md":                         "GoneHelper",
 		"internal/skills/s.md":                   "GoneHelper",
 		"internal/examples/x/1.json":             `{"_meta":{"description":"GoneHelper"}}`,

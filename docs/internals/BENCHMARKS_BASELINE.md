@@ -344,7 +344,7 @@ the merge. The "before" rows are a same-session build with only the
 escaping accessor restored, since run-to-run noise on this host is
 large: a repeat retention run measured 4.79 GB (before) and 4.84 GB
 (after) max RSS. Wall time, peak heap and max RSS move within that
-noise; the live-state peak above (#499, `docs/roadmap/TODO.md`) is
+noise; the live-state peak above (roadmap TODO-499) is
 untouched.
 
 E5-S6: the estimate now bounds a data-dependent grouper by the width of

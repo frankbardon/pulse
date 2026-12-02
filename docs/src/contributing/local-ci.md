@@ -370,8 +370,9 @@ A `v*.*.*` tag push (`release.yml`) reuses a passing `ci.yml` run when
 head commit. It accepts the same tree, or a tree where every changed
 path is added or modified (none deleted or renamed) and is on the
 script's allowlist. The allowlist holds only paths that no test, embed or
-build reads: roadmap prose under `docs/roadmap/` (not `units/` or
-`fixtures/`, which tests read), `docs/internals/` baselines, and
+build reads: the release notes under `docs/release/` (not the migration
+guide under `docs/src/upgrading/`, which the book build reads),
+`docs/internals/` baselines, and
 `CONTRIBUTING.md`, `CODE_OF_CONDUCT.md` and `SECURITY.md`. The script's
 header records the evidence. A test, embed or build step that starts
 reading an allowlisted path must take it off the list in the same

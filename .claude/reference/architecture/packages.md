@@ -4,7 +4,7 @@ Per-topic slice of the architecture reference. Index (rules + section map): `.cl
 
 ## Public vs internal
 
-Under Go module semantics every non-`internal/` package is public API, and `v1.0.0` freezes every exported identifier in it (`TestPublicAPIGolden`, aliases expanded). The classification decisions are in `docs/roadmap/v1.0.0-api-and-release/00-public-surface.md`; the embedder migration from the earlier layout is `docs/roadmap/v1.0.0-api-and-release/03-embedder-migration.md`.
+Under Go module semantics every non-`internal/` package is public API, and `v1.0.0` freezes every exported identifier in it (`TestPublicAPIGolden`, aliases expanded). The embedder migration from the earlier layout is the book page `docs/src/upgrading/v1.md`.
 
 **Public packages.** Each one's role and the rule that keeps it in shape:
 

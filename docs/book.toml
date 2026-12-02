@@ -32,3 +32,4 @@ heading-split-level = 2
 [output.html.search.chapter]
 "guide" = { enable = false }
 "contract/coverage.md" = { enable = false }
+"upgrading/v1.md" = { enable = false }

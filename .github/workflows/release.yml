@@ -14,8 +14,8 @@ jobs:
   # successful ci.yml run passes when scripts/release-ci-reuse.sh accepts
   # its head commit: the tagged commit's TREE (a merge of an up-to-date
   # branch keeps the tree), or a tree that differs only in the script's
-  # allowlist of paths no test, embed or build reads (roadmap release
-  # notes, say). Without one, the ci job below runs the suite on the tag.
+  # allowlist of paths no test, embed or build reads (the release notes
+  # under docs/release/, say). Without one, the ci job below runs the suite on the tag.
   verify:
     runs-on: ubuntu-latest
     permissions:

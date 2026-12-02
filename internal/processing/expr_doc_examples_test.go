@@ -378,7 +378,8 @@ func harvestDocExpressions(t *testing.T) []docExpr {
 		if err != nil {
 			return err
 		}
-		if !d.IsDir() && strings.HasSuffix(path, ".md") {
+		// The migration guide quotes old and removed spellings by design.
+		if !d.IsDir() && strings.HasSuffix(path, ".md") && !strings.HasSuffix(filepath.ToSlash(path), doccheck.MigrationGuide) {
 			files = append(files, path)
 		}
 		return nil

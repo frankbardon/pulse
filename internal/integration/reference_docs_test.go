@@ -140,8 +140,8 @@ var (
 
 // referencePointerSources is every file an agent reads that points into
 // .claude/reference: CLAUDE.md, the reference docs themselves, the subagent
-// personas, the skill pack and the book source. docs/roadmap is a planning
-// record and is not scanned.
+// personas, the skill pack and the book source (the v1 migration guide
+// included).
 func referencePointerSources(t *testing.T) []string {
 	t.Helper()
 	out := []string{"CLAUDE.md"}

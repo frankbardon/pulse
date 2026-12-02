@@ -209,7 +209,7 @@ func opReport(r *repo, name string, opts options) (*Report, error) {
 	rep.Regenerate = r.regens(regenPaths)
 	rep.Manual = manualFor(c.categoryDef)
 	if len(history) > 0 && !opts.All {
-		rep.Omitted = append(rep.Omitted, fmt.Sprintf("%d history files (docs/roadmap, CHANGELOG) also name %s — pass --all to list them", len(history), op.Name))
+		rep.Omitted = append(rep.Omitted, fmt.Sprintf("%d history files (the v1 migration guide, CHANGELOG) also name %s — pass --all to list them", len(history), op.Name))
 	}
 	return rep, nil
 }

@@ -9,6 +9,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/frankbardon/pulse/internal/doccheck"
 	"github.com/frankbardon/pulse/internal/mcp/toolmeta"
 	"github.com/frankbardon/pulse/internal/obsprom"
 	"github.com/frankbardon/pulse/internal/skills"
@@ -122,7 +123,8 @@ func TestMCPToolMentionsAreRegistered(t *testing.T) {
 		files = append(files, m...)
 	}
 	if err := filepath.WalkDir("../../docs/src", func(path string, d fs.DirEntry, err error) error {
-		if err == nil && !d.IsDir() && strings.HasSuffix(path, ".md") {
+		// The migration guide names old and removed spellings by design.
+		if err == nil && !d.IsDir() && strings.HasSuffix(path, ".md") && filepath.ToSlash(path) != "../../"+doccheck.MigrationGuide {
 			files = append(files, path)
 		}
 		return err

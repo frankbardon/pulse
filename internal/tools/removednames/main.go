@@ -46,6 +46,8 @@ import (
 	"unicode"
 
 	"github.com/spf13/afero"
+
+	"github.com/frankbardon/pulse/internal/doccheck"
 )
 
 func main() {
@@ -445,7 +447,8 @@ func contains(xs []string, x string) bool {
 }
 
 // ServedText returns the served text of the working tree, keyed by path:
-// markdown under docs/src (roadmap excluded by construction), the root
+// markdown under docs/src (the migration guide skipped: it names removed
+// spellings by design, and seeds the denylist instead), the root
 // README / CONTRIBUTING / SECURITY / STABILITY, the skill pack, the docgen prose,
 // example JSON, and the string literals of the Go files that build
 // toolmeta, manifest / guidance and error-fixup text. Tests are excluded.
@@ -482,7 +485,7 @@ func ServedText(fsys afero.Fs) (map[string]string, error) {
 			// match on every OS (afero walks in native separators).
 			key := filepath.ToSlash(p)
 			if info.IsDir() || !strings.HasSuffix(key, w.ext) || strings.HasSuffix(key, "_test.go") ||
-				strings.Contains(key, "/testdata/") {
+				strings.Contains(key, "/testdata/") || key == MigrationGuide {
 				return nil
 			}
 			b, err := afero.ReadFile(fsys, p)
@@ -566,7 +569,7 @@ var Seeds = []string{"WelfordTriple", "OVERLAY_CORR_PVALUE", "MCP version 1.0.0"
 
 // MigrationGuide is the embedder migration guide whose removals tables seed
 // the denylist.
-const MigrationGuide = "docs/roadmap/v1.0.0-api-and-release/03-embedder-migration.md"
+const MigrationGuide = doccheck.MigrationGuide
 
 // MigrationSeeds returns the backticked names in the Old column of every
 // row of an `| Old | New | Kind | … |` table whose Kind says "removed".

@@ -132,7 +132,7 @@ func TestInterpretationCoversOutputs(t *testing.T) {
 		}
 	}
 	t.Logf("Interpretation coverage: %d of %d inferential or needs-reading built-ins lack an Interpretation for an expected output:%s", missing, total, report.String())
-	assertExempted(t, "interpretation", interpretationCoverageGaps(builtinInterpretations), interpretationExemptions, roadmapUnitStatus())
+	assertExempted(t, "interpretation", interpretationCoverageGaps(builtinInterpretations), interpretationExemptions)
 }
 
 // interpretationCoverageGaps returns "<operator>:<field>" for every

@@ -25,11 +25,12 @@
 #     (existence only, hence no deletions); TestDocsGeneratedCurrent
 #     regenerates docs/src/guide; cmd/pulse reads docs/src/cli/flags.md;
 #     internal/processing walks docs/src.
-#   - Tests that read docs/roadmap: internal/descriptor
-#     guidance_exemptions_test.go reads docs/roadmap/units/*.md
-#     frontmatter (status) and internal/integration/
-#     formula_total_test.go reads docs/roadmap/fixtures/** — both are
-#     EXCLUDED below.
+#   - docs/release/ holds the hand-written GitHub release notes
+#     (docs/release/v1.0.0.md, passed to `gh release create
+#     --notes-file`); no test, embed or build step reads it. The
+#     embedder migration guide it links to is a book page
+#     (docs/src/upgrading/), which mdBook and the doc checks read, so it
+#     is NOT allowlisted.
 #   - Whole-repo walks (zone-math, stride, format-version, panic-recovery,
 #     paramread, iocore, fmagate, invariance, errors, types gates) read
 #     .go files only. internal/tools/sites reads every tracked file, but
@@ -62,10 +63,8 @@ done
 # allowlisted PATH -> 0 when nothing tested, embedded or built reads PATH.
 allowlisted() {
 	case "$1" in
-	# Read by tests (see the evidence above): never allowlisted.
-	docs/roadmap/units/* | docs/roadmap/fixtures/*) return 1 ;;
-	# Roadmap prose: release notes, reviews, plans, TODO.
-	docs/roadmap/*.md) return 0 ;;
+	# Release notes: the GitHub release body, edited up to the tag.
+	docs/release/*.md) return 0 ;;
 	# Benchmark baselines, referenced from comments and prose only.
 	docs/internals/*.md | docs/internals/*.txt) return 0 ;;
 	# Repository community files; nothing reads or ships them.

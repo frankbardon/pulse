@@ -3,7 +3,6 @@ package descriptor
 import (
 	"maps"
 	"os"
-	"path/filepath"
 	"regexp"
 	"slices"
 	"strings"
@@ -12,12 +11,6 @@ import (
 	"github.com/frankbardon/pulse/descriptor"
 	"github.com/frankbardon/pulse/internal/examples"
 )
-
-// fakeUnits is an injected unitStatusReader: U01 done, U50 open.
-func fakeUnits(unit string) (string, bool) {
-	s, ok := map[string]string{"U01": "done", "U50": "not-started"}[unit]
-	return s, ok
-}
 
 // hasProblem reports whether any problem contains every fragment.
 func hasProblem(problems []string, fragments ...string) bool {
@@ -34,13 +27,13 @@ func hasProblem(problems []string, fragments ...string) bool {
 }
 
 // TestGuidanceExemptions_Apply falsifies every ledger rule: an
-// unexempted gap remains; an entry with no justification, no owner, a
-// malformed or unknown owner, a duplicate key, a covered gap or a done
-// owner is a problem; a permanent entry never goes stale on status.
+// unexempted gap remains; an entry with no justification, an owner other
+// than ownerPermanent (empty, or a former roadmap unit ID), a duplicate
+// key or a covered gap is a problem.
 func TestGuidanceExemptions_Apply(t *testing.T) {
 	t.Parallel()
 
-	ok := guidanceExemption{Key: "A", Why: "justified", Owner: "U50"}
+	ok := guidanceExemption{Key: "A", Why: "justified", Owner: ownerPermanent}
 	cases := []struct {
 		name      string
 		gaps      []string
@@ -50,19 +43,16 @@ func TestGuidanceExemptions_Apply(t *testing.T) {
 	}{
 		{"exempted gap", []string{"A"}, []guidanceExemption{ok}, nil, nil},
 		{"unexempted gap", []string{"A", "B"}, []guidanceExemption{ok}, []string{"B"}, nil},
-		{"no justification", []string{"A"}, []guidanceExemption{{Key: "A", Why: " ", Owner: "U50"}}, nil, []string{"A", "no justification"}},
-		{"no owner", []string{"A"}, []guidanceExemption{{Key: "A", Why: "w", Owner: ""}}, nil, []string{"A", "no owner unit"}},
-		{"malformed owner", []string{"A"}, []guidanceExemption{{Key: "A", Why: "w", Owner: "someday"}}, nil, []string{"A", "not a roadmap unit ID"}},
-		{"unknown owner unit", []string{"A"}, []guidanceExemption{{Key: "A", Why: "w", Owner: "U99"}}, nil, []string{"A", "U99", "no docs/roadmap/units doc"}},
-		{"stale: owner done", []string{"A"}, []guidanceExemption{{Key: "A", Why: "w", Owner: "U01"}}, nil, []string{"A", "stale", "U01", "done"}},
+		{"no justification", []string{"A"}, []guidanceExemption{{Key: "A", Why: " ", Owner: ownerPermanent}}, nil, []string{"A", "no justification"}},
+		{"no owner", []string{"A"}, []guidanceExemption{{Key: "A", Why: "w", Owner: ""}}, nil, []string{"A", `owner ""`, "not " + ownerPermanent}},
+		{"unit owner", []string{"A"}, []guidanceExemption{{Key: "A", Why: "w", Owner: "U50"}}, nil, []string{"A", `owner "U50"`, "not " + ownerPermanent}},
+		{"padded permanent", []string{"A"}, []guidanceExemption{{Key: "A", Why: "w", Owner: " " + ownerPermanent + " "}}, nil, nil},
 		{"stale: gap covered", nil, []guidanceExemption{ok}, nil, []string{"A", "stale", "covered"}},
 		{"duplicate key", []string{"A"}, []guidanceExemption{ok, ok}, nil, []string{"A", "listed twice"}},
-		{"permanent ignores status", []string{"A"}, []guidanceExemption{{Key: "A", Why: "w", Owner: ownerPermanent}}, nil, nil},
-		{"permanent still stale when covered", nil, []guidanceExemption{{Key: "A", Why: "w", Owner: ownerPermanent}}, nil, []string{"A", "stale", "covered"}},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			rem, probs := applyExemptions("fixture", tc.gaps, tc.ledger, fakeUnits)
+			rem, probs := applyExemptions("fixture", tc.gaps, tc.ledger)
 			if !slices.Equal(rem, tc.remaining) {
 				t.Errorf("remaining = %v, want %v", rem, tc.remaining)
 			}
@@ -76,53 +66,15 @@ func TestGuidanceExemptions_Apply(t *testing.T) {
 	}
 }
 
-// TestGuidanceExemptions_RoadmapStatusReader: the frontmatter reader
-// resolves a fixture units directory, and a ledger entry owned by a unit
-// whose doc says `status: done` is stale while an open owner is not.
-func TestGuidanceExemptions_RoadmapStatusReader(t *testing.T) {
-	t.Parallel()
-
-	dir := t.TempDir()
-	write := func(name, body string) {
-		if err := os.WriteFile(filepath.Join(dir, name), []byte(body), 0o644); err != nil {
-			t.Fatal(err)
-		}
-	}
-	write("U70-shipped.md", "---\nid: U70\nslug: shipped\nstatus: done\n---\n\n# U70\n\nstatus: not-started\n")
-	write("U71-open.md", "---\nid: U71\nstatus: not-started\n---\n")
-	write("U72-nofrontmatter.md", "# U72\n\nid: U72\nstatus: done\n")
-	read := roadmapUnitStatusIn(dir)
-	for unit, want := range map[string]string{"U70": "done", "U71": "not-started"} {
-		if got, ok := read(unit); !ok || got != want {
-			t.Errorf("%s status = %q (known %v), want %q", unit, got, ok, want)
-		}
-	}
-	if _, ok := read("U72"); ok {
-		t.Error("a doc without a leading frontmatter block resolved")
-	}
-
-	ledger := []guidanceExemption{{Key: "A", Why: "w", Owner: "U70"}, {Key: "B", Why: "w", Owner: "U71"}}
-	_, probs := applyExemptions("fixture", []string{"A", "B"}, ledger, read)
-	if len(probs) != 1 || !hasProblem(probs, "A", "stale", "U70") {
-		t.Errorf("want exactly one stale-owner problem on A, got %v", probs)
-	}
-
-	// The live reader sees the real roadmap.
-	if st, ok := roadmapUnitStatus()("U08"); !ok || st != "done" {
-		t.Errorf("live roadmap: U08 status = %q (known %v), want done", st, ok)
-	}
-}
-
 // TestGuidanceExemptions_GatesBite: each binding coverage gate, run
 // against the REAL ledger, fails on a gap that is neither covered nor
 // exempted, and flags the ledger entry of a gap that has been closed.
 func TestGuidanceExemptions_GatesBite(t *testing.T) {
 	t.Parallel()
 
-	live := roadmapUnitStatus()
 	wantRemaining := func(t *testing.T, table string, gaps []string, ledger []guidanceExemption, gap string) {
 		t.Helper()
-		rem, _ := applyExemptions(table, gaps, ledger, live)
+		rem, _ := applyExemptions(table, gaps, ledger)
 		if !slices.Contains(rem, gap) {
 			t.Errorf("%s gate let unexempted gap %s through (remaining %v)", table, gap, rem)
 		}
@@ -147,11 +99,10 @@ func TestGuidanceExemptions_GatesBite(t *testing.T) {
 		delete(reg, "AGG_SKEWNESS")
 		wantRemaining(t, "interpretation", interpretationCoverageGaps(reg), interpretationExemptions, "AGG_SKEWNESS:value")
 
-		// Reading the result closes the gap, so an entry for it goes stale
-		// (owner permanent, so only the closed gap can make it stale).
+		// Reading the result closes the gap, so an entry for it goes stale.
 		ledger := append(slices.Clone(interpretationExemptions),
 			guidanceExemption{Key: "AGG_SKEWNESS:value", Why: "w", Owner: ownerPermanent})
-		if _, probs := applyExemptions("interpretation", interpretationCoverageGaps(builtinInterpretations), ledger, live); !hasProblem(probs, "AGG_SKEWNESS:value", "stale") {
+		if _, probs := applyExemptions("interpretation", interpretationCoverageGaps(builtinInterpretations), ledger); !hasProblem(probs, "AGG_SKEWNESS:value", "stale") {
 			t.Errorf("closed AGG_SKEWNESS value gap: want a stale entry, got %v", probs)
 		}
 	})
@@ -169,7 +120,7 @@ func TestGuidanceExemptions_GatesBite(t *testing.T) {
 
 		// Tagging an example closes the gap, so its entry goes stale.
 		_, untagged = intentCoverageGaps(builtinPurposes, map[string][]string{"ex": {IntentSimulate}})
-		if _, probs := applyExemptions("intent-example", untagged, intentExampleExemptions, live); !hasProblem(probs, IntentSimulate, "stale") {
+		if _, probs := applyExemptions("intent-example", untagged, intentExampleExemptions); !hasProblem(probs, IntentSimulate, "stale") {
 			t.Errorf("closed simulate example gap: want a stale entry, got %v", probs)
 		}
 	})
@@ -214,36 +165,16 @@ func TestExampleIntentExemptions_StaleWhenTagged(t *testing.T) {
 
 	fx := []examples.ExampleSummary{{Name: "t1", Category: "tests"}}
 	gaps := untaggedExampleCategories(fx, map[string][]string{"t1": {IntentDescribe}})
-	ledger := []guidanceExemption{{Key: "tests", Owner: "U09", Why: "fixture entry for a directory that is now fully tagged"}}
-	_, probs := applyExemptions("example-intent", gaps, ledger, roadmapUnitStatus())
+	ledger := []guidanceExemption{{Key: "tests", Owner: ownerPermanent, Why: "fixture entry for a directory that is now fully tagged"}}
+	_, probs := applyExemptions("example-intent", gaps, ledger)
 	if !hasProblem(probs, "tests", "stale") {
 		t.Errorf("tagged tests directory: want a stale entry, got %v", probs)
 	}
 }
 
-// TestGuidanceExemptions_NoU09Owner: the U09 backfill closed every gap it
-// owned, so no ledger table holds a U09 entry — an orphan the backfill
-// could not cover honestly is re-owned to the later unit that will.
-func TestGuidanceExemptions_NoU09Owner(t *testing.T) {
-	t.Parallel()
-
-	if got := entriesOwnedBy("U09", exemptionTables()); len(got) != 0 {
-		t.Errorf("ledger entries still owned by U09: %v; close the gap or re-own it to a later unit with a justification", got)
-	}
-	injected := map[string][]guidanceExemption{
-		"purpose":         {{Key: "AGG_X", Owner: "U24", Why: "later unit"}},
-		"glossary-orphan": {{Key: "term-a", Owner: "U09", Why: "fixture"}, {Key: "term-b", Owner: " U09 ", Why: "fixture"}},
-		"intent-example":  {{Key: "intent-c", Owner: "U09", Why: "fixture"}},
-	}
-	want := []string{"glossary-orphan/term-a", "glossary-orphan/term-b", "intent-example/intent-c"}
-	if got := entriesOwnedBy("U09", injected); !slices.Equal(got, want) {
-		t.Errorf("injected ledger: U09 entries = %v, want %v", got, want)
-	}
-}
-
 // TestGuidanceExemptions_TablesComplete: every ledger table declared in
 // guidance_exemptions_test.go is listed in exemptionTables, so the
-// ledger-wide assertions (permanent set, no U09 owner) see all of them.
+// ledger-wide assertion (the permanent set) sees all of them.
 func TestGuidanceExemptions_TablesComplete(t *testing.T) {
 	t.Parallel()
 

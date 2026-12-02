@@ -321,7 +321,7 @@ func TestFormulaTotal_Refusals(t *testing.T) {
 func TestFormulaTotal_MMMSubsetFactor(t *testing.T) {
 	t.Parallel()
 
-	csv, err := os.ReadFile("docs/roadmap/fixtures/mmm-harbor-pine/harbor_pine_mmm.csv")
+	csv, err := os.ReadFile("internal/integration/testdata/mmm-harbor-pine/harbor_pine_mmm.csv")
 	if err != nil {
 		t.Fatal(err)
 	}
