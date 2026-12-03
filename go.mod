@@ -6,7 +6,7 @@ toolchain go1.26.11
 
 require (
 	github.com/apache/arrow-go/v18 v18.9.0
-	github.com/expr-lang/expr v1.17.8
+	github.com/expr-lang/expr v1.18.1
 	github.com/google/jsonschema-go v0.4.3
 	github.com/klauspost/compress v1.20.4
 	github.com/modelcontextprotocol/go-sdk v1.8.0
