@@ -199,4 +199,4 @@ extensions.
 | public registration + handler types | `extensions.go` (`OverlayRegistration`), `extend/overlay.go` |
 | lift onto the engine, snapshot, probe | `extensions_overlay.go` |
 | the one request / output rule predict and runtime share | `internal/overlayhost/extension.go` |
-| migration rows for each public symbol | `docs/src/upgrading/v1.md` |
+| upgrade notes for each public symbol | `docs/src/upgrading/v1.md` until v1.0.0 is tagged, then the next `docs/release/vX.Y.Z.md` ([PR process](../contributing/pr-process.md#public-api-changes)) |

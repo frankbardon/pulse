@@ -37,6 +37,11 @@ If you find yourself wanting to defer the doc update to a follow-up
 PR, stop. The follow-up PR will not happen, and the next contributor
 will read stale guidance. Update in the same PR or do not merge.
 
+Work that genuinely falls outside the PR (a separate feature, a limit
+too large to close here) becomes a GitHub issue labelled `deferred`,
+with the sites involved and a size estimate, on the `v1.x` milestone
+(additive) or `v2` (breaking). Link it from the PR description.
+
 ### Public API changes
 
 Every package outside `internal/` and `cmd/` is public Go API, frozen at
@@ -58,6 +63,11 @@ use case justifies it; prefer `internal/`.
   open PR); the summary then records it as such. Once a
   stable `v1.0.0` tag exists the job becomes **blocking** for incompatible
   changes, and `api-break-ok` is the only override.
+- **Upgrade notes.** Until `v1.0.0` is tagged, add a row (old, new, kind,
+  how to adapt) to the [v1 upgrade guide](../upgrading/v1.md). After the
+  tag that page is frozen: an additive change gets a bullet in the next
+  release's notes, `docs/release/vX.Y.Z.md`, and a breaking change waits
+  for v2, which starts its own upgrade page.
 - **`make smoke`** builds `internal/embeddersmoke`, an external module
   exercising the migration-guide spellings; a removed or renamed public
   name breaks it.
