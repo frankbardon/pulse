@@ -36,7 +36,7 @@ Every p-value, critical value and interval rests on a small set of shared distri
 
 ## Review record
 
-The v1 statistics reviews of the guidance and of the weighted-inference formulas (method, every finding with its disposition and fixing commit) were committed under `docs/roadmap/reviews/`, retired with the roadmap after v1.0.0-rc.1; recover them from git history (`git log --all -- docs/roadmap/reviews`).
+A statistics review (method, every finding with its disposition and fixing commit) goes in the reviewed PR's description, not a repository file. A finding that constrains later work (a formula choice, a tolerance, a convention) is written into this slice or the matching book page in the same PR, where the next contributor will read it. The v1 reviews were committed under `docs/roadmap/reviews/` and retired with the roadmap after v1.0.0-rc.1; recover them from git history (`git log --all -- docs/roadmap/reviews`).
 
 ## Extension hook
 

@@ -6,7 +6,7 @@ Scope: `pulse.Options.Extensions`, the `extend/` interfaces and adapters, embedd
 
 **Finding the sites.** The root `extensions*.go` files are the adapter, validation, probe, snapshot and runtime layer; grep the registration field name (e.g. `PValues`, `HonoursField`) across the root, `internal/descriptor/` and `internal/processing/` to find every reader. **Each registration flag has a runtime reader AND a predict / snapshot reader** — wire one without the other and predict and runtime disagree with no error; every row's `*PredictMatchesRuntime` gate is the check. **Every expression built-in or reserved name must be admitted at every compile site** — grep an existing one (`RangeLabelFunc`) for the list.
 
-**Shared rules.** `extend` stays a leaf (`TestExtendImportBoundary`); engine-only capabilities stay out of it. A spelling change updates the embedder migration guide (`docs/src/upgrading/v1.md`). A public type change regenerates the public-API golden; a manifest-visible one the manifest goldens; run `make smoke` for anything the embedder smoke module touches.
+**Shared rules.** `extend` stays a leaf (`TestExtendImportBoundary`); engine-only capabilities stay out of it. A spelling change updates the upgrade notes (rule: `.claude/reference/architecture/packages.md`, Upgrade notes). A public type change regenerates the public-API golden; a manifest-visible one the manifest goldens; run `make smoke` for anything the embedder smoke module touches.
 
 | If you change... | You MUST also update... | Enforced by |
 |---|---|---|

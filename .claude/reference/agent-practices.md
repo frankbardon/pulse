@@ -71,7 +71,7 @@ Other agents may share the checkout and git index.
 ## Known limits and decisions
 
 - Do not defer silently. If a known limit is contained, fix it in the same story or PR. *Why: deferred doc and skill updates never happened.*
-- If a limit is not contained, hand it back with a size estimate (the sites involved, roughly how much work) so the owner can add a fix story. Do not leave it as a release-note caveat.
+- If a limit is not contained, hand it back with a size estimate (the sites involved, roughly how much work) so the owner can add a fix story or file it as a GitHub issue labelled `deferred` (milestone `v1.x` or `v2`). Do not leave it as a release-note caveat.
 - A contract-level choice (wire shape, a default, a refusal versus a coercion, a `format_version` question) belongs to the owner. Return it as needs-decision with the question. Do not guess.
 
 ## Predict/runtime parity

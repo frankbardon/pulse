@@ -6,6 +6,8 @@ Per-topic slice of the architecture reference. Index (rules + section map): `.cl
 
 Under Go module semantics every non-`internal/` package is public API, and `v1.0.0` freezes every exported identifier in it (`TestPublicAPIGolden`, aliases expanded). The embedder migration from the earlier layout is the book page `docs/src/upgrading/v1.md`.
 
+**Upgrade notes.** Until `v1.0.0` is tagged, a public-surface or contract change adds a row (old / new / kind / how to adapt) to `docs/src/upgrading/v1.md`. From `v1.0.0` on that page is frozen: an additive change gets a bullet in the next release's notes, `docs/release/vX.Y.Z.md` (start the file if it does not exist); a breaking change waits for v2 and starts `docs/src/upgrading/v2.md`. The removed-names gate keeps reading the frozen v1 page.
+
 **Public packages.** Each one's role and the rule that keeps it in shape:
 
 | Package | Role | Rule |

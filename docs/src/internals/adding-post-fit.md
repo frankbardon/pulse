@@ -268,4 +268,4 @@ alone.
 | the phase (both orchestrators) | `internal/service/compose_postfit.go` |
 | Explain steps and findings | `internal/guide/explain_postfit.go` |
 | the agent-facing skill | `skills/compose-post-fit.md` |
-| migration rows for each public symbol | `docs/src/upgrading/v1.md` |
+| upgrade notes for each public symbol | `docs/src/upgrading/v1.md` until v1.0.0 is tagged, then the next `docs/release/vX.Y.Z.md` ([PR process](../contributing/pr-process.md#public-api-changes)) |
